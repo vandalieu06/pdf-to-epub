@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>pdf-to-epub, Conversión por lotes</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="masthead">
+    <span class="mark"><span class="seal" aria-hidden="true"></span>pdf-to-epub</span>
+    <h1 class="page-title">Convertir PDFs a EPUB</h1>
+    <span class="who">uso personal</span>
+  </header>
+
+  <main>
+
+    <section class="batch" aria-label="Carga del lote">
+      <label class="drop" id="drop" for="file">
+        <svg class="drop-icon" viewBox="0 0 34 26" aria-hidden="true">
+          <path d="M2 4.5c5-2.2 9.2-2 15 1.2 5.8-3.2 10-3.4 15-1.2v17c-5-2.2-9.2-2-15 1.2-5.8-3.2-10-3.4-15-1.2v-17Z"/>
+          <path d="M17 5.7v17"/>
+        </svg>
+        <span class="drop-copy">
+          <span class="drop-big">Arrastra tus PDFs aquí</span>
+          <span class="drop-sub">o <u>elige archivos</u>, hasta <span id="max-upload">250</span> MB por PDF</span>
+        </span>
+        <input class="visually-hidden" id="file" type="file" accept=".pdf,application/pdf" multiple>
+      </label>
+
+      <div class="output">
+        <label for="outpath">Carpeta de salida</label>
+        <div class="path-field">
+          <textarea id="outpath" rows="2" spellcheck="false" aria-describedby="path-note"></textarea>
+          <p class="note" id="path-note" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+    </section>
+
+    <details class="settings" open>
+      <summary>Ajustes del lote</summary>
+      <div class="settings-grid">
+        <div class="field">
+          <label for="split">Modo de capítulos</label>
+          <select id="split">
+            <option value="auto" selected>Auto</option>
+            <option value="book">Libro</option>
+            <option value="webnovel">Webnovel</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="quality">Calidad de imagen</label>
+          <input id="quality" type="number" min="1" max="100" value="85">
+        </div>
+        <div class="checkgroup">
+          <span class="field-title">Opciones</span>
+          <label class="check"><input type="checkbox" id="keep"> Conservar intermedios (.docx)</label>
+          <label class="check"><input type="checkbox" id="overwrite"> Sobrescribir EPUB existentes</label>
+        </div>
+      </div>
+    </details>
+
+    <section class="lot" aria-labelledby="lot-title">
+      <div class="lot-head">
+        <h2 id="lot-title">Lote <span id="count">0 archivos</span></h2>
+        <div class="lot-actions">
+          <span class="summary" id="summary" aria-live="polite">Sin archivos</span>
+          <button type="button" class="link" id="cancel" hidden>Cancelar pendientes</button>
+          <button type="button" class="link" id="clear">Vaciar</button>
+          <button type="button" class="btn" id="convert" disabled>Convertir lote</button>
+        </div>
+      </div>
+
+      <table>
+        <caption>Archivos del lote</caption>
+        <thead>
+          <tr>
+            <th scope="col">#</th>
+            <th scope="col">Archivo</th>
+            <th scope="col">Detalle</th>
+            <th scope="col">Estado</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+
+  </main>
+
+  <footer>
+    <span>Herramienta de uso personal. Los EPUB se escriben en la ruta indicada.</span>
+    <span>Sin descarga: abre la carpeta de salida al terminar.</span>
+  </footer>
+
+</div>
+
+<noscript>
+  <p style="max-width: 780px; margin: 20px auto; font-family: sans-serif;">
+    Esta página necesita JavaScript para subir y seguir los PDFs.
+  </p>
+</noscript>
+</body>
+</html>

@@ -4,7 +4,7 @@ import ast
 from pathlib import Path
 
 CORE_DIR = Path(__file__).resolve().parents[1] / "src" / "pdf_to_epub" / "core"
-FORBIDDEN = {"typer", "rich", "click"}
+FORBIDDEN = {"typer", "rich", "click", "fastapi", "starlette", "uvicorn"}
 
 
 def test_core_does_not_import_presentation_libraries() -> None:

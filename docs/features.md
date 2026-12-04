@@ -1,11 +1,18 @@
 # Features
 
-Estado de las funcionalidades de `pdf-to-epub` (v0.2.0).
+Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
 
 ## Implementadas
 
 - **CLI `pdf-to-epub convert`** con opciones de metadatos, portada, márgenes, imágenes y
   control de intermedios (ver `docs/uso.md`).
+- **Web local `pdf-to-epub-web`** con el extra `web`: subida de varios PDFs, cola FIFO,
+  estados pendiente/procesando/procesado/error y ajustes de lote, reutilizando el mismo
+  pipeline que la CLI.
+- **Ruta de salida editable por lote** en la web, con validación en servidor y nombres
+  alternativos (`novela (1).epub`) cuando el EPUB existe y no se marca sobrescribir.
+- **Sin descarga, historial ni autenticación**: la web escucha en `127.0.0.1` y deja los
+  EPUB en la carpeta indicada.
 - **Export de capítulos en texto plano** desde el DOCX intermedio
   (`core/export.extract_docx_chapters`) con la misma detección de capítulos que el EPUB
   rico, para que otros proyectos (p. ej. `translate_novels`) traduzcan/analicen el texto.
@@ -48,6 +55,8 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.2.0).
   y se quitará del cuerpo (`--cover` no evita ese descarte).
 - La detección de cabeceras/pies, capítulos y el reflujo de párrafos son heurísticos; el
   `.docx` intermedio está pensado para corregirlos a mano.
+- La web es de uso personal y no tiene autenticación; no está pensada para exponerse en una
+  red compartida.
 
 ## Pendientes / ideas
 
@@ -55,4 +64,4 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.2.0).
 - Ajuste fino de estilos CSS y metadatos EPUB por plantilla.
 - Detección de cabeceras/pies con clustering cuando la heurística de huella no basta.
 - OCR para PDFs escaneados.
-- Modo por lotes (varios PDFs).
+- Modo por lotes en la CLI (la web ya cubre el lote).

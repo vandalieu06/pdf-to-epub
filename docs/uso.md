@@ -122,6 +122,61 @@ uv run pdf-to-epub convert light-novel.pdf --split-mode book
 uv run pdf-to-epub convert webnovel.pdf --split-mode webnovel
 ```
 
+## Web local
+
+La web es opcional, reutiliza el mismo pipeline y no cambia el comportamiento de la CLI.
+Se instala con el extra `web`:
+
+```bash
+uv sync --extra web
+uv run pdf-to-epub-web
+```
+
+Por defecto escucha en `http://127.0.0.1:8765` y escribe los EPUB en `./output`. Añade
+`--open` si quieres que abra el navegador al arrancar.
+
+| Opción | Descripción | Defecto |
+|--------|-------------|---------|
+| `--host` | Interfaz donde escuchar | `127.0.0.1` |
+| `--port` | Puerto | `8765` |
+| `--output-dir` | Carpeta de salida inicial | `PDF_TO_EPUB_OUTPUT_DIR` o `./output` |
+| `--max-upload-mb` | Tamaño máximo por PDF | `250` |
+| `--workers` | Conversiones simultáneas | `1` |
+| `--open` | Abre el navegador al arrancar | no |
+
+### Flujo
+
+1. Arrastra uno o varios PDFs a la zona de subida, o elige archivos.
+2. Revisa la carpeta de salida. Puedes cambiarla para ese lote; la ruta completa se ve en
+   el campo.
+3. Ajusta el modo de capítulos, la calidad de imagen, los intermedios o la sobrescritura si
+   hace falta.
+4. Pulsa `Convertir lote`. Los archivos pasan por `Pendiente`, `Procesando` y `Procesado`
+   en verde. Si algo falla, la fila queda en `Error` con el mensaje.
+5. Al terminar, abre la carpeta de salida. La web no tiene botón de descarga.
+
+`Cancelar pendientes` aparece cuando hay trabajos en cola. `Vaciar` cancela los pendientes,
+limpia los terminados y deja la lista vacía. Si hay una conversión en curso, `Vaciar` avisa
+y no borra la fila activa.
+
+### Carpetas y nombres
+
+- Sin `Sobrescribir EPUB existentes`, un `novela.epub` existente no se pisa: se crea
+  `novela (1).epub`, `novela (2).epub`, etc.
+- Con `Conservar intermedios`, el `.docx` y el `.clean.pdf` quedan en
+  `output/.intermediates/<id-del-job>/`. El staging temporal se borra siempre.
+- La ruta de salida se valida en el servidor. Si no existe o no es escribible, el lote no se
+  crea y la web muestra el error.
+
+### Variables de entorno
+
+- `PDF_TO_EPUB_OUTPUT_DIR`: carpeta de salida por defecto.
+- `PDF_TO_EPUB_WEB_HOST`: host por defecto.
+- `PDF_TO_EPUB_WEB_PORT`: puerto por defecto.
+
+La web es para uso local y no tiene autenticación. Déjala en `127.0.0.1`; si la expones en
+la red, añade una capa de acceso.
+
 ## Códigos de salida
 
 | Código | Significado |

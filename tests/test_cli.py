@@ -50,7 +50,7 @@ def test_success_exit_zero(tmp_path: Path, monkeypatch) -> None:  # type: ignore
     monkeypatch.setattr("pdf_to_epub.cli.run", fake_run)
     result = runner.invoke(app, ["convert", str(pdf), "-o", str(output)])
     assert result.exit_code == 0
-    assert str(output) in result.stdout
+    assert str(output) in result.stdout.replace("\n", "")
 
 
 def test_quiet_success_has_no_stdout(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]

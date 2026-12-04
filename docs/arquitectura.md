@@ -184,6 +184,41 @@ front matter que solo contiene imágenes puede existir únicamente en el EPUB ri
 
 `--no-reflow` lo desactiva; los contadores aparecen en el resumen.
 
+## Web local (spec 0.3.0/01)
+
+La web es una capa opcional sobre el mismo pipeline. No duplica etapas: llama a
+`core.pipeline.run()` desde un hilo y traduce el resultado a estados de UI.
+
+```
+web/
+  app.py        create_app(), lifespan y main() con argparse/uvicorn
+  jobs.py       JobManager, cola asyncio, workers y staging
+  routes.py     API /api/*
+  static/       index.html, app.css y app.js (diseño A compacto)
+```
+
+- **`app.py`**: monta `/static`, sirve `/` y arranca los workers en el lifespan. Acepta
+  `--output-dir`, `--max-upload-mb`, `--workers`, `--host`, `--port` y `--open`. El extra
+  `web` instala FastAPI, Uvicorn y `python-multipart`; la CLI no los importa.
+- **`jobs.py`**: `JobManager` con una cola FIFO y un worker por defecto. Cada job se ejecuta
+  con `asyncio.to_thread(run, options)` para no bloquear el event loop. Estados:
+  `pending`, `processing`, `done`, `error`, `cancelled`.
+- **Salida**: al encolar se reserva el nombre (`touch` exclusivo) para que dos workers no
+  elijan el mismo EPUB. `run()` recibe `force=True` y reemplaza el hueco de forma atómica.
+  Sin `overwrite` se prueban `nombre.epub`, `nombre (1).epub`, etc. El staging vive en
+  `output/.staging/<jobid>/` y se borra siempre. Con `keep_intermediate`, el `.docx` y el
+  `.clean.pdf` se mueven a `output/.intermediates/<jobid>/`.
+- **`routes.py`**: `GET /api/config`, `POST /api/upload`, `GET /api/jobs`,
+  `POST /api/jobs/cancel-pending` y `POST /api/jobs/clear`. El upload valida extensión,
+  tamaño, modo de capítulos, calidad y carpeta de salida.
+- **UI**: el HTML/CSS/JS parte del prototipo `prototypes/web-demos/dir-1-tankobon.html`.
+  Hace polling ligero de `/api/jobs` mientras hay trabajos activos y no usa WebSocket ni
+  barra de progreso. La ruta de salida se muestra completa y se puede editar por lote.
+- **Alcance**: sin descarga, historial, autenticación ni persistencia. Los jobs viven en
+  memoria; al reiniciar se pierde la lista, pero los EPUB siguen en disco.
+- **Arquitectura**: `core/` no importa FastAPI, Starlette ni Uvicorn. El test
+  `tests/test_architecture.py` lo verifica.
+
 ## Decisiones
 
 - **Python 3.12/3.13** (`>=3.12,<3.14`). Se excluye 3.14 por el conflicto histórico entre
