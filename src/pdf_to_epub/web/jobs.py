@@ -120,6 +120,12 @@ class JobManager:
             asyncio.create_task(self._worker(index), name=f"pdf-to-epub-worker-{index}")
             for index in range(self.workers)
         ]
+        logger.info(
+            "job manager started workers=%s output=%s max_upload_mb=%s",
+            self.workers,
+            self.output_dir,
+            self.max_upload_mb,
+        )
 
     async def stop(self) -> None:
         """Ask the workers to finish and wait for them."""
@@ -131,6 +137,7 @@ class JobManager:
         await asyncio.gather(*self._tasks, return_exceptions=True)
         self._tasks.clear()
         self._stopping = False
+        logger.info("job manager stopped")
 
     async def add_upload(self, upload: UploadFile, settings: UploadSettings) -> Job:
         """Stage one uploaded PDF and enqueue its conversion."""
@@ -150,7 +157,8 @@ class JobManager:
                 source,
                 self.max_upload_bytes,
             )
-        except Exception:
+        except Exception as exc:
+            logger.warning("staging failed file=%s: %s", filename, exc)
             shutil.rmtree(staging, ignore_errors=True)
             raise
 
@@ -194,6 +202,8 @@ class JobManager:
             job.detail = "Cancelado"
             count += 1
             self._discard_job(job)
+        if count:
+            logger.info("cancelled %s pending job(s)", count)
         return count
 
     def clear_finished(self) -> int:
@@ -205,6 +215,8 @@ class JobManager:
                 continue
             del self.jobs[job_id]
             removed += 1
+        if removed:
+            logger.info("cleared %s job(s)", removed)
         return removed
 
     def _enqueue(
@@ -227,6 +239,14 @@ class JobManager:
         )
         self.jobs[job_id] = job
         self._queue.put_nowait(job_id)
+        logger.info(
+            "queued job=%s file=%s output=%s split_mode=%s keep_intermediate=%s",
+            job.id,
+            job.filename,
+            job.output_name,
+            settings.split_mode,
+            settings.keep_intermediate,
+        )
         return job
 
     def _reserve_output(
@@ -281,6 +301,7 @@ class JobManager:
             split_mode=job.settings.split_mode,
             image_quality=job.settings.image_quality,
         )
+        logger.info("start job=%s file=%s", job.id, job.filename)
 
         try:
             report = await asyncio.to_thread(run, options)
@@ -288,12 +309,20 @@ class JobManager:
             job.detail = self._format_report(report)
             job.elapsed_s = report.elapsed_s
             self._keep_intermediates(job, report)
+            logger.info(
+                "done job=%s file=%s output=%s detail=%s",
+                job.id,
+                job.filename,
+                job.output_name,
+                job.detail,
+            )
         except PipelineError as exc:
             job.status = "error"
             job.error = str(exc)
             job.detail = str(exc)
+            logger.error("failed job=%s file=%s: %s", job.id, job.filename, exc)
         except Exception as exc:  # noqa: BLE001
-            logger.exception("unexpected conversion error for %s", job.filename)
+            logger.exception("crashed job=%s file=%s", job.id, job.filename)
             job.status = "error"
             job.error = f"Error inesperado: {exc}"
             job.detail = job.error

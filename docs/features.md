@@ -13,6 +13,9 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   alternativos (`novela (1).epub`) cuando el EPUB existe y no se marca sobrescribir.
 - **Sin descarga, historial ni autenticación**: la web escucha en `127.0.0.1` y deja los
   EPUB en la carpeta indicada.
+- **Logs rotativos de la web** en `logs/web.log` (2 MB por archivo, 5 backups): arranque,
+  subidas, estados de job, errores con traza y HTTP 4xx/5xx. La carpeta se versiona, los
+  `.log` no.
 - **Export de capítulos en texto plano** desde el DOCX intermedio
   (`core/export.extract_docx_chapters`) con la misma detección de capítulos que el EPUB
   rico, para que otros proyectos (p. ej. `translate_novels`) traduzcan/analicen el texto.

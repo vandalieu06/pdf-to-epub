@@ -20,3 +20,7 @@ output/
 
 # Local agent skills (the lock file is tracked)
 .agents/
+
+# Runtime logs (the directory and its README are tracked)
+logs/*.log
+logs/*.log.*

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 from pathlib import Path
 
@@ -9,7 +10,13 @@ from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 
 from .jobs import EmptyUpload, JobManager, UploadSettings, UploadTooLarge
 
+logger = logging.getLogger(__name__)
 SPLIT_MODES = {"auto", "book", "webnovel"}
+
+
+def _reject(status_code: int, detail: str) -> HTTPException:
+    logger.warning("request rejected: %s", detail)
+    return HTTPException(status_code=status_code, detail=detail)
 
 
 def resolve_output_dir(raw: str | None, default: Path) -> Path:
@@ -25,12 +32,14 @@ def resolve_output_dir(raw: str | None, default: Path) -> Path:
     try:
         path.mkdir(parents=True, exist_ok=True)
     except OSError as exc:
+        logger.warning("output dir rejected path=%s: %s", path, exc)
         raise HTTPException(
             status_code=400,
             detail=f"no se puede crear la carpeta de salida: {exc}",
         ) from exc
 
     if not path.is_dir() or not os.access(path, os.W_OK):
+        logger.warning("output dir not writable path=%s", path)
         raise HTTPException(
             status_code=400,
             detail="la carpeta de salida no existe o no es escribible",
@@ -73,16 +82,16 @@ def build_router() -> APIRouter:
         manager = _manager(request)
 
         if not files:
-            raise HTTPException(status_code=400, detail="no se recibió ningún PDF")
+            raise _reject(400, "no se recibió ningún PDF")
         if split_mode not in SPLIT_MODES:
-            raise HTTPException(
-                status_code=400,
-                detail="el modo de capítulos debe ser auto, book o webnovel",
+            raise _reject(
+                400,
+                "el modo de capítulos debe ser auto, book o webnovel",
             )
         if not 1 <= image_quality <= 100:
-            raise HTTPException(
-                status_code=400,
-                detail="la calidad de imagen debe estar entre 1 y 100",
+            raise _reject(
+                400,
+                "la calidad de imagen debe estar entre 1 y 100",
             )
 
         target_dir = resolve_output_dir(output_dir, manager.output_dir)
@@ -98,20 +107,20 @@ def build_router() -> APIRouter:
         for upload_file in files:
             filename = Path(upload_file.filename or "").name
             if not filename or not filename.lower().endswith(".pdf"):
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"el archivo {filename or 'sin nombre'} no es un PDF",
+                raise _reject(
+                    400,
+                    f"el archivo {filename or 'sin nombre'} no es un PDF",
                 )
             try:
                 job = await manager.add_upload(upload_file, settings)
             except UploadTooLarge as exc:
-                raise HTTPException(status_code=413, detail=str(exc)) from exc
+                raise _reject(413, str(exc)) from exc
             except EmptyUpload as exc:
-                raise HTTPException(status_code=400, detail=str(exc)) from exc
+                raise _reject(400, str(exc)) from exc
             except OSError as exc:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"no se pudo guardar el PDF: {exc}",
+                raise _reject(
+                    400,
+                    f"no se pudo guardar el PDF: {exc}",
                 ) from exc
             created.append({"id": job.id, "filename": job.filename})
 

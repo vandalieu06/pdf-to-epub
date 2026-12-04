@@ -173,6 +173,21 @@ y no borra la fila activa.
 - `PDF_TO_EPUB_OUTPUT_DIR`: carpeta de salida por defecto.
 - `PDF_TO_EPUB_WEB_HOST`: host por defecto.
 - `PDF_TO_EPUB_WEB_PORT`: puerto por defecto.
+- `PDF_TO_EPUB_LOG_DIR`: carpeta de logs por defecto.
+
+### Logs
+
+La web escribe `logs/web.log` con rotación de 2 MB por archivo y 5 backups. Registra el
+arranque, la configuración, las subidas, los cambios de estado de cada job, los errores de
+conversión y las respuestas HTTP 4xx/5xx. No guarda el contenido de los PDFs.
+
+```bash
+tail -f logs/web.log
+uv run pdf-to-epub-web --log-dir /ruta/a/logs --log-level DEBUG
+```
+
+Los archivos `.log` no se versionan. La carpeta `logs/` y su README sí. Antes de reportar un
+fallo, revisa el final del log: ahí está el motivo concreto y la traza si fue inesperado.
 
 La web es para uso local y no tiene autenticación. Déjala en `127.0.0.1`; si la expones en
 la red, añade una capa de acceso.

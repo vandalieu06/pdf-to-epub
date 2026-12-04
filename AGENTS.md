@@ -65,3 +65,12 @@ Plantilla de `specs/<version>/00-changelog.md`:
 
 - Tests: `uv run pytest -q`
 - Lint: `uv run ruff check .`
+
+## Logs
+
+- La web local escribe `logs/web.log` con rotación (2 MB por archivo, 5 backups).
+- Antes de diagnosticar un fallo, revisa el final del log y contrástalo con lo que reporta el
+  usuario. El log incluye arranque, configuración, subidas, estados de job, errores y
+  respuestas HTTP 4xx/5xx.
+- Los `.log` no se versionan. La carpeta `logs/` y su README sí.
+- Para cambiar la carpeta: `--log-dir` o `PDF_TO_EPUB_LOG_DIR`.

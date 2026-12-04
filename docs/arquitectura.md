@@ -214,6 +214,11 @@ web/
 - **UI**: el HTML/CSS/JS parte del prototipo `prototypes/web-demos/dir-1-tankobon.html`.
   Hace polling ligero de `/api/jobs` mientras hay trabajos activos y no usa WebSocket ni
   barra de progreso. La ruta de salida se muestra completa y se puede editar por lote.
+- **Logs**: `logging_setup.configure_logging()` añade un `RotatingFileHandler` al logger
+  `pdf_to_epub` (2 MB, 5 backups) en `logs/web.log`. `main()` lo configura; `create_app()`
+  no escribe archivos para no ensuciar los tests. Un middleware registra los 4xx/5xx y las
+  excepciones, y `jobs.py` registra el ciclo de cada trabajo. Los `.log` están ignorados;
+  `logs/README.md` explica dónde mirar.
 - **Alcance**: sin descarga, historial, autenticación ni persistencia. Los jobs viven en
   memoria; al reiniciar se pierde la lista, pero los EPUB siguen en disco.
 - **Arquitectura**: `core/` no importa FastAPI, Starlette ni Uvicorn. El test
