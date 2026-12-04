@@ -2,7 +2,7 @@
 code: "01"
 title: "Web local de conversión por lotes"
 project: "pdf-to-epub"
-status: in-progress
+status: completed
 version: "0.3.0"
 date: 2026-12-04
 tags: [spec, sdd]
