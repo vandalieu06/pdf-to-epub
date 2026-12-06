@@ -44,11 +44,11 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   en el cuerpo.
 - **Detección de capítulos** por estilos Word y por marcadores de texto
   (`Capítulo`/`CAP N`/`Prólogo`/`Interludio`/`Epílogo`/...), con TOC en el EPUB.
-- **Modos de capítulos** (`--split-mode auto|book|webnovel`): `book` recupera títulos
-  renderizados como imagen (outline del PDF o texto oculto tras la ilustración) y ancla el
-  `Heading 1` al título real, aunque esté a media página o soldado al cuerpo (así los
-  capítulos no arrastran el final del anterior); `webnovel` descarta capítulos vacíos y
-  líneas de TOC/breadcrumb duplicadas.
+- **Modos de capítulos** (`--split-mode auto|book|webnovel`): si el PDF tiene un outline
+  usable, `auto` usa `book`; `book` ancla el `Heading 1` al título real, aunque esté a media
+  página, soldado al cuerpo o desfasado ±1 página (así los capítulos no arrastran el final
+  del anterior), ignora las páginas de índice y descarta los stubs vacíos repetidos;
+  `webnovel` descarta capítulos vacíos y líneas de TOC/breadcrumb duplicadas.
 - **Aviso de páginas ignoradas** por pdf2docx (`warning: pdf2docx ignored pages …`).
 - **Reparación de tablas falsas** de una fila (palabra por celda) que `pdf2docx` genera en
   líneas justificadas, para que el texto se copie como prosa; `--keep-tables` lo desactiva.

@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from docx import Document
+from docx.enum.section import WD_SECTION
 
 from pdf_to_epub.core.docx.clean import clean_document
 from pdf_to_epub.core.docx.reflow import reflow_document
@@ -91,6 +92,23 @@ def test_image_blocks_merge(png_file: Path) -> None:
 
     assert report.merged_paragraphs == 0
     assert len(doc.paragraphs) == 3
+
+
+def test_does_not_merge_across_a_section_break() -> None:
+    doc = Document()
+    doc.add_paragraph("primera parte de la frase")
+    doc.add_section(WD_SECTION.NEW_PAGE)
+    doc.add_paragraph("continúa en la página siguiente")
+    sections = len(doc.sections)
+
+    report = reflow_document(doc)
+
+    assert report.merged_paragraphs == 0
+    assert len(doc.sections) == sections
+    assert [p.text for p in doc.paragraphs if p.text.strip()] == [
+        "primera parte de la frase",
+        "continúa en la página siguiente",
+    ]
 
 
 def test_headings_are_not_merged() -> None:

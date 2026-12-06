@@ -113,11 +113,16 @@ def run(
         )
         document = Document(str(docx_path))
         heading_count = count_heading_paragraphs(document)
-        split_mode = resolve_split_mode(options.split_mode, heading_count)
+        outline = []
+        if options.split_mode == "auto":
+            outline = read_pdf_chapters(input_pdf, allow_hidden=False)
+        split_mode = resolve_split_mode(
+            options.split_mode, heading_count, len(outline)
+        )
         report.split_mode = split_mode
         pdf_chapters = []
         if split_mode == "book":
-            pdf_chapters = read_pdf_chapters(
+            pdf_chapters = outline or read_pdf_chapters(
                 input_pdf, allow_hidden=heading_count < 2
             )
             if pdf_chapters:

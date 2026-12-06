@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from docx import Document
 from docx.enum.section import WD_SECTION
+from docx.enum.style import WD_STYLE_TYPE
 
 from pdf_to_epub.core.docx.headings import (
     count_heading_paragraphs,
@@ -162,3 +163,68 @@ def test_does_not_inject_when_title_is_missing_and_page_has_heading() -> None:
         document, [PdfChapterStart(page=2, title="Capítulo 9: Ausente")]
     )
     assert injected == 0
+
+
+def _three_page_docx() -> Document:
+    document = Document()
+    document.add_paragraph("Page 1 body")
+    document.add_section(WD_SECTION.NEW_PAGE)
+    document.add_paragraph("End of chapter 0.")
+    document.add_paragraph("Cultivación Dual – Capítulo 1: Título")
+    document.add_paragraph("Body 1")
+    document.add_section(WD_SECTION.NEW_PAGE)
+    document.add_paragraph("Page 3 body")
+    return document
+
+
+def test_finds_title_one_page_before_the_outline_page() -> None:
+    document = _three_page_docx()
+
+    injected = inject_missing_headings(
+        document,
+        [PdfChapterStart(page=3, title="Cultivación Dual – Capítulo 1: Título")],
+    )
+
+    assert injected == 1
+    texts = [paragraph.text for paragraph in document.paragraphs]
+    index = texts.index("Cultivación Dual – Capítulo 1: Título")
+    assert document.paragraphs[index].style.name == "Heading 1"
+    assert "Page 3 body" in texts
+
+
+def test_does_not_inject_fallback_on_a_toc_page() -> None:
+    document = _two_page_docx()
+    document.styles.add_style("TOC Entry", WD_STYLE_TYPE.PARAGRAPH)
+    paragraph = document.add_paragraph("Capítulo 9: Foo 100")
+    paragraph.style = "TOC Entry"
+
+    injected = inject_missing_headings(
+        document, [PdfChapterStart(page=2, title="Capítulo 9: Foo")]
+    )
+
+    assert injected == 0
+    assert paragraph.style.name == "TOC Entry"
+
+
+def test_injects_two_chapters_on_the_same_page() -> None:
+    document = _page_two(
+        [
+            ("Capítulo 1: Uno", None),
+            ("Body one", None),
+            ("Capítulo 2: Dos", None),
+            ("Body two", None),
+        ]
+    )
+
+    injected = inject_missing_headings(
+        document,
+        [
+            PdfChapterStart(page=2, title="Capítulo 1: Uno"),
+            PdfChapterStart(page=2, title="Capítulo 2: Dos"),
+        ],
+    )
+
+    assert injected == 2
+    styles = {paragraph.text: paragraph.style.name for paragraph in document.paragraphs}
+    assert styles["Capítulo 1: Uno"] == "Heading 1"
+    assert styles["Capítulo 2: Dos"] == "Heading 1"

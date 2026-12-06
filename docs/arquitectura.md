@@ -164,20 +164,26 @@ queda como capítulo inicial.
 
 ### Modos de capítulos (`--split-mode`)
 
-- `auto` (defecto): resuelve a `webnovel` si hay ≥ 20 headings H1 en el DOCX; en el resto,
-  `book`.
+- `auto` (defecto): si el PDF tiene un outline usable (**≥ 3 entradas L1**) usa `book`;
+  si no, resuelve a `webnovel` cuando hay ≥ 20 headings H1 en el DOCX y a `book` en el
+  resto.
 - `book`: para light novels. Si el DOCX tiene pocos headings, `core/pdf/chapters.py` busca
   capítulos en el PDF: primero el outline (`doc.get_toc()`), y si no hay, bloques de texto
-  tapados por una imagen (títulos renderizados como arte). `core/docx/headings.py` ancla
-  un `Heading 1` al párrafo que contiene el título del outline (mapeo página PDF →
-  `w:sectPr` del DOCX). Si `pdf2docx` soldó el título al cuerpo o al final de la página
-  anterior, parte el párrafo en prefijo + heading + sufijo; si el título no aparece como
-  texto (renderizado como imagen), inyecta al inicio de la página. No inyecta si la página
-  ya tiene ese heading.
+  tapados por una imagen (títulos renderizados como arte). El outline puede tener varias
+  entradas en la misma página y se respeta el orden. `core/docx/headings.py` ancla un
+  `Heading 1` al párrafo que contiene el título del outline (mapeo página PDF → `w:sectPr`
+  del DOCX), buscando también en la página anterior y siguiente para tolerar desfases de
+  ±1. Si `pdf2docx` soldó el título al cuerpo o al final de la página anterior, parte el
+  párrafo en prefijo + heading + sufijo; si el título no aparece como texto (renderizado
+  como imagen), inyecta al inicio de la página. No inyecta si la página ya tiene ese
+  heading o es una página de índice. El reflujo no fusiona párrafos a través de un
+  `w:sectPr`, para que el mapa de páginas no se desplace; en `book` se descartan los
+  capítulos vacíos que repiten el título del anterior/siguiente.
 - `webnovel`: para PDFs con muchas entregas. Descarta capítulos sin cuerpo (solo título) y
   colapsa headings consecutivos con el mismo número (`Capítulo 01`/`Capítulo 1`) cuando uno
   es un stub; así se eliminan las líneas de TOC/breadcrumb que repiten el título antes del
-  heading real.
+  heading real. `_read_hidden` ignora las páginas de índice (`is_toc_page`), para no crear
+  capítulos falsos desde el TOC.
 
 La normalización es compartida por `split_chapters` (EPUB rico) y
 `extract_docx_chapters` (texto plano), de modo que los capítulos de texto coinciden. Un

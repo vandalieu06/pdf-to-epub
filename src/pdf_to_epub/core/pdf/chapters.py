@@ -22,6 +22,15 @@ _OUTLINE_SKIP_RE = re.compile(
     r"|portada|índice|indice|créditos|creditos)\b",
     re.IGNORECASE,
 )
+_TOC_HEADER_RE = re.compile(
+    r"^(tabla\s+de\s+contenido|contenido|índice|indice|table\s+of\s+contents"
+    r"|contents|sumario)\b",
+    re.IGNORECASE,
+)
+_TOC_LINE_RE = re.compile(
+    r"(?:\.{3,}|·{2,}|…{2,})\s*(?:\d{1,4}|[ivxlcdm]{1,7})\s*$",
+    re.IGNORECASE,
+)
 _MIN_OVERLAP_RATIO = 0.5
 _MIN_OUTLINE_ENTRIES = 2
 
@@ -33,7 +42,7 @@ def _read_outline(doc: pymupdf.Document) -> list[PdfChapterStart]:
     except Exception:  # noqa: BLE001 - broken outline should not break conversion
         return []
     chapters: list[PdfChapterStart] = []
-    seen_pages: set[int] = set()
+    seen: set[tuple[int, str]] = set()
     for level, raw_title, page in entries:
         if level != 1:
             continue
@@ -42,9 +51,10 @@ def _read_outline(doc: pymupdf.Document) -> list[PdfChapterStart]:
             continue
         if not isinstance(page, int) or page < 1 or page > doc.page_count:
             continue
-        if page in seen_pages:
+        key = (page, title.casefold())
+        if key in seen:
             continue
-        seen_pages.add(page)
+        seen.add(key)
         chapters.append(PdfChapterStart(page=page, title=title, source="outline"))
     if len(chapters) < _MIN_OUTLINE_ENTRIES:
         return []
@@ -77,10 +87,21 @@ def _overlaps_image(
     return False
 
 
+def is_toc_page(page: pymupdf.Page) -> bool:
+    """Return True for index/TOC pages (dot leaders or a TOC header)."""
+    lines = [" ".join(line.split()) for line in page.get_text().splitlines() if line.strip()]
+    closers = sum(1 for line in lines if _TOC_LINE_RE.search(line))
+    if closers >= 3:
+        return True
+    return any(_TOC_HEADER_RE.match(line) for line in lines[:6])
+
+
 def _read_hidden(doc: pymupdf.Document) -> list[PdfChapterStart]:
     """Find chapter titles hidden behind an image (image-covered text layer)."""
     chapters: list[PdfChapterStart] = []
     for page_index, page in enumerate(doc, start=1):
+        if is_toc_page(page):
+            continue
         image_boxes = _image_boxes(page)
         if not image_boxes:
             continue

@@ -100,6 +100,15 @@ def _title_pattern(title: str) -> re.Pattern[str] | None:
     return re.compile(r"\s+".join(re.escape(token) for token in tokens), re.IGNORECASE)
 
 
+def _is_toc_paragraph(paragraph: Paragraph) -> bool:
+    try:
+        style = paragraph.style
+        style_name = style.name if style is not None and style.name else ""
+    except (KeyError, ValueError):
+        return False
+    return style_name.startswith("TOC")
+
+
 def _find_title(
     children: list[Any], title: str, document: Document
 ) -> tuple[Any, Paragraph, int, int] | None:
@@ -110,10 +119,36 @@ def _find_title(
     for child in children:
         if child.tag != _W_P:
             continue
+        paragraph = Paragraph(child, document)
+        if _is_toc_paragraph(paragraph):
+            continue
         match = pattern.search(_paragraph_text(child))
         if match is not None:
-            return child, Paragraph(child, document), match.start(), match.end()
+            return child, paragraph, match.start(), match.end()
     return None
+
+
+def _find_title_near(
+    pages: dict[int, list[Any]], page: int, title: str, document: Document
+) -> tuple[Any, Paragraph, int, int] | None:
+    """Search the outline page and its neighbours (±1) for the chapter title."""
+    for candidate in (page, page - 1, page + 1):
+        children = pages.get(candidate)
+        if not children:
+            continue
+        found = _find_title(children, title, document)
+        if found is not None:
+            return found
+    return None
+
+
+def _page_has_toc(children: list[Any], document: Document) -> bool:
+    for child in children:
+        if child.tag != _W_P:
+            continue
+        if _is_toc_paragraph(Paragraph(child, document)):
+            return True
+    return False
 
 
 def _run_has_content(run: Any) -> bool:
@@ -273,10 +308,7 @@ def inject_missing_headings(
     style_id = _heading_style_id(document)
     injected = 0
     for chapter in chapters:
-        children = pages.get(chapter.page)
-        if not children:
-            continue
-        found = _find_title(children, chapter.title, document)
+        found = _find_title_near(pages, chapter.page, chapter.title, document)
         if found is not None:
             element, paragraph, start, end = found
             if _is_styled_heading(paragraph):
@@ -285,7 +317,10 @@ def inject_missing_headings(
                 _split_at_title(element, start, end, chapter.title, style_id)
                 injected += 1
                 continue
-        if _has_heading(document, children):
+        children = pages.get(chapter.page)
+        if not children:
+            continue
+        if _has_heading(document, children) or _page_has_toc(children, document):
             continue
         title = chapter.title
         if style_id is None and chapter_title(title) is None:

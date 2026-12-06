@@ -65,10 +65,16 @@ def chapter_number(title: str) -> int | None:
         return None
 
 
-def resolve_split_mode(mode: str, headings: int) -> str:
-    """Resolve `auto` to `webnovel` or `book` from the detected heading count."""
+def resolve_split_mode(mode: str, headings: int, outline_entries: int = 0) -> str:
+    """Resolve `auto` to `webnovel` or `book`.
+
+    A usable PDF outline wins over the DOCX heading count: web novels often carry a
+    valid outline even when the intermediate DOCX has many heading-like paragraphs.
+    """
     if mode in ("book", "webnovel"):
         return mode
+    if outline_entries >= 3:
+        return "book"
     return "webnovel" if headings >= 20 else "book"
 
 
@@ -100,12 +106,40 @@ def _renumber(chapters: list[Any]) -> None:
             chapter.file_name = f"chapter_{index:04d}.xhtml"  # type: ignore[attr-defined]
 
 
+def _is_empty_title_duplicate(
+    chapter: Any, neighbours: list[Any]
+) -> bool:
+    if _chapter_has_body(chapter):
+        return False
+    title = normalize_text(str(getattr(chapter, "title", ""))).casefold()
+    for other in neighbours:
+        if other is None or not _chapter_has_body(other):
+            continue
+        if normalize_text(str(getattr(other, "title", ""))).casefold() == title:
+            return True
+    return False
+
+
+def _drop_empty_title_duplicates(chapters: list[Any]) -> list[Any]:
+    kept: list[Any] = []
+    for index, chapter in enumerate(chapters):
+        neighbours = [
+            chapters[index - 1] if index > 0 else None,
+            chapters[index + 1] if index + 1 < len(chapters) else None,
+        ]
+        if _is_empty_title_duplicate(chapter, neighbours):
+            continue
+        kept.append(chapter)
+    return kept or chapters
+
+
 def normalize_chapters(chapters: list[Any], *, mode: str = "auto") -> list[Any]:
     """Apply the book/webnovel chapter strategy and renumber the result."""
     resolved = mode
     if resolved == "auto":
         resolved = "webnovel" if len(chapters) >= 20 else "book"
     if resolved != "webnovel":
+        chapters = _drop_empty_title_duplicates(chapters)
         _renumber(chapters)
         return chapters
 

@@ -6,7 +6,28 @@ from docx import Document
 
 from pdf_to_epub.core.docx.clean import clean_document
 from pdf_to_epub.core.docx.images import extract_images
-from pdf_to_epub.core.epub.split import split_chapters
+from pdf_to_epub.core.epub.split import resolve_split_mode, split_chapters
+
+
+def test_book_mode_drops_empty_duplicate_title() -> None:
+    doc = Document()
+    doc.add_heading("Capítulo 1", level=1)
+    doc.add_heading("Capítulo 1", level=1)
+    doc.add_paragraph("Body of the chapter.")
+
+    chapters = split_chapters(doc, [], fallback_title="Book", mode="book")
+
+    assert len(chapters) == 1
+    assert chapters[0].title == "Capítulo 1"
+    assert "Body of the chapter." in chapters[0].html
+
+
+def test_resolve_split_mode_prefers_a_usable_outline() -> None:
+    assert resolve_split_mode("auto", 25, 3) == "book"
+    assert resolve_split_mode("auto", 25, 0) == "webnovel"
+    assert resolve_split_mode("auto", 5, 0) == "book"
+    assert resolve_split_mode("webnovel", 5, 10) == "webnovel"
+    assert resolve_split_mode("book", 25, 0) == "book"
 
 
 def test_splits_on_heading_styles() -> None:

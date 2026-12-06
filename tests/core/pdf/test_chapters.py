@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pymupdf
 
-from pdf_to_epub.core.pdf.chapters import read_pdf_chapters
+from pdf_to_epub.core.pdf.chapters import is_toc_page, read_pdf_chapters
 
 
 def _pdf_with_outline(path: Path) -> Path:
@@ -29,7 +29,9 @@ def test_outline_wins(tmp_path: Path) -> None:
     assert all(chapter.source == "outline" for chapter in chapters)
 
 
-def test_outline_skips_front_matter_and_duplicate_pages(tmp_path: Path) -> None:
+def test_outline_skips_front_matter_but_keeps_titles_per_page(
+    tmp_path: Path,
+) -> None:
     doc = pymupdf.open()
     for _ in range(3):
         page = doc.new_page()
@@ -50,8 +52,31 @@ def test_outline_skips_front_matter_and_duplicate_pages(tmp_path: Path) -> None:
     chapters = read_pdf_chapters(path)
     assert [(chapter.page, chapter.title) for chapter in chapters] == [
         (2, "Capítulo 1"),
+        (2, "Capítulo 1 bis"),
         (3, "Capítulo 2"),
     ]
+
+
+def test_is_toc_page_detects_dot_leaders_and_header(tmp_path: Path) -> None:
+    doc = pymupdf.open()
+    toc = doc.new_page()
+    toc.insert_text((72, 72), "Tabla de contenido", fontsize=12)
+    for index in range(3):
+        toc.insert_text(
+            (72, 100 + index * 20),
+            f"Capítulo {index + 1} ................ {index + 10}",
+            fontsize=12,
+        )
+    body = doc.new_page()
+    body.insert_text((72, 72), "Solo texto de cuerpo", fontsize=12)
+    path = tmp_path / "toc-page.pdf"
+    doc.save(str(path))
+    doc.close()
+
+    reopened = pymupdf.open(str(path))
+    assert is_toc_page(reopened[0]) is True
+    assert is_toc_page(reopened[1]) is False
+    reopened.close()
 
 
 def test_hidden_heading_under_image(tmp_path: Path, png_file: Path) -> None:

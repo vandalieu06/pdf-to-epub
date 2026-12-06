@@ -27,6 +27,7 @@ from ..models import ReflowReport
 
 _W_P = qn("w:p")
 _W_PPR = qn("w:pPr")
+_W_SECTPR = qn("w:sectPr")
 _W_R = qn("w:r")
 _W_RPR = qn("w:rPr")
 _W_T = qn("w:t")
@@ -322,6 +323,10 @@ def _remove_paragraph(paragraph: Paragraph) -> None:
         parent.remove(element)
 
 
+def _has_section_break(paragraph: Paragraph) -> bool:
+    return paragraph._p.find(".//" + _W_SECTPR) is not None
+
+
 def _skippable(paragraph: Paragraph) -> bool:
     return _is_heading(paragraph) or _has_image(paragraph)
 
@@ -345,6 +350,7 @@ def _merge_continuations(document: Document) -> int:
             look < len(paragraphs)
             and not paragraphs[look].text.strip()
             and not _skippable(paragraphs[look])
+            and not _has_section_break(paragraphs[look])
         ):
             look += 1
         if look >= len(paragraphs):
@@ -353,6 +359,9 @@ def _merge_continuations(document: Document) -> int:
         current = paragraphs[look]
         if _skippable(current):
             index = look
+            continue
+        if _has_section_break(previous) or _has_section_break(current):
+            index += 1
             continue
         if not _is_continuation(previous.text, current.text):
             index += 1
