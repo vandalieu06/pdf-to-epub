@@ -40,11 +40,12 @@ src/pdf_to_epub/
     docx/
       convert.py             wrapper de pdf2docx (DocxConversionError)
       clean.py               limpieza de cabeceras/pies y nº de página
-      images.py              extracción/dedup de imágenes, select_cover
+      images.py              extracción/dedup de imágenes y emparejado con el PDF
     epub/
       metadata.py            PdfMetadata -> Dublin Core
       split.py               DOCX -> capítulos (XHTML); heading_level compartido
       builder.py             ensamblado del EPUB
+    cover.py                 selección de portada con señales del PDF (1-3)
 ```
 
 ## Export de texto (spec 0.2.0/01)
@@ -54,7 +55,8 @@ intermedio y devuelve `TextChapter(title, paragraphs, order)` con **texto plano*
 los `run.text`, aplana las tablas a texto y **ignora las imágenes**. Reutiliza
 `epub.split.heading_level` (renombrado de `_heading_level`), por lo que los límites de
 capítulo coinciden siempre con el EPUB rico. `ConversionReport.cover_path` se rellena durante
-`run()` con la primera imagen (portada) escrita en el workdir (`cover.<ext>`).
+`run()` con la portada realmente usada (asset, imagen del PDF, página renderizada o copia del
+`--cover`) escrita en el workdir como `cover.<ext>`.
 
 ## Detección de cabeceras y pies
 
@@ -109,8 +111,8 @@ procedencia. Los flags `--title/--author/--language/--identifier` tienen priorid
 `docx/images.py` recorre los párrafos en orden, localiza DrawingML (`a:blip`) y VML
 (`v:imagedata`), resuelve la relación del paquete OOXML y obtiene los bytes. Deduplica por
 SHA-256 y descarta imágenes menores que `--min-image-px` (salvo `--keep-all-images`). La
-portada es **la primera imagen en orden de lectura** (convención de las novelas ligeras);
-`--cover` la sobrescribe.
+portada se decide en `core/cover.py` con señales del PDF (ver más abajo); `--cover` la
+sobrescribe.
 
 Después de extraer, las imágenes opacas se re-codifican a **JPEG** con `--image-quality`
 (por defecto 85) para evitar la inflación PNG de `pdf2docx` (en la novela de validación el
@@ -144,16 +146,48 @@ solapa con la ilustración y la redacción eliminaría también la ilustración.
 `docx/convert.py` captura los mensajes `Ignore page <n>` de pdf2docx y los devuelve en
 `ConversionReport.ignored_pages`; el CLI avisa con un `warning` cuando hay páginas perdidas.
 
-## Orden de lectura y portada
+### Señales de portada en el PDF (spec 09)
 
-El spine se construye como **portada → índice (nav) → front matter → capítulos**. La
-primera imagen extraída del DOCX es la portada: se promueve a `cover.xhtml` (creada con
-`set_cover(..., create_page=False)`, que aporta `cover-image`/`meta name="cover"` y un
-`lang` correcto) y **se omite del cuerpo** (`split_chapters(..., skip_rel_ids=...)`), de
-modo que nunca se ve dos veces. El resto de ilustraciones siguen en el cuerpo. La portada
-no aparece en el TOC; `--cover` sigue disponible como override (sustituye a la primera
-imagen, que se descarta). El capítulo implícito de front matter (portadilla, índice,
-créditos) se conserva en el spine pero se excluye del nav (`Chapter.in_toc=False`).
+`pdf/images.py` guarda en cada `PdfImage` su **primera colocación**: página, bbox mostrado,
+tamaño de página, caracteres de texto de la página, tamaño máximo de título y desviación de
+gris (0-255, medida solo para las páginas 1–3). `page_cover_signals()` expone esas señales
+por página (con la cobertura vectorial solo como dato informativo) y `render_page()` renderiza
+una página a PNG. La uniformidad se mide muestreando ~20 k píxeles de un `Pixmap` en gris: no
+hay dependencia de Pillow.
+
+## Orden de lectura y portada (spec 09)
+
+El spine se construye como **portada → índice (nav) → front matter → capítulos**. La portada
+no aparece en el TOC.
+
+`core/cover.py` decide la portada **con señales del PDF**, no con el orden del DOCX:
+
+- Candidatas: imágenes colocadas en las páginas **1–3**. Vienen del asset del DOCX cuando
+  pdf2docx la emitió, y **directamente del PDF** cuando no llegó al DOCX (Tales 03).
+- Filtros obligatorios: ocurrencia `< 5` (rechaza banners y marcas de agua repetidas), área
+  relativa a la página `>= 0.25`, aspecto `h/w` en `[0.85, 2.0]`, lado corto `>= 350 px` y
+  desviación de gris `>= 8` (rechaza imágenes casi uniformes).
+- Puntuación: área, cercanía al aspecto de la página, resolución y poco texto en la página;
+  la página 1 desempata.
+- Si ninguna imagen pasa los filtros hay **fallback tipográfico**: se renderiza la página 1
+  cuando su título máximo es `>= 36 pt` y la página tiene `<= 700` caracteres (Trench: 72 pt
+  y 504 caracteres). Una página de texto normal (Arco 10: 24 pt) no genera portada.
+- `--cover` tiene prioridad absoluta y **no** descarta ninguna imagen interna.
+
+La portada se promueve a `cover.xhtml` con `set_cover(..., create_page=False)`, que aporta
+`cover-image`/`meta name="cover"` y un `lang` correcto. **Solo** se omite del cuerpo el asset
+cuyo `rel_id` es la portada: una portada tomada del PDF, renderizada o externa no salta
+ninguna imagen, así que las ilustraciones interiores se conservan. El capítulo implícito de
+front matter (portadilla, índice, créditos) se conserva en el spine pero se excluye del nav
+(`Chapter.in_toc=False`).
+
+**Matriz de validación 09** (8 libros + un `--cover` externo): Trench usa el render de la
+página 1 (1275×1650) y su ilustración de la página 9 queda en el cuerpo (89→90 imágenes);
+Tales 03 usa la portada del PDF (1270×1800) y la franja 1260×112 pasa al cuerpo (4→5, con las
+16 full-page pendientes de la spec 11); Arco 10 se queda sin portada; Arco 2/7, Yuri,
+Tales 01 y Harem conservan su portada de página 1 sin perder imágenes; con `--cover` externo
+la primera imagen interna sigue en el cuerpo. En los 9 EPUB la portada no se referencia desde
+ningún `chapter_*.xhtml` ni desde `nav.xhtml`.
 
 ## Capítulos
 

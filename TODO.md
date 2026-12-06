@@ -9,10 +9,13 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 - Specs cerradas: `01` web local, `02` logs, `03` anclaje de capítulos al título,
   `04` TOC original legible, `05` outline primero y mapeo de páginas, `06` headings por
   tipografía, `07` patrones de título, normalización y front matter, `08` jerarquía L2 de
-  capítulos anidados.
-- Último commit: ver `git log --oneline -5` (las specs 03–07 van en un commit cada una).
-- Verificación: `uv run pytest` (**198 passed**) y `uv run ruff check .` (limpio).
+  capítulos anidados, `09` portada automática.
+- Último commit: ver `git log --oneline -5` (cada spec va en un commit).
+- Verificación: `uv run pytest` (**229 passed**) y `uv run ruff check .` (limpio).
 - Documentación autoritativa: `docs/arquitectura.md`, `docs/uso.md`, `docs/features.md`.
+- Portadas: desde la spec 09 la portada se elige con señales del PDF (páginas 1–3, área,
+  aspecto, resolución, uniformidad, ocurrencia y texto). La matriz 09 regeneró en `output/`
+  Trench, Tales 03, Arco 2/7/10, Yuri, Tales 01 y Harem con el resultado esperado.
 - Corpus de pruebas: `data/pdfs/test-books/` (56 PDFs: 44 normales + 12 volúmenes DUAL;
   incluye Trench Crusade) con síntomas en `data/pdfs/test-books/README.md`. `data/`,
   `output/` y `.DS_Store` no se versionan.
@@ -85,16 +88,27 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   `Parte N`, `1. …` y L2 bajo partes/volúmenes siguen fuera. El TOC anidado real (partes
   con capítulos hijos) queda pendiente.
 
-### 09 — Portada automática
+### 09 — Portada automática (completada)
 
-- **Objetivo**: no usar a ciegas la primera imagen como portada. Puntuar imagen de
-  páginas 1–3 por área, aspecto, tamaño, color y texto de la página; fallback a renderizar
-  la página 1 si es portadilla; no borrar ilustraciones interiores.
-- **Casos**: Trench (usa una ilustración de p.9 y la quita del cuerpo), Tales 03 (franja
-  como portada; pierde 16 full-page), Death Mage Arco 10 (sin imagen → sin portada),
-  Arco 2/7 (sí tienen), controles Yuri/Tales 01/Harem.
-- **Depende de**: 11 (recuperar imágenes full-page ausentes del DOCX).
-- **Nota**: `--cover` no debería descartar la primera imagen del cuerpo.
+- **Objetivo**: no usar a ciegas la primera imagen como portada. Candidatas de las páginas
+  1–3 (asset del DOCX o imagen directa del PDF) filtradas por ocurrencia, área, aspecto,
+  resolución y uniformidad; fallback a renderizar la página 1 si es una portadilla
+  tipográfica (título ≥36 pt, ≤700 caracteres). Solo sale del cuerpo la imagen elegida.
+- **Resultado (matriz 09, 9 conversiones)**: Trench pasa a renderizar la página 1
+  (1275×1650) y la ilustración de p9 queda en el cuerpo (89→90 imágenes); Tales 03 usa la
+  portada del PDF (1270×1800) y la franja 1260×112 pasa al cuerpo (4→5), con las 16
+  full-page pendientes de la spec 11; Arco 10 sin `cover.xhtml` ni borrados; Arco 2/7,
+  Yuri, Tales 01 y Harem sin regresión (conteos de imágenes del cuerpo idénticos); con
+  `--cover` externo la primera imagen interna se conserva. La portada no se referencia desde
+  ningún `chapter_*.xhtml` ni desde `nav.xhtml`.
+- **Spec**: `specs/0.3.0/09-portada-automatica.md` (`completed`). Reporte local:
+  `reports/spec-09/run-01.md`.
+- **Aprendizaje**: el área sola no basta (Arco 2 p2 tiene imágenes grandes y uniformes); la
+  ocurrencia distingue banners (occ 80/46) de portadas (occ 1); los vectores no son señal
+  (Trench p1 no tiene y Arco 7 p3 llega a 0.561 con una tabla); la señal útil para una
+  portadilla sin imágenes es el tamaño máximo de título, no el dibujo. La portada PDF-only
+  solo es segura cuando el cuerpo usa las imágenes del PDF (`--keep-docx-images` la
+  desactiva).
 
 ### 10 — Tablas-marco 1×2 y headings en celdas
 
@@ -158,11 +172,11 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 | Incubus | 48/47, TOC completo, sin duplicados | Numeración corrupta del PDF; no tocar |
 | Descent C001–100 / C101–200 / C201–244 | 103/102, 102/101, 46/45; títulos `C1 -` | Nada |
 | Divine | 402/401; 400 títulos `Capítulo N: …` + `Sinopsis` | Escala/chunking (13) |
-| Trench Crusade | 43/43; sin duplicados ni fragmentos del siguiente | Portada (09); `Capitán Yüzba ş i` cosmético |
+| Trench Crusade | 43/43; sin duplicados ni fragmentos del siguiente | Portada renderizada de p1 (09); la ilustración de p9 sigue en el cuerpo; `Capitán Yüzba ş i` cosmético |
 | Isekai Nonbiri 414–741 | 32; tablas 1×2, faltan capítulos | 10/11 |
 | No Game No Life | NGNL01 8/7, NGNL08 7/6; outline agrupado resuelto | Jerarquía L2 “Parte N” (TOC anidado) |
 | Tales of Harem 01 | Párrafos gigantes | 12 |
-| Tales of Harem 03 | Faltan 16 full-page | 11 |
+| Tales of Harem 03 | Portada real de p1 tomada del PDF (09); faltan 16 full-page | 11 |
 | Harem Bandit | 1 capítulo | 14 (títulos-imagen/folios), 11 |
 | Sentouin | 54/53; `Volumen 01` fuera del nav | 14 (títulos-imagen) |
 | Assassin | 22/21; VIII/XIII recuperados | Limpieza de headers multilínea (spec nueva o extender 02) |

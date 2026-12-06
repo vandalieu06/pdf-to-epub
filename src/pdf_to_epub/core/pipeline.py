@@ -9,17 +9,18 @@ from pathlib import Path
 from docx import Document
 
 from .config import ConversionOptions
+from .cover import CoverImage, external_cover, resolve_cover
 from .docx.clean import clean_document
 from .docx.convert import DocxConversionError, to_docx
 from .docx.headings import count_heading_paragraphs, inject_missing_headings
-from .docx.images import apply_pdf_images, extract_images, optimize_images, select_cover
+from .docx.images import apply_pdf_images, extract_images, optimize_images
 from .epub.builder import build_epub
 from .epub.split import resolve_split_mode, split_chapters
 from .errors import DocxStageError, EpubStageError, PdfStageError, ValidationError
 from .models import ConversionReport
 from .pdf.chapters import read_pdf_chapters
 from .pdf.headers_footers import clean_pdf
-from .pdf.images import extract_pdf_images
+from .pdf.images import PdfImage, extract_pdf_images
 from .pdf.inspect import read_metadata
 
 ProgressCallback = Callable[[str], None]
@@ -43,6 +44,19 @@ def _cleanup(paths: list[Path | None]) -> None:
                 path.unlink()
             except OSError:
                 pass
+
+
+def _write_cover(cover: CoverImage | None, workdir: Path) -> Path | None:
+    """Write the resolved cover next to the intermediates and return its path."""
+    if cover is None:
+        return None
+    extension = Path(cover.file_name).suffix.lstrip(".") or "jpg"
+    cover_path = workdir / f"cover.{extension}"
+    try:
+        cover_path.write_bytes(cover.data)
+    except OSError:
+        return None
+    return cover_path
 
 
 def run(
@@ -141,6 +155,7 @@ def run(
             keep_all=options.keep_all_images,
         )
         banner_rel_ids: set[str] = set()
+        pdf_images: list[PdfImage] = []
         if options.use_pdf_images:
             try:
                 pdf_images = extract_pdf_images(clean_path)
@@ -167,12 +182,21 @@ def run(
             extraction.assets = optimize_images(
                 extraction.assets, quality=options.image_quality
             )
-        fallback_title = options.title or metadata.title or input_pdf.stem
+        # The cover is decided before splitting so only the chosen asset leaves the body.
+        cover = external_cover(options.cover)
+        if cover is None:
+            cover = resolve_cover(
+                assets=extraction.assets,
+                pdf_images=pdf_images,
+                pdf_path=clean_path,
+                allow_pdf_only=options.use_pdf_images,
+            )
         cover_rel_ids = (
-            {extraction.assets[0].rel_id}
-            if extraction.assets and extraction.assets[0].rel_id
+            {cover.source_rel_id}
+            if cover is not None and cover.source_rel_id
             else set()
         )
+        fallback_title = options.title or metadata.title or input_pdf.stem
         chapters = split_chapters(
             document,
             extraction.assets,
@@ -198,22 +222,19 @@ def run(
     # Stage 5: DOCX -> EPUB.
     try:
         output = build_epub(
-            chapters, extraction.assets, metadata, options, progress=progress
+            chapters,
+            extraction.assets,
+            metadata,
+            options,
+            cover=cover,
+            progress=progress,
         )
     except Exception as exc:  # noqa: BLE001
         raise EpubStageError(f"failed to build EPUB: {exc}") from exc
     report.output_epub = output
     report.elapsed_s = time.monotonic() - start
 
-    cover = select_cover(extraction.assets)
-    if cover is not None:
-        cover_ext = Path(cover.file_name).suffix.lstrip(".") or "jpg"
-        cover_path = workdir / f"cover.{cover_ext}"
-        try:
-            cover_path.write_bytes(cover.data)
-            report.cover_path = cover_path
-        except OSError:
-            pass
+    report.cover_path = _write_cover(cover, workdir)
 
     if not options.keep_intermediate:
         _cleanup(

@@ -14,7 +14,6 @@ from pdf_to_epub.core.docx.images import (
     image_pixel_dimensions,
     optimize_images,
     picture_rids,
-    select_cover,
     unique_image_parts,
 )
 from pdf_to_epub.core.models import ImageAsset
@@ -104,15 +103,6 @@ def test_picture_rids(docx_with_image: Path) -> None:
         for run in paragraph.runs:
             rids.extend(picture_rids(run._element))
     assert len(rids) == 1
-
-
-def test_select_cover_returns_first_image() -> None:
-    large = ImageAsset(uid="b", file_name="images/img_0001.png", media_type="image/png",
-                       data=b"", width=2000, height=3000)
-    first = ImageAsset(uid="a", file_name="images/img_0000.png", media_type="image/png",
-                       data=b"", width=100, height=120)
-    assert select_cover([first, large]) is first
-    assert select_cover([]) is None
 
 
 def test_optimize_images_converts_opaque_png_to_jpeg() -> None:
@@ -241,6 +231,7 @@ def test_apply_pdf_images_matches_by_display_size(tmp_path: Path) -> None:
     assert updated[0].media_type == "image/jpeg"
     assert updated[0].file_name.endswith(".jpg")
     assert (updated[0].width, updated[0].height) == (1360, 1920)
+    assert updated[0].pdf_image is pdf_image
 
 
 def test_apply_pdf_images_excludes_margin_repeat_from_matching(tmp_path: Path) -> None:
@@ -270,6 +261,7 @@ def test_apply_pdf_images_excludes_margin_repeat_from_matching(tmp_path: Path) -
     assert len(updated) == 1
     assert banner_rel_ids == set()
     assert substituted == 0
+    assert updated[0].pdf_image is None
 
 
 def test_aligns_same_size_images_one_to_one(tmp_path: Path) -> None:

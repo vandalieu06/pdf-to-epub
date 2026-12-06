@@ -30,12 +30,26 @@ ajústalo y vuelve a generar el EPUB (el EPUB final también es editable).
 
 ## Portada
 
-La **primera imagen del PDF se usa como portada** y se coloca al inicio del orden de
-lectura (portada → índice → capítulos). Esa imagen se quita del cuerpo, así que no se ve
-dos veces. El resto de ilustraciones se mantienen donde estaban.
+La portada se elige **a partir de las señales del PDF**: se buscan imágenes colocadas en las
+páginas 1–3 y se descartan las que parecen decoración (franjas, banners repetidos, logos o
+imágenes casi uniformes). Se usa la que más se parece a una cubierta por área, aspecto,
+resolución, poco texto en la página y página 1 como desempate. La portada va al inicio del
+orden de lectura (portada → índice → capítulos) y no aparece en el índice.
 
-`--cover PATH` sustituye la portada por una imagen externa; en ese caso la primera imagen
-del PDF se descarta (no se muestra en el cuerpo). La portada no aparece en el índice.
+Solo se quita del cuerpo la imagen elegida como portada (si estaba ahí); el resto de
+ilustraciones se mantienen donde estaban.
+
+Si la imagen no llegó al DOCX (pdf2docx a veces la pierde) se toma **directamente del PDF**.
+Si no hay ninguna imagen válida y la página 1 es una **portadilla tipográfica** (un título de
+al menos 36 pt y poco texto), se renderiza esa página como portada. Un PDF sin imágenes y con
+texto normal se queda sin portada.
+
+`--cover PATH` impone una imagen externa y **no** descarta ninguna imagen interna: la primera
+ilustración sigue en el cuerpo.
+
+Probado con Trench Crusade (portada renderizada, su ilustración de p9 se conserva), Tales of
+Harem 03 (portada tomada del PDF), Death Mage Arco 2/7/10, Yuri, Tales of Harem 01 y Harem
+Bandit.
 
 ## Imágenes y peso del EPUB
 
@@ -52,7 +66,8 @@ Además, la herramienta **usa las imágenes originales del PDF** en lugar de las
 rasterizadas que produce pdf2docx (que cambian el aspecto y estropean las ilustraciones), y
 **elimina los banners/logos repetidos** en los márgenes (p. ej. el logo de un scan que
 aparece en todas las páginas), que de otro modo se insertarían cientos de veces.
-`--keep-docx-images` desactiva el uso de las imágenes del PDF.
+`--keep-docx-images` desactiva el uso de las imágenes del PDF (en ese modo la portada
+automática solo puede salir de la página renderizada de una portadilla o de `--cover`).
 
 ## Párrafos
 
@@ -91,7 +106,7 @@ entrada por línea antes del reflujo; `--no-format-toc` lo desactiva.
 | `--author TEXT` | Sobrescribe el autor | del PDF |
 | `--language CODE` | Idioma del EPUB | `es` |
 | `--identifier TEXT` | Identificador único del EPUB | UUID4 |
-| `--cover PATH` | Imagen de portada | la primera imagen del PDF |
+| `--cover PATH` | Imagen de portada (no descarta imágenes internas) | portada automática del PDF |
 | `--keep-all-images` | No filtra imágenes pequeñas/decorativas | — |
 | `--min-image-px INT` | Lado mínimo para conservar una imagen | `24` |
 | `--image-quality INT` | Calidad JPEG de las imágenes opacas (1-100) | `85` |
@@ -214,9 +229,9 @@ la red, añade una capa de acceso.
   revisa el `.docx` y edítalo.
 - El texto en varias columnas puede desordenarse.
 - Si el PDF no trae idioma, se usa `es`; cámbialo con `--language`.
-- Se asume que **la primera imagen es la portada**: si un PDF empieza con una ilustración
-  que no es portada, esa imagen se usará como portada y se quitará del cuerpo. Usa
-  `--cover` para fijar otra portada (la primera imagen seguirá descartándose del cuerpo).
+- La portada es heurística: se buscan imágenes en las páginas 1–3 y, si no hay ninguna
+  válida, se renderiza la página 1 solo cuando es una portadilla con título grande. Usa
+  `--cover` para fijar una portada concreta (no descarta imágenes internas).
 - `pdf2docx` puede **ignorar páginas** que no consigue parsear; en ese caso se muestra
   `warning: pdf2docx ignored pages …` y conviene revisar el EPUB.
 - pdf2docx a veces pega palabras (p. ej. `DEAOI`); revisa el `.docx` con

@@ -5,6 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .pdf.images import PdfImage
 
 
 @dataclass(slots=True)
@@ -62,7 +66,11 @@ class HeaderFooterReport:
 
 @dataclass(slots=True)
 class ImageAsset:
-    """An image extracted from the intermediate DOCX."""
+    """An image extracted from the intermediate DOCX.
+
+    `pdf_image` is the PDF original this asset was substituted with (spec 12), when
+    known; it carries the page/area/colour signals used to pick the cover.
+    """
 
     uid: str
     file_name: str
@@ -74,6 +82,7 @@ class ImageAsset:
     is_cover: bool = False
     sha256: str = ""
     rel_id: str = ""
+    pdf_image: PdfImage | None = None
 
 
 @dataclass(slots=True)

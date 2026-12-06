@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import zipfile
 from pathlib import Path
 
 import ebooklib
@@ -10,7 +11,9 @@ from ebooklib import epub
 from pdf_to_epub.core.config import ConversionOptions
 from pdf_to_epub.core.errors import ValidationError
 from pdf_to_epub.core.models import PdfChapterStart
+from pdf_to_epub.core.pdf.images import PdfImage
 from pdf_to_epub.core.pipeline import run
+from tests.conftest import make_textured_png, make_title_page_pdf
 
 
 def _mid_page_chapters_pdf(path: Path) -> Path:
@@ -60,7 +63,8 @@ def test_end_to_end(tmp_path: Path, pdf_with_image: Path) -> None:
     assert output.exists()
     assert report.chapters >= 1
     assert report.images_embedded >= 1
-    assert report.cover_path is not None and report.cover_path.exists()
+    # The only image is a small solid colour, which is not a cover (spec 09).
+    assert report.cover_path is None
 
     book = epub.read_epub(str(output))
     assert book.get_metadata("DC", "title")
@@ -177,6 +181,156 @@ def test_cover_path_none_without_images(tmp_path: Path, repeated_pdf: Path) -> N
     )
     report = run(options)
     assert report.cover_path is None
+
+
+def _xhtml_contents(path: Path) -> dict[str, str]:
+    with zipfile.ZipFile(path) as archive:
+        return {
+            name: archive.read(name).decode("utf-8")
+            for name in archive.namelist()
+            if name.endswith(".xhtml")
+        }
+
+
+def _cover_page(path: Path) -> str:
+    pages = _xhtml_contents(path)
+    return next(html for name, html in pages.items() if name.endswith("cover.xhtml"))
+
+
+def _cover_src(path: Path) -> str:
+    """Return the image referenced by cover.xhtml (relative to the EPUB root)."""
+    html = _cover_page(path)
+    start = html.index('src="') + len('src="')
+    return html[start : html.index('"', start)]
+
+
+def _epub_member(path: Path, suffix: str) -> bytes:
+    with zipfile.ZipFile(path) as archive:
+        name = next(n for n in archive.namelist() if n.endswith(suffix))
+        return archive.read(name)
+
+
+def _assert_cover_path_matches_epub(report_cover_path: Path, epub_path: Path) -> None:
+    """`report.cover_path` must be the very image the EPUB uses as cover."""
+    assert report_cover_path.exists()
+    assert report_cover_path.read_bytes() == _epub_member(epub_path, _cover_src(epub_path))
+
+
+def _two_image_pdf(path: Path, first: Path, second: Path) -> Path:
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((72, 60), "The Book", fontsize=9)
+    page.insert_image(pymupdf.Rect(72, 100, 250, 300), filename=str(first))
+    page.insert_image(pymupdf.Rect(72, 400, 250, 600), filename=str(second))
+    doc.save(str(path))
+    doc.close()
+    return path
+
+
+def test_cover_from_the_first_page_asset(tmp_path: Path, pdf_with_cover: Path) -> None:
+    output = tmp_path / "book.epub"
+    options = ConversionOptions(
+        input_pdf=pdf_with_cover,
+        output_epub=output,
+        workdir=tmp_path / "work",
+    )
+
+    report = run(options)
+
+    assert report.cover_path is not None
+    _assert_cover_path_matches_epub(report.cover_path, output)
+    cover = _cover_page(output)
+    assert "images/img_0000" in cover
+    # The chosen asset leaves the body, so it is never shown twice.
+    body = "".join(
+        html
+        for name, html in _xhtml_contents(output).items()
+        if not name.endswith("cover.xhtml")
+    )
+    assert "img_0000" not in body
+
+
+def test_pdf_only_cover_keeps_every_docx_image(
+    tmp_path: Path, png_file: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    texture = make_textured_png(tmp_path / "pdf-cover.png")
+    source = _two_image_pdf(tmp_path / "two.pdf", png_file, texture)
+    pdf_only = PdfImage(
+        xref=99,
+        media_type="image/png",
+        data=texture.read_bytes(),
+        width=420,
+        height=640,
+        digest="pdf-only",
+        placements=1,
+        first_page=1,
+        first_bbox=(0.0, 0.0, 612.0, 792.0),
+        first_page_size=(612.0, 792.0),
+        first_page_text_chars=0,
+        first_page_title_size=0.0,
+        gray_std=60.0,
+    )
+    monkeypatch.setattr(
+        "pdf_to_epub.core.pipeline.extract_pdf_images", lambda path: [pdf_only]
+    )
+    output = tmp_path / "book.epub"
+    options = ConversionOptions(
+        input_pdf=source,
+        output_epub=output,
+        workdir=tmp_path / "work",
+    )
+
+    report = run(options)
+
+    assert report.cover_path is not None
+    _assert_cover_path_matches_epub(report.cover_path, output)
+    assert report.images_from_pdf == 0
+    pages = _xhtml_contents(output)
+    cover = next(html for name, html in pages.items() if name.endswith("cover.xhtml"))
+    assert "images/cover_pdf.png" in cover
+    body = "".join(html for name, html in pages.items() if not name.endswith("cover.xhtml"))
+    assert "img_0000" in body
+    assert "img_0001" in body
+
+
+def test_render_cover_path_for_typographic_title_page(tmp_path: Path) -> None:
+    pdf = make_title_page_pdf(tmp_path / "title.pdf", font_size=72)
+    output = tmp_path / "book.epub"
+    options = ConversionOptions(
+        input_pdf=pdf,
+        output_epub=output,
+        workdir=tmp_path / "work",
+    )
+
+    report = run(options)
+
+    assert report.cover_path is not None
+    assert report.cover_path.read_bytes().startswith(b"\x89PNG")
+    _assert_cover_path_matches_epub(report.cover_path, output)
+    assert "images/cover_render.png" in _cover_page(output)
+
+
+def test_external_cover_keeps_the_first_image_in_the_body(
+    tmp_path: Path, pdf_with_image: Path, png_file: Path
+) -> None:
+    output = tmp_path / "book.epub"
+    options = ConversionOptions(
+        input_pdf=pdf_with_image,
+        output_epub=output,
+        workdir=tmp_path / "work",
+        cover=png_file,
+    )
+
+    report = run(options)
+
+    assert report.cover_path is not None
+    assert report.cover_path.read_bytes() == png_file.read_bytes()
+    _assert_cover_path_matches_epub(report.cover_path, output)
+    pages = _xhtml_contents(output)
+    cover = next(html for name, html in pages.items() if name.endswith("cover.xhtml"))
+    assert "images/cover.png" in cover
+    body = "".join(html for name, html in pages.items() if not name.endswith("cover.xhtml"))
+    assert "img_0000" in body
 
 
 def test_chapters_with_mid_page_titles_keep_their_own_content(tmp_path: Path) -> None:

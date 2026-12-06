@@ -206,15 +206,6 @@ def optimize_images(assets: list[ImageAsset], *, quality: int = 85) -> list[Imag
     return [_optimize_asset(asset, quality) for asset in assets]
 
 
-def select_cover(assets: list[ImageAsset]) -> ImageAsset | None:
-    """Return the cover: the first image in reading order.
-
-    Light novels always place the cover as the first image of the document. An explicit
-    `--cover` overrides this at the EPUB-building stage.
-    """
-    return assets[0] if assets else None
-
-
 @dataclass(slots=True)
 class ImagePart:
     """A unique image part of the DOCX, in first-appearance order."""
@@ -407,6 +398,7 @@ def apply_pdf_images(
                 file_name=new_name,
                 width=float(match.width),
                 height=float(match.height),
+                pdf_image=match,
             )
             substituted += 1
         updated.append(asset)

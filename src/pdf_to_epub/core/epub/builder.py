@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import mimetypes
 import os
 from collections.abc import Callable
 from pathlib import Path
@@ -10,7 +9,7 @@ from pathlib import Path
 from ebooklib import epub
 
 from ..config import ConversionOptions
-from ..docx.images import extension_for, select_cover
+from ..cover import CoverImage, external_cover
 from ..models import Chapter, ImageAsset, PdfMetadata
 from .metadata import apply_metadata
 
@@ -27,30 +26,21 @@ td { border: 1px solid #999; padding: 0.3em 0.6em; }
 """.strip()
 
 
-def _resolve_cover(
-    options: ConversionOptions, images: list[ImageAsset]
-) -> tuple[str, bytes] | None:
-    """Return (file_name, data) for the cover, or None."""
-    if options.cover is not None and options.cover.exists():
-        media_type = mimetypes.guess_type(options.cover.name)[0] or "image/jpeg"
-        return f"images/cover{extension_for(media_type)}", options.cover.read_bytes()
-
-    auto_cover = select_cover(images)
-    if auto_cover is not None:
-        auto_cover.is_cover = True
-        return auto_cover.file_name, auto_cover.data
-    return None
-
-
 def build_epub(
     chapters: list[Chapter],
     images: list[ImageAsset],
     metadata: PdfMetadata,
     options: ConversionOptions,
     *,
+    cover: CoverImage | None = None,
     progress: Callable[[str], None] | None = None,
 ) -> Path:
-    """Build the EPUB and return its path."""
+    """Build the EPUB and return its path.
+
+    `cover` is the cover already resolved by the pipeline (asset, PDF-only image, page
+    render or `--cover`). Without it the first image is **not** skipped: only the asset
+    that actually is the cover leaves the body.
+    """
     if progress:
         progress("Building EPUB")
 
@@ -65,12 +55,11 @@ def build_epub(
     )
     book.add_item(style)
 
-    cover = _resolve_cover(options, images)
-    cover_file = cover[0] if cover is not None else None
-    first_image = images[0].file_name if images else None
+    cover_image = cover if cover is not None else external_cover(options.cover)
+    cover_file = cover_image.file_name if cover_image is not None else None
     cover_page: epub.EpubHtml | None = None
-    if cover is not None:
-        book.set_cover(cover[0], cover[1], create_page=False)
+    if cover_image is not None:
+        book.set_cover(cover_image.file_name, cover_image.data, create_page=False)
         cover_page = epub.EpubHtml(
             uid="cover",
             title="Portada",
@@ -78,13 +67,16 @@ def build_epub(
             lang=options.language or "es",
         )
         cover_page.content = (
-            f'<div class="cover"><img src="{cover[0]}" alt="Portada"/></div>'
+            f'<div class="cover"><img src="{cover_image.file_name}" alt="Portada"/></div>'
         )
         cover_page.add_item(style)
         book.add_item(cover_page)
 
     for asset in images:
-        if asset.file_name == first_image or asset.file_name == cover_file:
+        if cover_image is not None and cover_image.source_rel_id == asset.rel_id:
+            asset.is_cover = True
+            continue
+        if cover_file is not None and asset.file_name == cover_file:
             continue
         book.add_item(
             epub.EpubImage(

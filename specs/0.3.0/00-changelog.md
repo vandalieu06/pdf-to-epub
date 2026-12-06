@@ -10,3 +10,4 @@
 | 2026-12-06 | 06 | Detección de headings por tipografía y sin duplicar capítulos del PDF |
 | 2026-12-06 | 07 | Patrones de título, normalización y front matter: nav limpio, títulos reparados y TOC sin puntos guía |
 | 2026-12-06 | 08 | Jerarquía L2: se promueven capítulos anidados bajo un capítulo (DUAL 801–850 completo) |
+| 2026-12-07 | 09 | Portada automática por señales del PDF (páginas 1–3), imagen PDF-only si falta en el DOCX, render de portadilla tipográfica y `--cover` sin descartar imágenes interiores; matriz: Trench renderiza p1 y conserva p9, Tales 03 toma la portada del PDF, Arco 10 sin portada, controles sin regresión |

@@ -20,6 +20,67 @@ def make_png(path: Path, *, color: tuple[float, float, float] = (0.8, 0.2, 0.2))
     return path
 
 
+def make_textured_png(
+    path: Path, *, size: tuple[int, int] = (420, 640)
+) -> Path:
+    """Create a non-uniform PNG (bands + shapes) that passes the cover filters."""
+    width, height = size
+    doc = pymupdf.open()
+    page = doc.new_page(width=width, height=height)
+    shades = [
+        (0.15, 0.2, 0.65),
+        (0.9, 0.35, 0.1),
+        (0.2, 0.7, 0.3),
+        (0.55, 0.1, 0.5),
+    ]
+    bands = 8
+    band_height = height / bands
+    for index in range(bands):
+        color = shades[index % len(shades)]
+        page.draw_rect(
+            pymupdf.Rect(0, index * band_height, width, (index + 1) * band_height),
+            color=color,
+            fill=color,
+        )
+    page.draw_circle(
+        pymupdf.Point(width / 2, height / 3),
+        min(width, height) / 5,
+        color=(1, 1, 1),
+        fill=(1, 1, 1),
+    )
+    pixmap = page.get_pixmap()
+    pixmap.save(str(path))
+    doc.close()
+    return path
+
+
+def make_cover_pdf(path: Path, image: Path) -> Path:
+    """Create a one-page PDF whose page 1 is a full-page image (a cover)."""
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_image(page.rect, filename=str(image))
+    # A tiny text line keeps pdf2docx from ignoring the page as image-only.
+    page.insert_text((24, 24), "Cover", fontsize=8)
+    doc.save(str(path))
+    doc.close()
+    return path
+
+
+def make_title_page_pdf(
+    path: Path, *, font_size: float = 72, body_lines: int = 0
+) -> Path:
+    """Create a one-page PDF with a typographic title page (no images)."""
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((72, 200), "THE LONG BOOK TITLE", fontsize=font_size)
+    page.insert_text((72, 260), "A subtitle in small print", fontsize=16)
+    for index in range(body_lines):
+        page.insert_text((72, 300 + index * 12), "Body line of the page.", fontsize=9)
+    doc.save(str(path))
+    doc.close()
+    return path
+
+
 def make_pdf(
     path: Path,
     *,
@@ -114,3 +175,13 @@ def docx_with_image(tmp_path: Path, png_file: Path) -> Path:
     path = tmp_path / "illustrated.docx"
     doc.save(str(path))
     return path
+
+
+@pytest.fixture
+def textured_png(tmp_path: Path) -> Path:
+    return make_textured_png(tmp_path / "textured.png")
+
+
+@pytest.fixture
+def pdf_with_cover(tmp_path: Path, textured_png: Path) -> Path:
+    return make_cover_pdf(tmp_path / "covered.pdf", textured_png)

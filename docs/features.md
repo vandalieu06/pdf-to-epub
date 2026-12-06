@@ -19,8 +19,17 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
 - **Export de capítulos en texto plano** desde el DOCX intermedio
   (`core/export.extract_docx_chapters`) con la misma detección de capítulos que el EPUB
   rico, para que otros proyectos (p. ej. `translate_novels`) traduzcan/analicen el texto.
-- **Portada expuesta en el report** (`ConversionReport.cover_path`): la primera imagen del
-  PDF se escribe como `workdir/cover.<ext>` durante la conversión.
+- **Portada expuesta en el report** (`ConversionReport.cover_path`): la portada realmente
+  usada (asset, imagen del PDF, página renderizada o copia del `--cover`) se escribe como
+  `workdir/cover.<ext>` durante la conversión.
+- **Portada automática con señales del PDF** (spec 09): candidatas de las páginas 1–3
+  (del DOCX o directamente del PDF si pdf2docx perdió la imagen), filtradas por ocurrencia,
+  área, aspecto, resolución y uniformidad; si no hay imagen válida y la página 1 es una
+  portadilla tipográfica (título ≥36 pt, ≤700 caracteres) se renderiza. Solo sale del cuerpo
+  la imagen elegida; `--cover` no descarta ninguna imagen interna.
+- **Portadas verificadas en la matriz 09**: Trench renderiza la página 1 y su ilustración de
+  p9 queda en el cuerpo; Tales 03 toma la portada del PDF (la franja pasa al cuerpo); Arco 10
+  se queda sin portada; Arco 2/7, Yuri, Tales 01 y Harem no cambian.
 - **Índice original legible** (`core/docx/toc.py`): los TOC extraídos del PDF se parten en
   una entrada por párrafo, conservando puntos guía, números de página y formato, sin que el
   índice se convierta en capítulos; `--no-format-toc` lo desactiva.
@@ -32,7 +41,7 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   el PDF (huella con dígitos enmascarados) y limpieza de `section.header/footer` en el
   DOCX.
 - **Preservación de imágenes** PDF -> DOCX -> EPUB, con deduplicación por hash, filtro de
-  decorativas y portada (la primera imagen del PDF, o `--cover`).
+  decorativas y portada elegida por señales del PDF (páginas 1–3) o `--cover`.
 - **Uso de las imágenes originales del PDF** en vez de los rasters de página de pdf2docx
   (conserva aspecto/resolución); `--keep-docx-images` lo desactiva.
 - **Eliminación de banners/logos repetidos** en los márgenes (p. ej. el logo de un scan),
@@ -41,7 +50,8 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   peso del EPUB (~32 MB -> ~6 MB en la novela de validación); `--keep-original-images`
   conserva los originales.
 - **Portada al inicio del orden de lectura** (portada → índice → capítulos), sin duplicarla
-  en el cuerpo.
+  en el cuerpo: si la portada es una imagen del libro, esa única imagen se omite del cuerpo;
+  las demás ilustraciones se conservan.
 - **Detección de capítulos** por estilos Word y por marcadores de texto
   (`Capítulo`/`CAP N`/`Prólogo`/`Interludio`/`Epílogo`/...), con TOC en el EPUB.
 - **Modos de capítulos** (`--split-mode auto|book|webnovel`): si el PDF tiene un outline
@@ -78,8 +88,11 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
 
 ## Limitaciones
 
-- Se asume que la primera imagen del PDF es la portada; si no lo es, se usará como portada
-  y se quitará del cuerpo (`--cover` no evita ese descarte).
+- La portada se decide con heurísticas (páginas 1–3, área, aspecto, resolución,
+  uniformidad, ocurrencia y texto de la página). Un PDF con una cubierta fuera de las
+  páginas 1–3, muy poco contrastada o con aspecto extremo puede quedarse sin portada; usa
+  `--cover` para fijarla. Con `--keep-docx-images` no se usan las imágenes del PDF, así que
+  la portada automática solo puede salir de la página renderizada o de `--cover`.
 - La detección de cabeceras/pies, capítulos y el reflujo de párrafos son heurísticos; el
   `.docx` intermedio está pensado para corregirlos a mano.
 - La jerarquía level-2 del outline (subpartes de Tres Cuerpos, “Parte N” de NGNL, relatos
