@@ -156,9 +156,12 @@ queda como capítulo inicial.
   `book`.
 - `book`: para light novels. Si el DOCX tiene pocos headings, `core/pdf/chapters.py` busca
   capítulos en el PDF: primero el outline (`doc.get_toc()`), y si no hay, bloques de texto
-  tapados por una imagen (títulos renderizados como arte). `core/docx/headings.py` inyecta
-  un `Heading 1` al inicio de la página correspondiente (mapeo página PDF → `w:sectPr` del
-  DOCX). No inyecta si la página ya tiene heading.
+  tapados por una imagen (títulos renderizados como arte). `core/docx/headings.py` ancla
+  un `Heading 1` al párrafo que contiene el título del outline (mapeo página PDF →
+  `w:sectPr` del DOCX). Si `pdf2docx` soldó el título al cuerpo o al final de la página
+  anterior, parte el párrafo en prefijo + heading + sufijo; si el título no aparece como
+  texto (renderizado como imagen), inyecta al inicio de la página. No inyecta si la página
+  ya tiene ese heading.
 - `webnovel`: para PDFs con muchas entregas. Descarta capítulos sin cuerpo (solo título) y
   colapsa headings consecutivos con el mismo número (`Capítulo 01`/`Capítulo 1`) cuando uno
   es un stub; así se eliminan las líneas de TOC/breadcrumb que repiten el título antes del

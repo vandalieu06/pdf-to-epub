@@ -2,12 +2,38 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import ebooklib
+import pymupdf
 import pytest
 from ebooklib import epub
 
 from pdf_to_epub.core.config import ConversionOptions
 from pdf_to_epub.core.errors import ValidationError
 from pdf_to_epub.core.pipeline import run
+
+
+def _mid_page_chapters_pdf(path: Path) -> Path:
+    """Build a PDF whose chapter titles fall in the middle of each page."""
+    doc = pymupdf.open()
+    sections = [
+        ("Capítulo 1: Primero", "Cuerpo uno."),
+        ("Final del capítulo uno.", "Capítulo 2: Segundo", "Cuerpo dos."),
+        ("Final del capítulo dos.", "Capítulo 3: Tercero", "Cuerpo tres."),
+    ]
+    for lines in sections:
+        page = doc.new_page()
+        for line_index, line in enumerate(lines):
+            y = 72 if line_index == 0 else 400 + (line_index - 1) * 38
+            page.insert_text((72, y), line, fontsize=12)
+    doc.set_toc(
+        [
+            [1, "Capítulo 2: Segundo", 2],
+            [1, "Capítulo 3: Tercero", 3],
+        ]
+    )
+    doc.save(str(path))
+    doc.close()
+    return path
 
 
 def test_validate_missing_input(tmp_path: Path) -> None:
@@ -77,3 +103,32 @@ def test_cover_path_none_without_images(tmp_path: Path, repeated_pdf: Path) -> N
     )
     report = run(options)
     assert report.cover_path is None
+
+
+def test_chapters_with_mid_page_titles_keep_their_own_content(tmp_path: Path) -> None:
+    pdf = _mid_page_chapters_pdf(tmp_path / "scroll.pdf")
+    output = tmp_path / "book.epub"
+    options = ConversionOptions(
+        input_pdf=pdf,
+        output_epub=output,
+        workdir=tmp_path / "work",
+        keep_intermediate=True,
+    )
+    report = run(options)
+
+    assert report.chapters == 3
+    book = epub.read_epub(str(output))
+    documents = [
+        item.get_content().decode("utf-8")
+        for item in book.get_items_of_type(ebooklib.ITEM_DOCUMENT)
+    ]
+    chapter_one = next(doc for doc in documents if "Cuerpo uno." in doc)
+    chapter_two = next(doc for doc in documents if "Cuerpo dos." in doc)
+    chapter_three = next(doc for doc in documents if "Cuerpo tres." in doc)
+
+    assert "Final del capítulo uno." in chapter_one
+    assert "Final del capítulo uno." not in chapter_two
+    assert "Final del capítulo dos." in chapter_two
+    assert "Final del capítulo dos." not in chapter_three
+    # The title is in the injected <h1> and no longer repeated in the body.
+    assert chapter_two.count("Capítulo 2: Segundo") == 1

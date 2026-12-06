@@ -42,7 +42,12 @@ lives in `docs/` (authoritative) and the versioned plan lives in `specs/`.
 5. **Cierre:** cuando los Acceptance criteria estén cumplidos, cambia la spec a
    `status: completed`, actualiza la documentación viva en `docs/` (`arquitectura.md` =
    referencia técnica del pipeline pdf → docx → epub, `uso.md` = guía de usuario,
-   `features.md`) y anota el cambio y el hash del commit en `specs/<version>/00-changelog.md`.
+   `features.md`) y anota el cambio en `specs/<version>/00-changelog.md`. No se registra el
+   hash del commit.
+
+6. **Commits:** cada spec se comitea en **un solo commit** junto con su código, tests, docs
+   y la fila del changelog. No se hacen commits separados solo para el changelog ni para
+   anotar hashes.
 
 Los specs se organizan por versión en `specs/<version>/`; los cambios nuevos se registran en
 la versión actual (`00-changelog.md`) y al liberar un conjunto se sube la versión de specs.
@@ -56,9 +61,9 @@ Plantilla de `specs/<version>/00-changelog.md`:
 ```markdown
 # Changelog — <version>
 
-| Fecha | Spec | Cambio | Commit |
-| ----- | ---- | ------ | ------ |
-| YYYY-MM-DD | NN | Resumen del cambio | <hash> |
+| Fecha | Spec | Cambio |
+| ----- | ---- | ------ |
+| YYYY-MM-DD | NN | Resumen del cambio |
 ```
 
 ## Verificación
