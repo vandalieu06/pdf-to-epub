@@ -206,6 +206,30 @@ def test_does_not_inject_fallback_on_a_toc_page() -> None:
     assert paragraph.style.name == "TOC Entry"
 
 
+def test_textual_heading_does_not_block_fallback_when_strict() -> None:
+    document = _page_two([("Capítulo 1", None), ("Body", None)])
+
+    injected = inject_missing_headings(
+        document,
+        [PdfChapterStart(page=2, title="Chapter One")],
+        textual_headings=False,
+    )
+
+    assert injected == 1
+    assert document.paragraphs[2].text == "Chapter One"
+    assert document.paragraphs[2].style.name == "Heading 1"
+
+
+def test_textual_heading_blocks_fallback_by_default() -> None:
+    document = _page_two([("Capítulo 1", None), ("Body", None)])
+
+    injected = inject_missing_headings(
+        document, [PdfChapterStart(page=2, title="Chapter One")]
+    )
+
+    assert injected == 0
+
+
 def test_injects_two_chapters_on_the_same_page() -> None:
     document = _page_two(
         [

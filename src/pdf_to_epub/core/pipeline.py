@@ -113,20 +113,25 @@ def run(
         )
         document = Document(str(docx_path))
         heading_count = count_heading_paragraphs(document)
-        outline = []
+        detected = []
         if options.split_mode == "auto":
-            outline = read_pdf_chapters(input_pdf, allow_hidden=False)
+            outline = read_pdf_chapters(clean_path, allow_hidden=False)
+            candidates = outline or read_pdf_chapters(clean_path, allow_hidden=True)
+            detected = candidates if len(candidates) >= 3 else []
         split_mode = resolve_split_mode(
-            options.split_mode, heading_count, len(outline)
+            options.split_mode, heading_count, len(detected)
         )
         report.split_mode = split_mode
         pdf_chapters = []
         if split_mode == "book":
-            pdf_chapters = outline or read_pdf_chapters(
-                input_pdf, allow_hidden=heading_count < 2
-            )
+            if detected:
+                pdf_chapters = detected
+            elif options.split_mode == "book":
+                pdf_chapters = read_pdf_chapters(clean_path, allow_hidden=True)
             if pdf_chapters:
-                inject_missing_headings(document, pdf_chapters)
+                inject_missing_headings(
+                    document, pdf_chapters, textual_headings=False
+                )
                 document.save(str(docx_path))
                 document = Document(str(docx_path))
         report.pdf_chapters = len(pdf_chapters)
@@ -174,6 +179,7 @@ def run(
             fallback_title=fallback_title,
             skip_rel_ids=cover_rel_ids | banner_rel_ids,
             mode=split_mode,
+            textual_headings=not pdf_chapters,
         )
     except Exception as exc:  # noqa: BLE001
         raise DocxStageError(f"failed to process DOCX: {exc}") from exc

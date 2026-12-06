@@ -65,15 +65,16 @@ def chapter_number(title: str) -> int | None:
         return None
 
 
-def resolve_split_mode(mode: str, headings: int, outline_entries: int = 0) -> str:
+def resolve_split_mode(mode: str, headings: int, pdf_entries: int = 0) -> str:
     """Resolve `auto` to `webnovel` or `book`.
 
-    A usable PDF outline wins over the DOCX heading count: web novels often carry a
-    valid outline even when the intermediate DOCX has many heading-like paragraphs.
+    A usable PDF detection (outline or typography) wins over the DOCX heading count:
+    web novels often carry a valid outline even when the intermediate DOCX has many
+    heading-like paragraphs.
     """
     if mode in ("book", "webnovel"):
         return mode
-    if outline_entries >= 3:
+    if pdf_entries >= 3:
         return "book"
     return "webnovel" if headings >= 20 else "book"
 
@@ -168,8 +169,13 @@ def normalize_chapters(chapters: list[Any], *, mode: str = "auto") -> list[Any]:
     return merged
 
 
-def heading_level(paragraph: Paragraph) -> int:
-    """Return the heading level (0 = body paragraph)."""
+def heading_level(paragraph: Paragraph, *, textual: bool = True) -> int:
+    """Return the heading level (0 = body paragraph).
+
+    When `textual` is false only Word styles count as headings; this is used when
+    the PDF already supplied the chapter list and textual `Capítulo…` paragraphs
+    would otherwise duplicate them.
+    """
     style_name = ""
     if paragraph.style is not None and paragraph.style.name:
         style_name = paragraph.style.name
@@ -183,6 +189,8 @@ def heading_level(paragraph: Paragraph) -> int:
             return 1
     if style_name == "Title":
         return 1
+    if not textual:
+        return 0
     return 1 if chapter_title(paragraph.text) is not None else 0
 
 
@@ -230,6 +238,7 @@ def split_chapters(
     fallback_title: str = "Book",
     skip_rel_ids: set[str] | None = None,
     mode: str = "auto",
+    textual_headings: bool = True,
 ) -> list[Chapter]:
     """Split a DOCX into chapters, rendering each body to XHTML.
 
@@ -264,10 +273,16 @@ def split_chapters(
 
     for item in document.iter_inner_content():
         if isinstance(item, Paragraph):
-            level = heading_level(item)
+            level = heading_level(item, textual=textual_headings)
             if level == 1:
+                heading = normalize_text(item.text) or fallback_title
+                if (
+                    current_title is not None
+                    and heading.casefold() == current_title.casefold()
+                ):
+                    continue
                 flush()
-                current_title = normalize_text(item.text) or fallback_title
+                current_title = heading
                 body = [f"<h1>{html_lib.escape(current_title)}</h1>"]
                 continue
             if level >= 2:

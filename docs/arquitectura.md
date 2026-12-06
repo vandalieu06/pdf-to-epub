@@ -164,26 +164,38 @@ queda como capítulo inicial.
 
 ### Modos de capítulos (`--split-mode`)
 
-- `auto` (defecto): si el PDF tiene un outline usable (**≥ 3 entradas L1**) usa `book`;
-  si no, resuelve a `webnovel` cuando hay ≥ 20 headings H1 en el DOCX y a `book` en el
-  resto.
-- `book`: para light novels. Si el DOCX tiene pocos headings, `core/pdf/chapters.py` busca
-  capítulos en el PDF: primero el outline (`doc.get_toc()`), y si no hay, bloques de texto
+- `auto` (defecto): si el PDF aporta **≥ 3 capítulos** por outline o tipografía, usa
+  `book`; si no, resuelve a `webnovel` cuando hay ≥ 20 headings H1 en el DOCX y a `book` en
+  el resto.
+- `book`: para light novels. `core/pdf/chapters.py` busca capítulos en el `.clean.pdf`:
+  outline (`doc.get_toc()`), luego headings por tipografía y, si no hay, bloques de texto
   tapados por una imagen (títulos renderizados como arte). El outline puede tener varias
   entradas en la misma página y se respeta el orden. `core/docx/headings.py` ancla un
-  `Heading 1` al párrafo que contiene el título del outline (mapeo página PDF → `w:sectPr`
-  del DOCX), buscando también en la página anterior y siguiente para tolerar desfases de
-  ±1. Si `pdf2docx` soldó el título al cuerpo o al final de la página anterior, parte el
-  párrafo en prefijo + heading + sufijo; si el título no aparece como texto (renderizado
-  como imagen), inyecta al inicio de la página. No inyecta si la página ya tiene ese
-  heading o es una página de índice. El reflujo no fusiona párrafos a través de un
-  `w:sectPr`, para que el mapa de páginas no se desplace; en `book` se descartan los
-  capítulos vacíos que repiten el título del anterior/siguiente.
+  `Heading 1` al párrafo que contiene el título (mapeo página PDF → `w:sectPr` del DOCX),
+  buscando también en la página anterior y siguiente para tolerar desfases de ±1. Si
+  `pdf2docx` soldó el título al cuerpo o al final de la página anterior, parte el párrafo
+  en prefijo + heading + sufijo; si el título no aparece como texto (renderizado como
+  imagen), inyecta al inicio de la página. No inyecta si la página ya tiene ese heading o
+  es una página de índice. El reflujo no fusiona párrafos a través de un `w:sectPr` y en
+  `book` se descartan los capítulos vacíos que repiten el título del anterior/siguiente.
+  Cuando el PDF aportó capítulos, `split_chapters` y `extract_docx_chapters` reciben
+  `textual_headings=False`: solo los `Heading`/`Title` inyectados crean capítulos, no los
+  `Capítulo…` textuales del DOCX. Los headings repetidos con el mismo título que el
+  capítulo actual se ignoran y su cuerpo se une al capítulo.
 - `webnovel`: para PDFs con muchas entregas. Descarta capítulos sin cuerpo (solo título) y
   colapsa headings consecutivos con el mismo número (`Capítulo 01`/`Capítulo 1`) cuando uno
   es un stub; así se eliminan las líneas de TOC/breadcrumb que repiten el título antes del
   heading real. `_read_hidden` ignora las páginas de índice (`is_toc_page`), para no crear
   capítulos falsos desde el TOC.
+
+### Detección por tipografía (spec 06)
+
+`_read_typography` se usa cuando no hay outline. Calcula el tamaño de cuerpo (mediana de
+líneas), busca líneas en la banda superior con tamaño ≥1.4× el cuerpo o ≥+1.5 pt en
+negrita, ignora drop caps, portadillas con <200 caracteres de cuerpo y etiquetas de front
+matter (`Autor`, `Ilustrador`…), une títulos de dos líneas o título + subtítulo y descarta
+los títulos repetidos en ≥20 % de las páginas (running headers). Devuelve
+`PdfChapterStart(..., source="typography")`; `auto` solo lo usa si aporta ≥3 capítulos.
 
 La normalización es compartida por `split_chapters` (EPUB rico) y
 `extract_docx_chapters` (texto plano), de modo que los capítulos de texto coinciden. Un

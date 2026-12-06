@@ -51,6 +51,35 @@ def test_splits_on_guillemet_chapter_markers(tmp_path: Path) -> None:
     assert "Chapter body." in chapters[1].paragraphs
 
 
+def test_textual_headings_can_be_disabled(tmp_path: Path) -> None:
+    doc = Document()
+    doc.add_paragraph("Front matter.")
+    doc.add_paragraph("Capítulo 1")
+    doc.add_paragraph("Textual body.")
+    doc.add_heading("Styled chapter", level=1)
+    doc.add_paragraph("Styled body.")
+    path = tmp_path / "sample.docx"
+    doc.save(str(path))
+
+    chapters = extract_docx_chapters(path, textual_headings=False)
+
+    assert [chapter.title for chapter in chapters] == ["Book", "Styled chapter"]
+    assert chapters[0].paragraphs == ["Front matter.", "Capítulo 1", "Textual body."]
+
+
+def test_repeated_title_is_merged(tmp_path: Path) -> None:
+    doc = Document()
+    doc.add_heading("Capítulo 1", level=1)
+    doc.add_paragraph("First part.")
+    doc.add_heading("Capítulo 1", level=1)
+    doc.add_paragraph("Second part.")
+
+    chapters = _chapters(doc, tmp_path)
+
+    assert len(chapters) == 1
+    assert chapters[0].paragraphs == ["First part.", "Second part."]
+
+
 def test_toc_dot_leaders_are_not_chapters(tmp_path: Path) -> None:
     doc = Document()
     doc.add_paragraph("Some body.")

@@ -49,6 +49,10 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   página, soldado al cuerpo o desfasado ±1 página (así los capítulos no arrastran el final
   del anterior), ignora las páginas de índice y descarta los stubs vacíos repetidos;
   `webnovel` descarta capítulos vacíos y líneas de TOC/breadcrumb duplicadas.
+- **Detección de capítulos por tipografía**: sin outline, detecta headings por tamaño,
+  negrita y posición (banda superior), ignorando drop caps, TOC, portadillas, front matter
+  y running headers. Cuando el PDF aporta capítulos, no se vuelven a trocear los
+  `Capítulo…` textuales del DOCX ni se duplican títulos repetidos.
 - **Aviso de páginas ignoradas** por pdf2docx (`warning: pdf2docx ignored pages …`).
 - **Reparación de tablas falsas** de una fila (palabra por celda) que `pdf2docx` genera en
   líneas justificadas, para que el texto se copie como prosa; `--keep-tables` lo desactiva.

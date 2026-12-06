@@ -8,14 +8,17 @@ those boundaries from the PDF text blocks that overlap an image.
 
 from __future__ import annotations
 
+import math
 import re
+import statistics
+from collections import Counter
 from pathlib import Path
 
 import pymupdf
 
 from ..epub.split import chapter_title
 from ..models import PdfChapterStart
-from ..text import normalize_text
+from ..text import is_page_number, normalize_text
 
 _OUTLINE_SKIP_RE = re.compile(
     r"^(cover|title\s*page|table\s*of\s*contents|contents|copyright|dedication"
@@ -33,6 +36,21 @@ _TOC_LINE_RE = re.compile(
 )
 _MIN_OVERLAP_RATIO = 0.5
 _MIN_OUTLINE_ENTRIES = 2
+
+_MIN_HEADING_DELTA = 1.5
+_MIN_HEADING_RATIO = 1.4
+_MIN_LARGE_RATIO = 0.6
+_TOP_BAND = 0.35
+_MIN_HEADING_CHARS = 2
+_MAX_HEADING_CHARS = 200
+_REPEAT_RATIO = 0.2
+_REPEAT_MIN = 3
+_MIN_PAGE_BODY_CHARS = 200
+_FRONT_MATTER_RE = re.compile(
+    r"^(autor|author|ilustrador|illustrator|traductor|translator|editorial"
+    r"|colección|coleccion|diseño|diseno|maquetación|maquetacion)\b",
+    re.IGNORECASE,
+)
 
 
 def _read_outline(doc: pymupdf.Document) -> list[PdfChapterStart]:
@@ -121,13 +139,127 @@ def _read_hidden(doc: pymupdf.Document) -> list[PdfChapterStart]:
     return chapters
 
 
+def _body_size(doc: pymupdf.Document) -> float:
+    """Return the median line size: body lines outnumber headings."""
+    sizes: list[float] = []
+    for page in doc:
+        for block in page.get_text("dict")["blocks"]:
+            if block.get("type") != 0:
+                continue
+            for line in block["lines"]:
+                spans = [span for span in line["spans"] if span["text"].strip()]
+                total = sum(len(span["text"]) for span in spans)
+                if total:
+                    weighted = sum(span["size"] * len(span["text"]) for span in spans)
+                    sizes.append(weighted / total)
+    if not sizes:
+        return 0.0
+    return float(statistics.median(sizes))
+
+
+def _candidate_line(
+    line: dict, body: float, page_height: float
+) -> tuple[str, float, float] | None:
+    spans = [span for span in line["spans"] if span["text"].strip()]
+    if not spans:
+        return None
+    total = sum(len(span["text"]) for span in spans)
+    if total == 0:
+        return None
+    large = [
+        span
+        for span in spans
+        if span["size"] >= body * _MIN_HEADING_RATIO
+        or (
+            span["size"] >= body + _MIN_HEADING_DELTA
+            and bool(int(span.get("flags", 0)) & 16)
+        )
+    ]
+    if not large:
+        return None
+    large_chars = sum(len(span["text"]) for span in large)
+    if large_chars / total < _MIN_LARGE_RATIO:
+        return None
+    text = normalize_text(" ".join(span["text"].strip() for span in large))
+    if not text or len(text) < _MIN_HEADING_CHARS or len(text) > _MAX_HEADING_CHARS:
+        return None
+    if _FRONT_MATTER_RE.match(text):
+        return None
+    if is_page_number(text) or text.casefold().startswith(("http://", "https://", "www.")):
+        return None
+    _x0, y0, _x1, _y1 = line["bbox"]
+    if y0 > page_height * _TOP_BAND:
+        return None
+    return text, max(float(span["size"]) for span in large), float(y0)
+
+
+def _read_typography(doc: pymupdf.Document) -> list[PdfChapterStart]:
+    """Detect headings by font size and position when the PDF has no outline."""
+    body = _body_size(doc)
+    if body <= 0:
+        return []
+    candidates: list[tuple[int, str]] = []
+    for page_index, page in enumerate(doc, start=1):
+        if is_toc_page(page):
+            continue
+        blocks = page.get_text("dict")["blocks"]
+        body_chars = sum(
+            len(span["text"].strip())
+            for block in blocks
+            if block.get("type") == 0
+            for line in block["lines"]
+            for span in line["spans"]
+            if span["size"] < body * 1.2
+        )
+        if body_chars < _MIN_PAGE_BODY_CHARS:
+            continue
+        page_height = float(page.rect.height)
+        groups: list[list[tuple[int, float, float, str]]] = []
+        for block_index, block in enumerate(blocks):
+            if block.get("type") != 0:
+                continue
+            for line in block["lines"]:
+                candidate = _candidate_line(line, body, page_height)
+                if candidate is None:
+                    continue
+                text, size, y0 = candidate
+                item = (block_index, y0, size, text)
+                if groups:
+                    previous = groups[-1][-1]
+                    if (
+                        abs(previous[2] - size) <= 5
+                        and y0 - previous[1] <= 2.2 * max(previous[2], size)
+                    ):
+                        groups[-1].append(item)
+                        continue
+                groups.append([item])
+        seen: set[str] = set()
+        for group in groups:
+            title = normalize_text(" ".join(item[3] for item in group))
+            if not title or len(title) > _MAX_HEADING_CHARS:
+                continue
+            key = title.casefold()
+            if key in seen:
+                continue
+            seen.add(key)
+            candidates.append((page_index, title))
+    counts = Counter(title.casefold() for _page, title in candidates)
+    limit = max(_REPEAT_MIN, math.ceil(doc.page_count * _REPEAT_RATIO))
+    return [
+        PdfChapterStart(page=page, title=title, source="typography")
+        for page, title in candidates
+        if counts[title.casefold()] < limit
+    ]
+
+
 def read_pdf_chapters(
     pdf_path: str | Path, *, allow_hidden: bool = True
 ) -> list[PdfChapterStart]:
     """Return chapter starts detected in the PDF.
 
     The outline wins when it has at least two level-1 entries. Otherwise, and only
-    when ``allow_hidden`` is true, image-covered text blocks are scanned.
+    when ``allow_hidden`` is true, image-covered text blocks are scanned and, if none
+    are found, headings are inferred from typography.
     """
     try:
         with pymupdf.open(str(pdf_path)) as doc:
@@ -136,6 +268,12 @@ def read_pdf_chapters(
                 return outline
             if not allow_hidden:
                 return []
-            return _read_hidden(doc)
+            typography = _read_typography(doc)
+            if len(typography) >= 3:
+                return typography
+            hidden = _read_hidden(doc)
+            if hidden:
+                return hidden
+            return typography
     except Exception:  # noqa: BLE001 - best effort; conversion can continue without it
         return []

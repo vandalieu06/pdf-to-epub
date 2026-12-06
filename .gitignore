@@ -17,6 +17,7 @@ output/
 
 # Editor workspace state
 .obsidian/
+.DS_Store
 
 # Local agent skills (the lock file is tracked)
 .agents/

@@ -40,6 +40,7 @@ def extract_docx_chapters(
     *,
     fallback_title: str = "Book",
     mode: str = "auto",
+    textual_headings: bool = True,
 ) -> list[TextChapter]:
     """Split a DOCX into chapters as plain paragraphs.
 
@@ -63,10 +64,16 @@ def extract_docx_chapters(
 
     for item in document.iter_inner_content():
         if isinstance(item, Paragraph):
-            level = heading_level(item)
+            level = heading_level(item, textual=textual_headings)
             if level == 1:
+                heading = normalize_text(item.text) or fallback_title
+                if (
+                    current_title is not None
+                    and heading.casefold() == current_title.casefold()
+                ):
+                    continue
                 flush()
-                current_title = normalize_text(item.text) or fallback_title
+                current_title = heading
                 paragraphs = []
                 continue
             if level >= 2:

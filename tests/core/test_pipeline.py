@@ -122,6 +122,35 @@ def test_outline_forces_book_mode(
     assert report.pdf_chapters == 3
 
 
+def test_typography_detection_forces_book_mode(
+    tmp_path: Path, repeated_pdf: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    typography = [
+        PdfChapterStart(page=1, title="Sección 1", source="typography"),
+        PdfChapterStart(page=2, title="Sección 2", source="typography"),
+        PdfChapterStart(page=3, title="Sección 3", source="typography"),
+    ]
+
+    def fake_read(path: object, *, allow_hidden: bool = True) -> list[PdfChapterStart]:
+        return [] if not allow_hidden else typography
+
+    monkeypatch.setattr(
+        "pdf_to_epub.core.pipeline.count_heading_paragraphs", lambda document: 25
+    )
+    monkeypatch.setattr("pdf_to_epub.core.pipeline.read_pdf_chapters", fake_read)
+    output = tmp_path / "book.epub"
+    options = ConversionOptions(
+        input_pdf=repeated_pdf,
+        output_epub=output,
+        workdir=tmp_path / "work",
+    )
+
+    report = run(options)
+
+    assert report.split_mode == "book"
+    assert report.pdf_chapters == 3
+
+
 def test_explicit_webnovel_ignores_the_outline(
     tmp_path: Path, repeated_pdf: Path
 ) -> None:

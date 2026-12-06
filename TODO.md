@@ -7,15 +7,17 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 
 - Versión de specs: **0.3.0**.
 - Specs cerradas: `01` web local, `02` logs, `03` anclaje de capítulos al título,
-  `04` TOC original legible, `05` outline primero y mapeo de páginas.
-- Último commit: `ef4c1b8 feat(docx): use the PDF outline first... (spec 0.3.0/05)`.
-- Verificación: `uv run pytest` (**157 passed**) y `uv run ruff check .` (limpio).
+  `04` TOC original legible, `05` outline primero y mapeo de páginas, `06` headings por
+  tipografía.
+- Último commit: ver `git log --oneline -5` (las specs 03–06 van en un commit cada una).
+- Verificación: `uv run pytest` (**169 passed**) y `uv run ruff check .` (limpio).
 - Documentación autoritativa: `docs/arquitectura.md`, `docs/uso.md`, `docs/features.md`.
 - Corpus de pruebas: `data/pdfs/test-books/` (44 PDFs) con síntomas en
   `data/pdfs/test-books/README.md`. `data/`, `output/` y `.DS_Store` no se versionan.
-- Salidas: en `output/` hay EPUB de todo el corpus, pero **solo 10 se regeneraron con el
-  código final** (Myst, My Daughter, blacksmith, Tres Cuerpos, Volumen, Isekai 001–064,
-  Haburare, Poison, Incubus, DUAL). El resto son anteriores a las specs 04/05.
+- Salidas: en `output/` hay EPUB de casi todo el corpus; la mayoría de los casos de trabajo
+  están regenerados con 05/06 (Incubus, Trench, Imouto, Myst, My Daughter, Divine, DUAL,
+  Haburare, Poison, blacksmith, Tres Cuerpos, Volumen, controles Isekai). El resto de la
+  lista de 44 sigue con salidas más antiguas.
 
 ## Reglas de trabajo
 
@@ -27,20 +29,16 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 - Tests: `uv run pytest -q`. Lint: `uv run ruff check .`.
 - No commitear PDFs, EPUBs, `.DS_Store`, `output/` ni `data/`.
 
-## Pendientes (orden recomendado)
+## Roadmap (orden recomendado)
 
-### 06 — Detección de headings por tipografía
+### 06 — Detección de headings por tipografía (completada)
 
-- **Objetivo**: recuperar capítulos cuando el PDF no trae outline y los títulos no siguen
-  los patrones textuales (`Capítulo…`): usar tamaño de fuente, negrita, primera línea de
-  página/bloque y gaps.
-- **Casos**: Incubus (38→47; títulos 16.1 pt vs cuerpo 13.9), Trench Crusade (1→≈40
-  secciones; 36/48 pt vs 14), Imouto (17 pt vs 12; el Cap. 1 mide 125 chars), No Game No
-  Life (15.8/16 pt vs 11.2/12; partes vs capítulos), Isekai Nonbiri (14 pt bold = cuerpo;
-  necesita tablas-marco).
-- **Spec**: `specs/0.3.0/06-deteccion-headings-tipografia.md` (`proposed`, redactada).
-- **Depende de**: 05 (anclaje ±1 y páginas TOC). **No cubre**: títulos `C1 - Título`
-  (Descent), normalización de títulos, jerarquía parte/capítulo, tablas ni imágenes.
+- **Resultado**: Incubus 47, Trench 43, Imouto 8, Divine 402, Haburare 10, Poison 15,
+  Myst 101, My Daughter 19, DUAL 101; NGNL 4/7; controles Isekai 64/32.
+- **Spec**: `specs/0.3.0/06-deteccion-headings-tipografia.md` (`completed`).
+- **Aprendizaje**: cuando el PDF aporta capítulos, se desactivan los headings textuales del
+  DOCX; si no, cada capítulo aparece dos veces. Los títulos repetidos de la fuente se
+  ignoran y su cuerpo se une al capítulo.
 
 ### 07 — Patrones de título, normalización y front matter
 
@@ -48,10 +46,11 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   capitalizar, unir palabras rotas (`Batall a a Muerte`), quitar títulos soldados
   (`Capítulo 55 Sociedad Cielo y Tierra.`), descartar el título del libro/front matter del
   nav y tratar `Volumen N` como front matter salvo capítulo real.
-- **Casos**: Descent (1 capítulo; títulos `C1 -`), Myst (4 títulos sucios + 106 vs 101),
-  My Daughter (`Epílogo` duplicado, blob de front matter), Tres Cuerpos (título duplicado
-  de portada), Sentouin/Assassin/Isekai Rakuraku (front matter como primer capítulo),
-  Imouto (capitalización y palabras rotas), Poison (subentradas).
+- **Casos**: Descent (2 capítulos; títulos `C1 -`), My Daughter (blob de front matter
+  “Epílogo Ilustraciones…”), Tres Cuerpos (título duplicado de portada), Sentouin/Assassin/
+  Isekai Rakuraku (front matter como primer capítulo), Imouto (`epílogo` en minúscula y
+  palabras rotas), Poison (subentradas), Trench/Divine (títulos con prefijo o sin dos
+  puntos), No Game No Life (el outline agrupa “Cap 3, 4 y Epílogo”).
 - **Depende de**: 06. **Nota**: puede dividirse en “patrones+normalización” y “front matter/nav”.
 
 ### 08 — Portada automática
@@ -115,27 +114,28 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   versionan; el test puede saltarse si no están.
 - **Depende de**: todas. Útil antes de tocar `split`/`headings` de nuevo.
 
-## Problemas residuales por libro (estado tras 05)
+## Problemas residuales por libro (estado tras 06)
 
 | Libro | Estado | Pendiente |
 |---|---|---|
-| Myst | 106 capítulos, 0 stubs; 4 títulos sucios | 07 |
-| My Daughter | 21 (antes 30), orden OK | `Epílogo` duplicado y blob de front matter (07) |
+| Myst | 101, sin duplicados ni títulos sucios | Nada; usar como control |
+| My Daughter | 19, sin duplicados | Blob de front matter (07) |
 | My quiet blacksmith | 10 (front matter + 9), sin duplicados | Nada; portada/TOC según 08 |
 | Tres Cuerpos | 8 (front matter + 7 L1) | Jerarquía L2 (07/13), título duplicado de portada |
-| Volumen World Project | 7, sin 198 falsos | Faltan `Personajes`/`Cortesía` (06/07) |
-| Incubus | 38, TOC completo sin capítulo falso | 38 vs 47 capítulos (06) |
-| Descent | 1 capítulo | Títulos `C1 -` (07) |
-| Divine | 368 vs 400 | Stubs TOC, 56 fusionados (06/12) |
-| Trench Crusade | 1 capítulo | Secciones (06) y portada (08) |
-| Isekai Nonbiri 414–741 | Tablas 1×2, faltan capítulos | 09/10 |
-| No Game No Life | Partes sí, capítulos no | 06 + jerarquía (07), imágenes (10) |
+| Volumen World Project | 7, sin 198 falsos | Faltan `Personajes`/`Cortesía` (07) |
+| Incubus | 47, TOC completo, sin duplicados | Numeración corrupta del PDF; no tocar |
+| Descent | 2 (front matter + Prólogo) | Títulos `C1 -` (07) |
+| Divine | 402 (front matter + Sinopsis + 400) | Títulos sin dos puntos y escala (07/12) |
+| Trench Crusade | 43 secciones + portadilla | Portada (08), títulos (07) |
+| Isekai Nonbiri 414–741 | 32; tablas 1×2, faltan capítulos | 09/10 |
+| No Game No Life | 4/7 (outline; sin partes) | El outline agrupa capítulos; jerarquía (07) |
 | Tales of Harem 01 | Párrafos gigantes | 11 |
 | Tales of Harem 03 | Faltan 16 full-page | 10 |
 | Harem Bandit | 1 capítulo | 13 (títulos-imagen/folios), 10 |
 | Sentouin | Solo `PARTE N` | 13 |
 | Assassin | `ASSASSIN` en el cuerpo | Limpieza de headers multilínea (spec nueva o extender 02) |
-| Controles (Isekai 001–064, Haburare, Poison, DUAL) | Correctos | No tocar; usar como regresión |
+| Haburare / Poison | 10 / 15, sin duplicados | Usar como control; Poison: revisar subentradas |
+| Isekai 001–064 / DUAL | 64 / 101 | Control; no tocar |
 
 ## Cómo retomar en una sesión nueva
 

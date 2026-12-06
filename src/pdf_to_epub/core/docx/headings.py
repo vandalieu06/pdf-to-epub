@@ -52,11 +52,13 @@ def _pages(document: Document) -> dict[int, list[Any]]:
     return pages
 
 
-def _has_heading(document: Document, children: list[Any]) -> bool:
+def _has_heading(
+    document: Document, children: list[Any], *, textual: bool = True
+) -> bool:
     for child in children:
         if child.tag != _W_P:
             continue
-        if heading_level(Paragraph(child, document)) == 1:
+        if heading_level(Paragraph(child, document), textual=textual) == 1:
             return True
     return False
 
@@ -295,7 +297,10 @@ def _split_at_title(
 
 
 def inject_missing_headings(
-    document: Document, chapters: list[PdfChapterStart]
+    document: Document,
+    chapters: list[PdfChapterStart],
+    *,
+    textual_headings: bool = True,
 ) -> int:
     """Insert headings for pages that have none; return the number injected.
 
@@ -320,7 +325,9 @@ def inject_missing_headings(
         children = pages.get(chapter.page)
         if not children:
             continue
-        if _has_heading(document, children) or _page_has_toc(children, document):
+        if _has_heading(
+            document, children, textual=textual_headings
+        ) or _page_has_toc(children, document):
             continue
         title = chapter.title
         if style_id is None and chapter_title(title) is None:

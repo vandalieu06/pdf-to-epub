@@ -9,6 +9,37 @@ from pdf_to_epub.core.docx.images import extract_images
 from pdf_to_epub.core.epub.split import resolve_split_mode, split_chapters
 
 
+def test_textual_headings_can_be_disabled() -> None:
+    doc = Document()
+    doc.add_paragraph("Front matter.")
+    doc.add_paragraph("Capítulo 1")
+    doc.add_paragraph("Textual body.")
+    doc.add_heading("Styled chapter", level=1)
+    doc.add_paragraph("Styled body.")
+
+    chapters = split_chapters(
+        doc, [], fallback_title="Book", mode="book", textual_headings=False
+    )
+
+    assert [chapter.title for chapter in chapters] == ["Book", "Styled chapter"]
+    assert "Capítulo 1" in chapters[0].html
+    assert "Textual body." in chapters[0].html
+
+
+def test_book_mode_merges_repeated_chapter_title() -> None:
+    doc = Document()
+    doc.add_heading("Capítulo 1", level=1)
+    doc.add_paragraph("First part.")
+    doc.add_heading("Capítulo 1", level=1)
+    doc.add_paragraph("Second part.")
+
+    chapters = split_chapters(doc, [], fallback_title="Book", mode="book")
+
+    assert len(chapters) == 1
+    assert "First part." in chapters[0].html
+    assert "Second part." in chapters[0].html
+
+
 def test_book_mode_drops_empty_duplicate_title() -> None:
     doc = Document()
     doc.add_heading("Capítulo 1", level=1)
