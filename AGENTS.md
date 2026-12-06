@@ -47,7 +47,24 @@ lives in `docs/` (authoritative) and the versioned plan lives in `specs/`.
 
 6. **Commits:** cada spec se comitea en **un solo commit** junto con su código, tests, docs
    y la fila del changelog. No se hacen commits separados solo para el changelog ni para
-   anotar hashes.
+   anotar hashes. El commit lleva **asunto + cuerpo breve**:
+   - Asunto corto y concreto, con el estilo del repo: `feat(area): ...`,
+     `fix(area): ...`, `docs: ...`.
+   - Cuerpo con 3–6 puntos que expliquen **qué** cambió, **por qué** y **qué se verificó**
+     (tests, lint, matriz). El cuerpo es el apoyo para retomar el trabajo; el asunto solo
+     no basta. Para un cambio trivial, un punto es suficiente.
+   - Referencia la spec en el asunto o en el cuerpo (`spec 0.3.0/NN`).
+   - No metas hashes de commit en el changelog; el hash se consulta con `git log`.
+
+   Ejemplo:
+
+   ```text
+   feat(pdf): recover nested L2 chapters (spec 0.3.0/08)
+
+   - Promote level-2 chapter entries when the parent is also a chapter.
+   - Keep parts and numbered subentries out of the flattened TOC.
+   - Add unit tests; validate DUAL 801-850 and the L2 controls.
+   ```
 
 Los specs se organizan por versión en `specs/<version>/`; los cambios nuevos se registran en
 la versión actual (`00-changelog.md`) y al liberar un conjunto se sube la versión de specs.
