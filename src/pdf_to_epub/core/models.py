@@ -84,6 +84,7 @@ class Chapter:
     html: str
     file_name: str
     order: int = 0
+    in_toc: bool = True
 
 
 @dataclass(slots=True)

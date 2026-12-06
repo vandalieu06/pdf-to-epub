@@ -14,9 +14,14 @@ from docx import Document
 from docx.table import Table
 from docx.text.paragraph import Paragraph
 
-from .epub.split import heading_level, normalize_chapters
+from .epub.split import (
+    clean_chapter_text,
+    heading_level,
+    normalize_chapters,
+    strip_trailing_title,
+)
 from .models import TextChapter
-from .text import normalize_text
+from .text import normalize_text, normalize_title
 
 
 def _paragraph_text(paragraph: Paragraph) -> str:
@@ -66,7 +71,7 @@ def extract_docx_chapters(
         if isinstance(item, Paragraph):
             level = heading_level(item, textual=textual_headings)
             if level == 1:
-                heading = normalize_text(item.text) or fallback_title
+                heading = normalize_title(item.text) or fallback_title
                 if (
                     current_title is not None
                     and heading.casefold() == current_title.casefold()
@@ -77,7 +82,7 @@ def extract_docx_chapters(
                 paragraphs = []
                 continue
             if level >= 2:
-                heading = normalize_text(item.text)
+                heading = normalize_title(item.text)
                 if heading:
                     paragraphs.append(heading)
                 continue
@@ -88,4 +93,13 @@ def extract_docx_chapters(
             paragraphs.extend(_table_text(item))
 
     flush()
+
+    for chapter in chapters:
+        chapter.title, chapter.paragraphs = clean_chapter_text(
+            chapter.title, chapter.paragraphs
+        )
+    for index in range(len(chapters) - 1):
+        chapters[index].paragraphs = strip_trailing_title(
+            chapters[index + 1].title, chapters[index].paragraphs
+        )
     return cast(list[TextChapter], normalize_chapters(chapters, mode=mode))

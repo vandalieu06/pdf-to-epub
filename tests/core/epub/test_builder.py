@@ -126,3 +126,32 @@ def test_external_cover_is_first_in_spine(
     cover_raw = _read_member(output, "cover.xhtml")
     assert 'src="images/cover.png"' in cover_raw
     assert 'lang="en"' in cover_raw
+
+
+def test_front_matter_is_not_listed_in_the_toc(tmp_path: Path) -> None:
+    from pdf_to_epub.core.models import Chapter
+
+    chapters = [
+        Chapter(
+            title="Portada",
+            html="<p>Portada</p>",
+            file_name="chapter_0000.xhtml",
+            order=0,
+            in_toc=False,
+        ),
+        Chapter(
+            title="Capítulo 1",
+            html="<p>Cuerpo</p>",
+            file_name="chapter_0001.xhtml",
+            order=1,
+        ),
+    ]
+    options = ConversionOptions(
+        input_pdf=tmp_path / "in.pdf",
+        output_epub=tmp_path / "out.epub",
+    )
+    output = build_epub(chapters, [], PdfMetadata(title="Title"), options)
+
+    nav = _read_member(output, "nav.xhtml")
+    assert "Capítulo 1" in nav
+    assert 'href="chapter_0000.xhtml"' not in nav

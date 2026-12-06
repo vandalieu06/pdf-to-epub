@@ -8,16 +8,19 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 - Versión de specs: **0.3.0**.
 - Specs cerradas: `01` web local, `02` logs, `03` anclaje de capítulos al título,
   `04` TOC original legible, `05` outline primero y mapeo de páginas, `06` headings por
-  tipografía.
-- Último commit: ver `git log --oneline -5` (las specs 03–06 van en un commit cada una).
-- Verificación: `uv run pytest` (**169 passed**) y `uv run ruff check .` (limpio).
+  tipografía, `07` patrones de título, normalización y front matter.
+- Último commit: ver `git log --oneline -5` (las specs 03–07 van en un commit cada una).
+- Verificación: `uv run pytest` (**198 passed**) y `uv run ruff check .` (limpio).
 - Documentación autoritativa: `docs/arquitectura.md`, `docs/uso.md`, `docs/features.md`.
-- Corpus de pruebas: `data/pdfs/test-books/` (44 PDFs) con síntomas en
-  `data/pdfs/test-books/README.md`. `data/`, `output/` y `.DS_Store` no se versionan.
-- Salidas: en `output/` hay EPUB de casi todo el corpus; la mayoría de los casos de trabajo
-  están regenerados con 05/06 (Incubus, Trench, Imouto, Myst, My Daughter, Divine, DUAL,
-  Haburare, Poison, blacksmith, Tres Cuerpos, Volumen, controles Isekai). El resto de la
-  lista de 44 sigue con salidas más antiguas.
+- Corpus de pruebas: `data/pdfs/test-books/` (56 PDFs: 44 normales + 12 volúmenes DUAL;
+  incluye Trench Crusade) con síntomas en `data/pdfs/test-books/README.md`. `data/`,
+  `output/` y `.DS_Store` no se versionan.
+- Salidas: en `output/` hay EPUB de casi todo el corpus; los 20 libros de la matriz 07
+  están regenerados con 07 (Descent 001–244, My Daughter, Tres Cuerpos, Sentouin, Assassin,
+  Rakuraku, Imouto, Poison, NGNL 01/08, Divine, Trench, Volumen World Project, Haburare,
+  Myst, blacksmith, Incubus, Isekai 001–064). Los 12 DUAL se convirtieron en la prueba de
+  paralelismo `run-04`; 801–850 queda pendiente de jerarquía L2. El resto sigue con salidas
+  más antiguas.
 
 ## Reglas de trabajo
 
@@ -39,6 +42,9 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 - Si la tab `tests` pierde contexto, se reinicia y se le pide leer el último
   `reports/spec-NN/run-MM.md` antes de continuar.
 - `TODO.md` es la fuente de verdad del estado; los reportes son evidencia.
+- Corridas completas: 3 subagentes en paralelo, uno por lote, con **máximo 3 `pdf2docx`
+  concurrentes**. Validado en `run-04` (12 DUAL, 230 s, CPU pico 74,6 %, RSS 2,9 GB,
+  swap 0); si la CPU sostenida pasa de ~85–90 % o hay presión de memoria, bajar a 2.
 
 ## Roadmap (orden recomendado)
 
@@ -51,18 +57,22 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   DOCX; si no, cada capítulo aparece dos veces. Los títulos repetidos de la fuente se
   ignoran y su cuerpo se une al capítulo.
 
-### 07 — Patrones de título, normalización y front matter
+### 07 — Patrones de título, normalización y front matter (completada)
 
-- **Objetivo**: reconocer `C1 - Título`, `1. Título`, `Arco/Tomo/Volumen/Parte/Extra`;
-  capitalizar, unir palabras rotas (`Batall a a Muerte`), quitar títulos soldados
-  (`Capítulo 55 Sociedad Cielo y Tierra.`), descartar el título del libro/front matter del
-  nav y tratar `Volumen N` como front matter salvo capítulo real.
-- **Casos**: Descent (2 capítulos; títulos `C1 -`), My Daughter (blob de front matter
-  “Epílogo Ilustraciones…”), Tres Cuerpos (título duplicado de portada), Sentouin/Assassin/
-  Isekai Rakuraku (front matter como primer capítulo), Imouto (`epílogo` en minúscula y
-  palabras rotas), Poison (subentradas), Trench/Divine (títulos con prefijo o sin dos
-  puntos), No Game No Life (el outline agrupa “Cap 3, 4 y Epílogo”).
-- **Depende de**: 06. **Nota**: puede dividirse en “patrones+normalización” y “front matter/nav”.
+- **Resultado**: Descent C001–100 103/102, C101–200 102/101, C201–244 46/45 (títulos
+  `C1 -`); My Daughter 19/18 (índice ya no es un blob); Tres Cuerpos 7/6 (sin título de
+  portada); Sentouin 54/53; Assassin 22/21 (incluye VIII, XIII y perfiles); Rakuraku 7/6;
+  Imouto 8/7 (`Batalla a Muerte`, `Epílogo`); Poison 15/14; NGNL01 8/7 (outline agrupado
+  expandido); NGNL08 7/6; Divine 402/401 (títulos `Capítulo N:`); Trench 43/43 (sin
+  duplicados ni fragmentos); Volumen World Project 9/8 (Personajes/Cortesía); Haburare
+  10/9; Myst 102/101 (`Capítulo 55: Sociedad Cielo y Tierra`); blacksmith 10/9; Incubus
+  48/47; Isekai 001–064 65/64. DUAL no medido (PDF ausente).
+- **Spec**: `specs/0.3.0/07-patrones-titulos-normalizacion-front-matter.md` (`completed`).
+- **Aprendizaje**: el front matter implícito se queda en el spine y sale del nav con
+  `Chapter.in_toc=False`; los títulos se comparan sin acentos/puntuación (`squash_text`) y
+  se normalizan al detectar, pero el anclaje del DOCX usa la forma “squashed”. Las
+  entradas de outline que agrupan capítulos se expanden por rango de páginas. La limpieza
+  de fragmentos solo toca párrafos cortos al inicio/fin y líneas solo-símbolo.
 
 ### 08 — Portada automática
 
@@ -125,28 +135,30 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   versionan; el test puede saltarse si no están.
 - **Depende de**: todas. Útil antes de tocar `split`/`headings` de nuevo.
 
-## Problemas residuales por libro (estado tras 06)
+## Problemas residuales por libro (estado tras 07)
 
 | Libro | Estado | Pendiente |
 |---|---|---|
-| Myst | 101, sin duplicados ni títulos sucios | Nada; usar como control |
-| My Daughter | 19, sin duplicados | Blob de front matter (07) |
-| My quiet blacksmith | 10 (front matter + 9), sin duplicados | Nada; portada/TOC según 08 |
-| Tres Cuerpos | 8 (front matter + 7 L1) | Jerarquía L2 (07/13), título duplicado de portada |
-| Volumen World Project | 7, sin 198 falsos | Faltan `Personajes`/`Cortesía` (07) |
-| Incubus | 47, TOC completo, sin duplicados | Numeración corrupta del PDF; no tocar |
-| Descent | 2 (front matter + Prólogo) | Títulos `C1 -` (07) |
-| Divine | 402 (front matter + Sinopsis + 400) | Títulos sin dos puntos y escala (07/12) |
-| Trench Crusade | 43 secciones + portadilla | Portada (08), títulos (07) |
+| Myst | 102/101, sin duplicados; `Capítulo 55: Sociedad Cielo y Tierra` | Nada; usar como control |
+| My Daughter | 19/18; índice partido en párrafos, sin blob | Nada; L2 de relatos fuera de alcance |
+| My quiet blacksmith | 10/9, sin duplicados | Nada; portada/TOC según 08 |
+| Tres Cuerpos | 7/6 (front matter + Elenco, 3 partes, Autor, Notas) | Jerarquía L2/TOC anidado |
+| Volumen World Project | 9/8, incluye `Personajes` y `Cortesía` | Nada |
+| Incubus | 48/47, TOC completo, sin duplicados | Numeración corrupta del PDF; no tocar |
+| Descent C001–100 / C101–200 / C201–244 | 103/102, 102/101, 46/45; títulos `C1 -` | Nada |
+| Divine | 402/401; 400 títulos `Capítulo N: …` + `Sinopsis` | Escala/chunking (12) |
+| Trench Crusade | 43/43; sin duplicados ni fragmentos del siguiente | Portada (08); `Capitán Yüzba ş i` cosmético |
 | Isekai Nonbiri 414–741 | 32; tablas 1×2, faltan capítulos | 09/10 |
-| No Game No Life | 4/7 (outline; sin partes) | El outline agrupa capítulos; jerarquía (07) |
+| No Game No Life | NGNL01 8/7, NGNL08 7/6; outline agrupado resuelto | Jerarquía L2 “Parte N” |
 | Tales of Harem 01 | Párrafos gigantes | 11 |
 | Tales of Harem 03 | Faltan 16 full-page | 10 |
 | Harem Bandit | 1 capítulo | 13 (títulos-imagen/folios), 10 |
-| Sentouin | Solo `PARTE N` | 13 |
-| Assassin | `ASSASSIN` en el cuerpo | Limpieza de headers multilínea (spec nueva o extender 02) |
-| Haburare / Poison | 10 / 15, sin duplicados | Usar como control; Poison: revisar subentradas |
-| Isekai 001–064 / DUAL | 64 / 101 | Control; no tocar |
+| Sentouin | 54/53; `Volumen 01` fuera del nav | 13 (títulos-imagen) |
+| Assassin | 22/21; VIII/XIII recuperados | Limpieza de headers multilínea (spec nueva o extender 02) |
+| Haburare / Poison | 10/9 y 15/14, sin duplicados | Control; Poison: subentradas planas (L2) |
+| Isekai 001–064 | 65/64 | Control; no tocar |
+| DUAL 1–100 … 751–800 | 12 volúmenes convertidos; 11/12 con conteo correcto (101/100 o 51/50) | Nada |
+| DUAL 801–850 | 12/11; el outline anida 812–850 en nivel 2 | Jerarquía L2/TOC anidado |
 
 ## Cómo retomar en una sesión nueva
 

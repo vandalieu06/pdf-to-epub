@@ -256,3 +256,96 @@ def test_auto_uses_book_with_few_headings() -> None:
     chapters = split_chapters(doc, [], fallback_title="Book", mode="auto")
 
     assert [c.title for c in chapters] == ["Capítulo 1", "Capítulo 2"]
+
+
+def test_front_matter_is_excluded_from_the_toc() -> None:
+    doc = Document()
+    doc.add_paragraph("Portada y créditos.")
+    doc.add_heading("Capítulo 1", level=1)
+    doc.add_paragraph("Cuerpo.")
+
+    chapters = split_chapters(doc, [], fallback_title="Libro", mode="book")
+
+    assert [chapter.title for chapter in chapters] == ["Libro", "Capítulo 1"]
+    assert chapters[0].in_toc is False
+    assert chapters[1].in_toc is True
+
+
+def test_single_chapter_stays_in_the_toc() -> None:
+    doc = Document()
+    doc.add_paragraph("Único contenido.")
+
+    chapters = split_chapters(doc, [], fallback_title="Libro", mode="book")
+
+    assert len(chapters) == 1
+    assert chapters[0].in_toc is True
+
+
+def test_generic_title_gets_its_subtitle_from_the_next_line() -> None:
+    doc = Document()
+    doc.add_heading("Capítulo 55", level=1)
+    doc.add_paragraph("Capítulo 55")
+    doc.add_paragraph("Sociedad Cielo y Tierra.")
+    doc.add_paragraph("Dos personas caminaban codo con codo.")
+
+    chapters = split_chapters(
+        doc, [], fallback_title="Libro", mode="book", textual_headings=False
+    )
+
+    assert len(chapters) == 1
+    assert chapters[0].title == "Capítulo 55: Sociedad Cielo y Tierra"
+    assert "Dos personas caminaban" in chapters[0].html
+    assert chapters[0].html.count("Sociedad Cielo y Tierra") == 1
+
+
+def test_generic_subtitle_drops_a_repeated_label_prefix() -> None:
+    doc = Document()
+    doc.add_heading("Capítulo 55", level=1)
+    doc.add_paragraph("Capítulo 55 Sociedad Cielo y Tierra.")
+    doc.add_paragraph("Dos personas caminaban codo con codo.")
+
+    chapters = split_chapters(
+        doc, [], fallback_title="Libro", mode="book", textual_headings=False
+    )
+
+    assert len(chapters) == 1
+    assert chapters[0].title == "Capítulo 55: Sociedad Cielo y Tierra"
+    assert chapters[0].html.count("Capítulo 55") == 1
+
+
+def test_trailing_fragments_of_the_next_title_are_removed() -> None:
+    doc = Document()
+    doc.add_heading("Uno", level=1)
+    doc.add_paragraph("Texto final.")
+    doc.add_paragraph("El Principado de")
+    doc.add_paragraph("Nueva Antioquía")
+    doc.add_heading("El Principado de Nueva Antioquía", level=1)
+    doc.add_paragraph("Cuerpo del capítulo.")
+
+    chapters = split_chapters(doc, [], fallback_title="Libro", mode="book")
+
+    assert "El Principado de" not in chapters[0].html
+    assert "Texto final." in chapters[0].html
+    assert chapters[1].title == "El Principado de Nueva Antioquía"
+
+
+def test_bare_volume_is_not_a_chapter() -> None:
+    doc = Document()
+    doc.add_paragraph("Volumen 01")
+    doc.add_heading("Capítulo 1", level=1)
+    doc.add_paragraph("Cuerpo.")
+
+    chapters = split_chapters(doc, [], fallback_title="Libro", mode="book")
+
+    assert [chapter.title for chapter in chapters] == ["Libro", "Capítulo 1"]
+    assert chapters[0].in_toc is False
+
+
+def test_heading_labels_are_normalized() -> None:
+    doc = Document()
+    doc.add_heading("Capitulo IX: Algo", level=1)
+    doc.add_paragraph("Cuerpo.")
+
+    chapters = split_chapters(doc, [], fallback_title="Libro", mode="book")
+
+    assert chapters[0].title == "Capítulo IX: Algo"

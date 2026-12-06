@@ -152,7 +152,8 @@ primera imagen extraída del DOCX es la portada: se promueve a `cover.xhtml` (cr
 `lang` correcto) y **se omite del cuerpo** (`split_chapters(..., skip_rel_ids=...)`), de
 modo que nunca se ve dos veces. El resto de ilustraciones siguen en el cuerpo. La portada
 no aparece en el TOC; `--cover` sigue disponible como override (sustituye a la primera
-imagen, que se descarta).
+imagen, que se descarta). El capítulo implícito de front matter (portadilla, índice,
+créditos) se conserva en el spine pero se excluye del nav (`Chapter.in_toc=False`).
 
 ## Capítulos
 
@@ -200,6 +201,38 @@ los títulos repetidos en ≥20 % de las páginas (running headers). Devuelve
 La normalización es compartida por `split_chapters` (EPUB rico) y
 `extract_docx_chapters` (texto plano), de modo que los capítulos de texto coinciden. Un
 front matter que solo contiene imágenes puede existir únicamente en el EPUB rico.
+
+### Patrones de título, normalización y front matter (spec 07)
+
+`core/pdf/chapters.py` combina outline, tipografía y patrones textuales:
+
+- `_read_patterns` busca en la banda superior `C1 - …`, `Capítulo/Chapter/Cap N`,
+  `1. Título`, `Prólogo/Epílogo/Interludio/Sinopsis/Personajes/Cortesía/Palabras del
+  Autor/Extra/Parte N`. Exige negrita, tamaño ≥1.10× el cuerpo o una página con poco
+  texto; descarta TOC, running headers, notas entre corchetes y `Volumen N` suelto.
+  Se fusiona con la tipografía: en la misma página gana el título más largo.
+- `core/text.normalize_title()` capitaliza la primera letra, corrige
+  `Capitulo/Prologo/Epilogo`, inserta `: ` cuando falta tras el número
+  (`Capítulo 397 De regreso…` → `Capítulo 397: De regreso…`) y conserva estilos como
+  `C1 - …`, `Capítulo 1 | “…”` y los dos puntos existentes. `fold_text`/`squash_text`
+  comparan sin acentos, espacios ni puntuación (cubre `Capı́tulo` y títulos partidos).
+- **Outline**: descarta el título del libro (`doc.metadata.title`), la portada/créditos/
+  ilustraciones y los volúmenes sueltos. Si el título es genérico (`Cap N`) o lleva
+  prefijo de scan (`[…]`), usa el patrón real de la página (con tolerancia ±1 solo para
+  prefijos). Una entrada level-1 que agrupa varios capítulos (`Cap 3, 4 y Epilogo`) se
+  expande escaneando su rango de páginas.
+- **Tipografía**: solo une líneas que también son de título (evita soldar la primera
+  línea de cuerpo, como ocurría en Assassin) y repara palabras partidas en el salto
+  (`Batall` + `a` → `Batalla`).
+- **Anclaje**: `headings.inject_missing_headings` compara sin puntuación/espacios,
+  prefiere párrafo completo > título al inicio > tras puntuación, rechaza menciones a
+  media frase y reescribe el heading con el título normalizado del PDF.
+- **Limpieza**: `split_chapters` marca el capítulo implícito inicial como
+  `in_toc=False` (sigue en el spine, no en el nav), quita fragmentos del propio título
+  al inicio y del título siguiente al final, y compone subtítulos de títulos genéricos
+  (`Capítulo 55` + `Sociedad Cielo y Tierra.` → `Capítulo 55: Sociedad Cielo y Tierra`).
+- `docx/toc.py` también parte índices sin puntos guía cuando el párrafo empieza por una
+  cabecera de índice y tiene al menos tres líneas visuales.
 
 ## Reflujo de párrafos
 

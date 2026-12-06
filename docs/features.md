@@ -53,6 +53,18 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   negrita y posición (banda superior), ignorando drop caps, TOC, portadillas, front matter
   y running headers. Cuando el PDF aporta capítulos, no se vuelven a trocear los
   `Capítulo…` textuales del DOCX ni se duplican títulos repetidos.
+- **Patrones de título y normalización**: reconoce `C1 - …`, `Capítulo N`, `1. Título`,
+  `Prólogo/Epílogo/Interludio/Sinopsis/Personajes/Cortesía/Palabras del Autor/Extra/Parte`;
+  capitaliza, corrige `Capitulo/Prologo/Epilogo` y añade el `:` que falta tras el número.
+  El outline descarta el título del libro, portada/créditos/ilustraciones y volúmenes
+  sueltos, y expande entradas que agrupan varios capítulos (`Cap 3, 4 y Epilogo`).
+- **Front matter fuera del nav**: la portadilla, el índice y los créditos siguen en el
+  spine, pero no aparecen como primera entrada del TOC.
+- **Limpieza de títulos**: quita fragmentos repetidos al inicio del capítulo y fragmentos
+  del título siguiente al final; compone subtítulos de títulos genéricos
+  (`Capítulo 55: Sociedad Cielo y Tierra`).
+- **Índice sin puntos guía**: los TOC que pdf2docx dejó como un solo párrafo se parten en
+  entradas legibles cuando empiezan por una cabecera de índice.
 - **Aviso de páginas ignoradas** por pdf2docx (`warning: pdf2docx ignored pages …`).
 - **Reparación de tablas falsas** de una fila (palabra por celda) que `pdf2docx` genera en
   líneas justificadas, para que el texto se copie como prosa; `--keep-tables` lo desactiva.
@@ -67,6 +79,8 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   y se quitará del cuerpo (`--cover` no evita ese descarte).
 - La detección de cabeceras/pies, capítulos y el reflujo de párrafos son heurísticos; el
   `.docx` intermedio está pensado para corregirlos a mano.
+- La jerarquía level-2 del outline (subpartes de Tres Cuerpos, “Parte N” de NGNL, relatos
+  de Poison) todavía no genera un TOC anidado: los capítulos de nivel 1 siguen planos.
 - La web es de uso personal y no tiene autenticación; no está pensada para exponerse en una
   red compartida.
 

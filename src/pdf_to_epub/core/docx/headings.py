@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import copy
 import re
+import unicodedata
 from typing import Any
 
 from docx import Document
@@ -22,7 +23,7 @@ from docx.text.paragraph import Paragraph
 
 from ..epub.split import chapter_title, heading_level
 from ..models import PdfChapterStart
-from ..text import normalize_text
+from ..text import normalize_title, squash_text
 
 _W_P = qn("w:p")
 _W_R = qn("w:r")
@@ -34,6 +35,7 @@ _W_DRAWING = qn("w:drawing")
 _W_PICT = qn("w:pict")
 _W_OBJECT = qn("w:object")
 _XML_SPACE = qn("xml:space")
+_ENDS_A_SENTENCE_RE = re.compile(r"[.!?:;»”\"')\]]\s*$")
 
 
 def count_heading_paragraphs(document: Document) -> int:
@@ -95,11 +97,78 @@ def _paragraph_text(paragraph: Any) -> str:
     return "".join(_run_text(run) for run in paragraph.findall(_W_R))
 
 
-def _title_pattern(title: str) -> re.Pattern[str] | None:
-    tokens = normalize_text(title).split()
-    if not tokens:
+def _squash_with_map(text: str) -> tuple[str, list[int]]:
+    """Return the accent-insensitive key and, for each char, its original index."""
+    chars: list[str] = []
+    indexes: list[int] = []
+    for index, char in enumerate(text):
+        char = char.replace("\u0131", "i").replace("\u0130", "I")
+        for piece in unicodedata.normalize("NFKD", char):
+            if unicodedata.combining(piece):
+                continue
+            if piece.isalnum():
+                chars.append(piece.casefold())
+                indexes.append(index)
+    return "".join(chars), indexes
+
+
+def _match_title(raw: str, title: str) -> tuple[int, int] | None:
+    """Locate `title` in `raw`, ignoring spaces and punctuation."""
+    needle = squash_text(title)
+    if len(needle) < 4:
         return None
-    return re.compile(r"\s+".join(re.escape(token) for token in tokens), re.IGNORECASE)
+    haystack, indexes = _squash_with_map(raw)
+    position = haystack.find(needle)
+    while position >= 0:
+        start = indexes[position]
+        end = indexes[position + len(needle) - 1] + 1
+        while end < len(raw) and raw[end] in ")]}»”\"'":
+            end += 1
+        starts_clean = (
+            start == 0 or not raw[start - 1].isalnum() or raw[start].isupper()
+        )
+        ends_clean = end == len(raw) or not raw[end].isalnum() or raw[end].isupper()
+        if starts_clean and ends_clean:
+            return start, end
+        position = haystack.find(needle, position + 1)
+    return None
+
+
+def _find_title(
+    children: list[Any], title: str, document: Document
+) -> tuple[Any, Paragraph, int, int] | None:
+    """Return the paragraph that contains `title` and the character offsets."""
+    candidates: list[tuple[int, Any, Paragraph, int, int]] = []
+    for child in children:
+        if child.tag != _W_P:
+            continue
+        paragraph = Paragraph(child, document)
+        if _is_toc_paragraph(paragraph):
+            continue
+        raw = _paragraph_text(child)
+        match = _match_title(raw, title)
+        if match is None:
+            continue
+        start, end = match
+        before = raw[:start]
+        after = raw[end:]
+        if not before.strip() and not after.strip():
+            rank = 0
+        elif not before.strip():
+            rank = 1
+        elif _ENDS_A_SENTENCE_RE.search(before):
+            rank = 2
+        else:
+            # A chapter title mentioned mid-sentence is body text, not a heading.
+            rank = 4
+        candidates.append((rank, child, paragraph, start, end))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: item[0])
+    if candidates[0][0] >= 4:
+        return None
+    _rank, child, paragraph, start, end = candidates[0]
+    return child, paragraph, start, end
 
 
 def _is_toc_paragraph(paragraph: Paragraph) -> bool:
@@ -109,25 +178,6 @@ def _is_toc_paragraph(paragraph: Paragraph) -> bool:
     except (KeyError, ValueError):
         return False
     return style_name.startswith("TOC")
-
-
-def _find_title(
-    children: list[Any], title: str, document: Document
-) -> tuple[Any, Paragraph, int, int] | None:
-    """Return the paragraph that contains `title` and the character offsets."""
-    pattern = _title_pattern(title)
-    if pattern is None:
-        return None
-    for child in children:
-        if child.tag != _W_P:
-            continue
-        paragraph = Paragraph(child, document)
-        if _is_toc_paragraph(paragraph):
-            continue
-        match = pattern.search(_paragraph_text(child))
-        if match is not None:
-            return child, paragraph, match.start(), match.end()
-    return None
 
 
 def _find_title_near(
@@ -229,6 +279,19 @@ def _promote(element: Any, style_id: str) -> None:
     pstyle.set(qn("w:val"), style_id)
 
 
+def _set_paragraph_text(element: Any, text: str) -> None:
+    """Replace the visible runs of a paragraph with one run, keeping `pPr`."""
+    for child in list(element):
+        if child.tag != _W_PPR:
+            element.remove(child)
+    run = OxmlElement("w:r")
+    node = OxmlElement("w:t")
+    node.set(_XML_SPACE, "preserve")
+    node.text = text
+    run.append(node)
+    element.append(run)
+
+
 def _is_styled_heading(paragraph: Paragraph) -> bool:
     try:
         style = paragraph.style
@@ -275,6 +338,7 @@ def _split_at_title(
     suffix = [run for run in suffix if _run_has_content(run)]
 
     if not raw[:start].strip() and not raw[end:].strip():
+        _set_paragraph_text(element, title)
         _promote(element, style_id)
         return
 
@@ -313,13 +377,14 @@ def inject_missing_headings(
     style_id = _heading_style_id(document)
     injected = 0
     for chapter in chapters:
-        found = _find_title_near(pages, chapter.page, chapter.title, document)
+        title = normalize_title(chapter.title)
+        found = _find_title_near(pages, chapter.page, title, document)
         if found is not None:
             element, paragraph, start, end = found
             if _is_styled_heading(paragraph):
                 continue
             if style_id is not None:
-                _split_at_title(element, start, end, chapter.title, style_id)
+                _split_at_title(element, start, end, title, style_id)
                 injected += 1
                 continue
         children = pages.get(chapter.page)
@@ -329,7 +394,6 @@ def inject_missing_headings(
             document, children, textual=textual_headings
         ) or _page_has_toc(children, document):
             continue
-        title = chapter.title
         if style_id is None and chapter_title(title) is None:
             title = f"Chapter: {title}"
         children[0].addprevious(_heading_paragraph(title, style_id))

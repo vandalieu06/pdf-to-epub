@@ -111,7 +111,8 @@ def build_epub(
         item.add_item(style)
         book.add_item(item)
         spine.append(item)
-        toc.append(item)
+        if chapter.in_toc:
+            toc.append(item)
 
     book.toc = tuple(toc)
     book.spine = spine

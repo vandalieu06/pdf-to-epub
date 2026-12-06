@@ -137,3 +137,17 @@ def test_paragraphs_are_stripped_of_blank_lines(tmp_path: Path) -> None:
 
     chapters = _chapters(doc, tmp_path)
     assert chapters[0].paragraphs == ["Texto real."]
+
+def test_export_normalizes_and_cleans_generic_titles(tmp_path: Path) -> None:
+    doc = Document()
+    doc.add_heading("Capítulo 55", level=1)
+    doc.add_paragraph("Capítulo 55")
+    doc.add_paragraph("Sociedad Cielo y Tierra.")
+    doc.add_paragraph("Dos personas caminaban.")
+
+    chapters = _chapters(doc, tmp_path)
+
+    assert [chapter.title for chapter in chapters] == [
+        "Capítulo 55: Sociedad Cielo y Tierra"
+    ]
+    assert chapters[0].paragraphs == ["Dos personas caminaban."]

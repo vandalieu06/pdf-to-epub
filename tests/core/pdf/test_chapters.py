@@ -219,3 +219,188 @@ def test_no_outline_and_no_hidden_yields_empty(tmp_path: Path) -> None:
     doc.close()
 
     assert read_pdf_chapters(path) == []
+
+
+def _body(page: object, start: int = 140) -> None:  # type: ignore[no-untyped-def]
+    for line in range(12):
+        page.insert_text((72, start + line * 18), "Body paragraph text.", fontsize=12)
+
+
+def test_patterns_detect_body_size_titles(tmp_path: Path) -> None:
+    doc = pymupdf.open()
+    cover = doc.new_page()
+    cover.insert_text((72, 72), "Portada", fontsize=12)
+    for number in range(1, 4):
+        page = doc.new_page()
+        page.insert_text(
+            (72, 72),
+            f"C{number} - El Hombre Que Cayó Del Cielo ({number})",
+            fontsize=12,
+            fontname="hebo",
+        )
+        _body(page)
+    path = tmp_path / "patterns.pdf"
+    doc.save(str(path))
+    doc.close()
+
+    chapters = read_pdf_chapters(path)
+
+    assert [chapter.title for chapter in chapters] == [
+        "C1 - El Hombre Que Cayó Del Cielo (1)",
+        "C2 - El Hombre Que Cayó Del Cielo (2)",
+        "C3 - El Hombre Que Cayó Del Cielo (3)",
+    ]
+    assert all(chapter.source == "pattern" for chapter in chapters)
+
+
+def test_patterns_detect_labels_with_little_body_text(tmp_path: Path) -> None:
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((255, 108), "Personajes", fontsize=16)
+    page.insert_text((72, 160), "Ye Zhetai: profesor.", fontsize=12)
+    path = tmp_path / "labels.pdf"
+    doc.save(str(path))
+    doc.close()
+
+    chapters = read_pdf_chapters(path)
+
+    assert [chapter.title for chapter in chapters] == ["Personajes"]
+
+
+def test_outline_skips_metadata_title_volume_and_illustrations(
+    tmp_path: Path,
+) -> None:
+    doc = pymupdf.open()
+    for _ in range(4):
+        page = doc.new_page()
+        page.insert_text((72, 72), "Body paragraph text.", fontsize=12)
+    doc.set_metadata({"title": "El libro"})
+    doc.set_toc(
+        [
+            [1, "El libro", 1],
+            [1, "Volumen 01", 1],
+            [1, "Ilustraciones", 1],
+            [1, "Capítulo 1", 2],
+            [1, "Capítulo 2", 3],
+        ]
+    )
+    path = tmp_path / "outline-skip.pdf"
+    doc.save(str(path))
+    doc.close()
+
+    chapters = read_pdf_chapters(path)
+
+    assert [chapter.title for chapter in chapters] == ["Capítulo 1", "Capítulo 2"]
+
+
+def test_outline_prefers_the_page_pattern_title(tmp_path: Path) -> None:
+    doc = pymupdf.open()
+    first = doc.new_page()
+    first.insert_text(
+        (72, 72), "Capítulo 1 - Principiante/Amateur", fontsize=18, fontname="hebo"
+    )
+    _body(first, 120)
+    second = doc.new_page()
+    second.insert_text(
+        (72, 72), "Capítulo 2 - Retador/Retador", fontsize=18, fontname="hebo"
+    )
+    _body(second, 120)
+    doc.set_toc([[1, "Cap 1", 1], [1, "Cap 2", 2]])
+    path = tmp_path / "outline-pattern.pdf"
+    doc.save(str(path))
+    doc.close()
+
+    chapters = read_pdf_chapters(path)
+
+    assert [chapter.title for chapter in chapters] == [
+        "Capítulo 1: Principiante/Amateur",
+        "Capítulo 2: Retador/Retador",
+    ]
+
+
+def test_outline_expands_a_grouped_entry(tmp_path: Path) -> None:
+    doc = pymupdf.open()
+    intro = doc.new_page()
+    intro.insert_text((72, 72), "Intro", fontsize=12)
+    _body(intro)
+    for title in ("Capítulo 3 - Tres", "Capítulo 4 - Cuatro", "Epílogo"):
+        page = doc.new_page()
+        page.insert_text((72, 72), title, fontsize=18, fontname="hebo")
+        _body(page, 120)
+    final = doc.new_page()
+    final.insert_text((72, 72), "Final", fontsize=12)
+    _body(final)
+    doc.set_toc(
+        [
+            [1, "Inicio", 1],
+            [1, "Cap 3, 4 y Epilogo", 2],
+            [1, "Final", 5],
+        ]
+    )
+    path = tmp_path / "grouped.pdf"
+    doc.save(str(path))
+    doc.close()
+
+    chapters = read_pdf_chapters(path)
+
+    assert [chapter.title for chapter in chapters] == [
+        "Inicio",
+        "Capítulo 3: Tres",
+        "Capítulo 4: Cuatro",
+        "Epílogo",
+        "Final",
+    ]
+
+
+def test_typography_does_not_merge_body_into_a_bold_title(tmp_path: Path) -> None:
+    doc = pymupdf.open()
+    for number in range(1, 4):
+        page = doc.new_page()
+        page.insert_text(
+            (72, 72), f"Sección {number}", fontsize=16, fontname="hebo"
+        )
+        _body(page, 120)
+    path = tmp_path / "no-merge.pdf"
+    doc.save(str(path))
+    doc.close()
+
+    chapters = read_pdf_chapters(path)
+
+    assert [chapter.title for chapter in chapters] == [
+        "Sección 1",
+        "Sección 2",
+        "Sección 3",
+    ]
+
+
+def test_typography_joins_a_word_split_across_lines(tmp_path: Path) -> None:
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text(
+        (72, 72),
+        "Capítulo 2: La Princesa, el Cazador de Goblins y el Vampiro (Batall",
+        fontsize=17,
+    )
+    page.insert_text((72, 93), "a a Muerte)", fontsize=17)
+    _body(page, 130)
+    path = tmp_path / "wrapped-word.pdf"
+    doc.save(str(path))
+    doc.close()
+
+    chapters = read_pdf_chapters(path)
+
+    assert [chapter.title for chapter in chapters] == [
+        "Capítulo 2: La Princesa, el Cazador de Goblins y el Vampiro (Batalla a Muerte)"
+    ]
+
+
+def test_patterns_are_disabled_with_allow_hidden_false(tmp_path: Path) -> None:
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((72, 72), "C1 - Título", fontsize=12, fontname="hebo")
+    _body(page)
+    path = tmp_path / "no-hidden.pdf"
+    doc.save(str(path))
+    doc.close()
+
+    assert read_pdf_chapters(path, allow_hidden=False) == []

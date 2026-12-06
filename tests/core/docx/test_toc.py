@@ -211,3 +211,20 @@ def test_formatting_is_idempotent() -> None:
 
     assert format_toc_paragraphs(document) == 0
     assert [paragraph.text for paragraph in document.paragraphs] == before
+
+
+def test_splits_a_dotless_index_into_entries() -> None:
+    document = Document()
+    paragraph = document.add_paragraph()
+    paragraph.add_run("Table of Contents")
+    paragraph.add_run("Capítulo 1: El inicio")
+    paragraph.add_run("Capítulo 2: El final")
+    paragraph.add_run("Epílogo")
+
+    formatted = format_toc_paragraphs(document)
+
+    assert formatted == 3
+    texts = [item.text for item in document.paragraphs]
+    assert texts[0] == "Table of Contents"
+    assert "Capítulo 1: El inicio" in texts
+    assert all(item.style.name == "TOC Entry" for item in document.paragraphs)

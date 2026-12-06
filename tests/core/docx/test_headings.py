@@ -252,3 +252,65 @@ def test_injects_two_chapters_on_the_same_page() -> None:
     styles = {paragraph.text: paragraph.style.name for paragraph in document.paragraphs}
     assert styles["Capítulo 1: Uno"] == "Heading 1"
     assert styles["Capítulo 2: Dos"] == "Heading 1"
+
+
+def test_matches_a_title_split_inside_a_word() -> None:
+    document = _page_two(
+        [
+            (
+                "Capítulo 2: El Vampiro (Batall a a Muerte) El sol brillaba.",
+                None,
+            )
+        ]
+    )
+    injected = inject_missing_headings(
+        document,
+        [PdfChapterStart(page=2, title="Capítulo 2: El Vampiro (Batalla a Muerte)")],
+    )
+
+    assert injected == 1
+    assert [paragraph.text for paragraph in document.paragraphs] == [
+        "Page 1 body",
+        "",
+        "Capítulo 2: El Vampiro (Batalla a Muerte)",
+        "El sol brillaba.",
+    ]
+
+
+def test_matches_a_colonless_docx_title() -> None:
+    document = _page_two([("Capítulo 397 De regreso El cuerpo.", None)])
+    injected = inject_missing_headings(
+        document,
+        [PdfChapterStart(page=2, title="Capítulo 397: De regreso")],
+    )
+
+    assert injected == 1
+    assert [paragraph.text for paragraph in document.paragraphs] == [
+        "Page 1 body",
+        "",
+        "Capítulo 397: De regreso",
+        "El cuerpo.",
+    ]
+
+
+def test_does_not_split_a_title_mentioned_mid_sentence() -> None:
+    body = "Durante trescientos años, el Principado de Nueva Antioquía se ha erigido."
+    document = _page_two([(body, None)])
+    injected = inject_missing_headings(
+        document,
+        [PdfChapterStart(page=2, title="El Principado de Nueva Antioquía")],
+    )
+
+    assert injected == 1
+    assert body in [paragraph.text for paragraph in document.paragraphs]
+    assert [paragraph.text for paragraph in document.paragraphs].count(body) == 1
+
+
+def test_rewrites_a_lowercase_heading_with_the_pdf_title() -> None:
+    document = _page_two([("epílogo", None)])
+    injected = inject_missing_headings(
+        document, [PdfChapterStart(page=2, title="Epílogo")]
+    )
+
+    assert injected == 1
+    assert [paragraph.text for paragraph in document.paragraphs][2] == "Epílogo"

@@ -12,11 +12,17 @@ from docx.text.paragraph import Paragraph
 
 from ..docx.images import picture_rids
 from ..models import Chapter, ImageAsset
-from ..text import normalize_text
+from ..text import (
+    is_bare_volume_title,
+    leading_title_fragment_count,
+    normalize_text,
+    normalize_title,
+    trailing_title_fragment_count,
+)
 
 _CHAPTER_RE = re.compile(
     r"^(chapter|prologue|epilogue|interlude|part|volume|afterword|foreword"
-    r"|cap[ií]tulo|pr[oó]logo|ep[ií]logo|parte|volumen|interludio)\b"
+    r"|cap[ií]tulo|pr[oó]logo|ep[ií]logo|parte|volumen|interludio|arco|tomo)\b"
     r"|^cap(?:\.?\s*\d+|\b)",
     re.IGNORECASE,
 )
@@ -35,6 +41,14 @@ _LEADING_QUOTES = "«»\"'“”‘’ \t"
 _H1_RE = re.compile(r"^\s*<h1\b.*?</h1>", re.IGNORECASE | re.DOTALL)
 _STUB_MAX_CHARS = 1000
 _STUB_RATIO = 5
+_GENERIC_TITLE_RE = re.compile(
+    r"^(cap[ií]tulo|chapter|cap\.?)\s*(\d+|[ivxlcdm]+)$",
+    re.IGNORECASE,
+)
+_SUBTITLE_MAX_CHARS = 80
+_SUBTITLE_MAX_WORDS = 10
+_SUBTITLE_CAPS_RATIO = 0.6
+_SUBTITLE_STARTS = "\"'«“‘-–—(["
 
 
 def chapter_title(text: str) -> str | None:
@@ -49,9 +63,11 @@ def chapter_title(text: str) -> str | None:
         or not _CHAPTER_RE.match(candidate)
     ):
         return None
+    if is_bare_volume_title(candidate):
+        return None
     if candidate.endswith(_SENTENCE_END) and not _NUMBERED_CHAPTER_RE.match(candidate):
         return None
-    return raw
+    return normalize_title(raw)
 
 
 def chapter_number(title: str) -> int | None:
@@ -98,6 +114,94 @@ def _chapter_has_body(chapter: object) -> bool:
 
 def _chapter_size(chapter: object) -> int:
     return len(_chapter_body(chapter).strip())
+
+
+def _paragraph_plain(html: str) -> str | None:
+    """Return the plain text of a rendered `<p>`, or None for other blocks."""
+    if not html.startswith("<p"):
+        return None
+    text = re.sub(r"<[^>]+>", "", html)
+    return normalize_text(html_lib.unescape(text))
+
+
+def _looks_like_subtitle(text: str) -> bool:
+    """Return True for a short title-cased line that can close a generic title."""
+    normalized = normalize_text(text)
+    if not 3 <= len(normalized) <= _SUBTITLE_MAX_CHARS:
+        return False
+    if normalized[0] in _SUBTITLE_STARTS:
+        return False
+    if normalized.endswith((",", ";", ":")):
+        return False
+    if normalized.casefold().startswith(("http://", "https://", "www.")):
+        return False
+    words = re.findall(r"[^\W\d_][\w'’\-]*", normalized, re.UNICODE)
+    if not words or len(words) > _SUBTITLE_MAX_WORDS or len(words) < 2:
+        return False
+    capitalized = sum(1 for word in words if word[:1].isupper())
+    return capitalized / len(words) >= _SUBTITLE_CAPS_RATIO
+
+
+def _generic_subtitle(title: str, text: str) -> str | None:
+    """Return the subtitle of a generic title, removing a repeated label prefix."""
+    match = _GENERIC_TITLE_RE.match(title)
+    if match is None:
+        return None
+    candidate = normalize_text(text)
+    prefix = re.compile(
+        rf"^\s*{re.escape(match.group(1))}\s*{re.escape(match.group(2))}\b[\s:.\-–—]*",
+        re.IGNORECASE,
+    )
+    candidate = prefix.sub("", candidate, count=1).strip()
+    candidate = candidate.rstrip(".").strip()
+    if not candidate:
+        return ""
+    return candidate if _looks_like_subtitle(candidate) else None
+
+
+def clean_chapter_text(title: str, paragraphs: list[str]) -> tuple[str, list[str]]:
+    """Drop title fragments at the start and compose a generic title's subtitle."""
+    leading = leading_title_fragment_count(title, paragraphs)
+    if leading:
+        paragraphs = paragraphs[leading:]
+    if paragraphs:
+        subtitle = _generic_subtitle(title, paragraphs[0])
+        if subtitle is not None:
+            if subtitle:
+                title = f"{title}: {subtitle}"
+            paragraphs = paragraphs[1:]
+    return title, paragraphs
+
+
+def strip_trailing_title(title: str, paragraphs: list[str]) -> list[str]:
+    """Remove trailing paragraphs that rebuild the next chapter's title."""
+    trailing = trailing_title_fragment_count(title, paragraphs)
+    return paragraphs[:-trailing] if trailing else paragraphs
+
+
+def _clean_html_chapter(title: str, body: list[str]) -> tuple[str, list[str]]:
+    """Apply the title cleanup to a rendered chapter body."""
+    body = list(body)
+    leading: list[str] = []
+    for item in body[1 : 1 + 5]:
+        plain = _paragraph_plain(item)
+        if plain is None:
+            break
+        leading.append(plain)
+    consumed = leading_title_fragment_count(title, leading)
+    if consumed:
+        del body[1 : 1 + consumed]
+    if _GENERIC_TITLE_RE.match(title) and len(body) > 1:
+        subtitle = _paragraph_plain(body[1])
+        if subtitle is not None:
+            composed = _generic_subtitle(title, subtitle)
+            if composed is not None:
+                if composed:
+                    title = f"{title}: {composed}"
+                del body[1]
+    if body and body[0].startswith("<h1"):
+        body[0] = f"<h1>{html_lib.escape(title)}</h1>"
+    return title, body
 
 
 def _renumber(chapters: list[Any]) -> None:
@@ -251,6 +355,7 @@ def split_chapters(
         a.rel_id: a.file_name for a in assets if a.rel_id and a.rel_id not in skip
     }
     chapters: list[Chapter] = []
+    chapter_bodies: list[list[str]] = []
     order = 0
     current_title: str | None = None
     body: list[str] = []
@@ -259,7 +364,10 @@ def split_chapters(
         nonlocal order, current_title, body
         if current_title is None and not body:
             return
+        implicit = current_title is None
         title = current_title or fallback_title
+        if current_title is not None:
+            title, body = _clean_html_chapter(title, body)
         html = "\n".join(body).strip()
         chapters.append(
             Chapter(
@@ -267,15 +375,17 @@ def split_chapters(
                 html=html or f"<h1>{html_lib.escape(title)}</h1>",
                 file_name=f"chapter_{order:04d}.xhtml",
                 order=order,
+                in_toc=not implicit,
             )
         )
+        chapter_bodies.append(list(body))
         order += 1
 
     for item in document.iter_inner_content():
         if isinstance(item, Paragraph):
             level = heading_level(item, textual=textual_headings)
             if level == 1:
-                heading = normalize_text(item.text) or fallback_title
+                heading = normalize_title(item.text) or fallback_title
                 if (
                     current_title is not None
                     and heading.casefold() == current_title.casefold()
@@ -286,7 +396,7 @@ def split_chapters(
                 body = [f"<h1>{html_lib.escape(current_title)}</h1>"]
                 continue
             if level >= 2:
-                heading = normalize_text(item.text)
+                heading = normalize_title(item.text)
                 if heading:
                     body.append(f"<h{level}>{html_lib.escape(heading)}</h{level}>")
                 continue
@@ -299,4 +409,26 @@ def split_chapters(
                 body.append(rendered_table)
 
     flush()
-    return cast(list[Chapter], normalize_chapters(chapters, mode=mode))
+
+    for index in range(len(chapters) - 1):
+        body = chapter_bodies[index]
+        trail: list[str] = []
+        for item in reversed(body[1:]):
+            plain = _paragraph_plain(item)
+            if plain is None:
+                break
+            trail.append(plain)
+            if len(trail) >= 3:
+                break
+        trail.reverse()
+        trailing = trailing_title_fragment_count(chapters[index + 1].title, trail)
+        if trailing:
+            del body[len(body) - trailing :]
+            html = "\n".join(body).strip()
+            if html:
+                chapters[index].html = html
+
+    normalized = cast(list[Chapter], normalize_chapters(chapters, mode=mode))
+    if len(normalized) == 1:
+        normalized[0].in_toc = True
+    return normalized

@@ -18,6 +18,7 @@ from docx.enum.style import WD_STYLE_TYPE
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 
+from ..text import normalize_text
 from .reflow import (
     _collect_tokens,
     _element_text,
@@ -98,6 +99,28 @@ def _looks_like_toc(text: str) -> bool:
     closes = len(_TOC_ENTRY_RE.findall(text))
     dots = len(_DOT_LEADER_RE.findall(text))
     return closes >= _MIN_ENTRIES and dots >= _MIN_ENTRIES
+
+
+def _is_toc_header_line(text: str) -> bool:
+    return bool(_TOC_HEADER_RE.fullmatch(normalize_text(text).rstrip(":")))
+
+
+def _split_dotless_toc(groups: list[list[Any]]) -> tuple[list[Any], list[list[Any]]] | None:
+    """Split an index without dot leaders when pdf2docx keeps one run per line."""
+    header_index: int | None = None
+    for index, group in enumerate(groups[:4]):
+        if _is_toc_header_line(_line_text(group)):
+            header_index = index
+            break
+    if header_index is None:
+        return None
+    entries = [group for group in groups[header_index + 1 :] if _line_text(group)]
+    if len(entries) < _MIN_ENTRIES:
+        return None
+    header = [item for group in groups[: header_index + 1] for item in group]
+    for group in [header, *entries]:
+        _trim_line_start(group)
+    return header, entries
 
 
 def _append_space(group: list[Any]) -> None:
@@ -224,11 +247,28 @@ def format_toc_paragraphs(document: Document) -> int:
     for paragraph in list(document.paragraphs):
         if _is_heading(paragraph) or _has_image(paragraph):
             continue
-        if not _looks_like_toc(paragraph.text):
-            continue
         element = paragraph._p
-        groups = _line_groups(paragraph)
-        header, entries = _group_entries(groups)
+        if not _looks_like_toc(paragraph.text):
+            run_texts = [normalize_text(run.text) for run in paragraph.runs]
+            run_texts = [text for text in run_texts if text]
+            header_index = next(
+                (
+                    index
+                    for index, text in enumerate(run_texts[:4])
+                    if _is_toc_header_line(text)
+                ),
+                None,
+            )
+            if header_index is None or len(run_texts) - header_index - 1 < _MIN_ENTRIES:
+                continue
+            groups = [group for group in _line_groups(paragraph) if _line_text(group)]
+            dotless = _split_dotless_toc(groups)
+            if dotless is None:
+                continue
+            header, entries = dotless
+        else:
+            groups = _line_groups(paragraph)
+            header, entries = _group_entries(groups)
         if len(entries) < 2:
             parts = _split_text_entries(" ".join(_line_text(group) for group in groups))
             if parts and _TOC_HEADER_RE.match(parts[0]):
