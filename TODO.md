@@ -29,6 +29,17 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 - Tests: `uv run pytest -q`. Lint: `uv run ruff check .`.
 - No commitear PDFs, EPUBs, `.DS_Store`, `output/` ni `data/`.
 
+## Reportes de tests
+
+- La tab `tests` escribe `reports/spec-NN/run-MM.md` con el resumen y deja los logs
+  completos en `reports/logs/`. Todo `reports/` es local y no se versiona; la convención
+  está en `reports/README.md` en disco.
+- `main` recibe solo estado + ruta + resumen ≤15 líneas; no lee logs completos salvo para
+  un fallo concreto.
+- Si la tab `tests` pierde contexto, se reinicia y se le pide leer el último
+  `reports/spec-NN/run-MM.md` antes de continuar.
+- `TODO.md` es la fuente de verdad del estado; los reportes son evidencia.
+
 ## Roadmap (orden recomendado)
 
 ### 06 — Detección de headings por tipografía (completada)
@@ -139,7 +150,8 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 
 ## Cómo retomar en una sesión nueva
 
-1. Lee `AGENTS.md`, `docs/arquitectura.md` y este `TODO.md`.
+1. Lee `AGENTS.md`, `docs/arquitectura.md`, este `TODO.md` y el último
+   `reports/spec-NN/run-MM.md` si existe.
 2. Comprueba `git status` y `git log --oneline -5`.
 3. Ejecuta `uv run pytest -q` y `uv run ruff check .`.
 4. Elige la siguiente spec; redáctala en `specs/0.3.0/NN-...md` con `status: proposed` y

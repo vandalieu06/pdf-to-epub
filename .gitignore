@@ -15,6 +15,9 @@ output/
 *.epub
 *.clean.pdf
 
+# Local test reports (evidence, not versioned)
+reports/
+
 # Editor workspace state
 .obsidian/
 .DS_Store
