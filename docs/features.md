@@ -65,6 +65,9 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   (`Capítulo 55: Sociedad Cielo y Tierra`).
 - **Índice sin puntos guía**: los TOC que pdf2docx dejó como un solo párrafo se parten en
   entradas legibles cuando empiezan por una cabecera de índice.
+- **Jerarquía L2 conservadora**: un `Capítulo N` anidado como level 2 bajo otro capítulo se
+  promueve a capítulo (DUAL 801–850); las `Parte N`, subpartes numeradas y relatos siguen
+  fuera del troceado L1 hasta que exista un TOC anidado real.
 - **Aviso de páginas ignoradas** por pdf2docx (`warning: pdf2docx ignored pages …`).
 - **Reparación de tablas falsas** de una fila (palabra por celda) que `pdf2docx` genera en
   líneas justificadas, para que el texto se copie como prosa; `--keep-tables` lo desactiva.

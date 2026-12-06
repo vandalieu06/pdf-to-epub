@@ -404,3 +404,78 @@ def test_patterns_are_disabled_with_allow_hidden_false(tmp_path: Path) -> None:
     doc.close()
 
     assert read_pdf_chapters(path, allow_hidden=False) == []
+
+
+def _outline_pdf(path: Path, toc: list[list[object]]) -> Path:
+    doc = pymupdf.open()
+    for _ in toc:
+        page = doc.new_page()
+        page.insert_text((72, 72), "Body paragraph text.", fontsize=12)
+    doc.set_toc(toc)
+    doc.save(str(path))
+    doc.close()
+    return path
+
+
+def test_promotes_chapter_l2_under_a_chapter(tmp_path: Path) -> None:
+    path = _outline_pdf(
+        tmp_path / "l2-promote.pdf",
+        [
+            [1, "Capítulo 1", 1],
+            [2, "Capítulo 2", 2],
+            [2, "Capítulo 3", 3],
+        ],
+    )
+
+    chapters = read_pdf_chapters(path)
+
+    assert [chapter.title for chapter in chapters] == [
+        "Capítulo 1",
+        "Capítulo 2",
+        "Capítulo 3",
+    ]
+
+
+def test_does_not_promote_part_l2_under_a_chapter(tmp_path: Path) -> None:
+    path = _outline_pdf(
+        tmp_path / "l2-part.pdf",
+        [
+            [1, "Capítulo 1", 1],
+            [2, "Parte 1", 2],
+            [1, "Capítulo 2", 3],
+        ],
+    )
+
+    chapters = read_pdf_chapters(path)
+
+    assert [chapter.title for chapter in chapters] == ["Capítulo 1", "Capítulo 2"]
+
+
+def test_does_not_promote_a_chapter_l2_under_a_part(tmp_path: Path) -> None:
+    path = _outline_pdf(
+        tmp_path / "l2-under-part.pdf",
+        [
+            [1, "Parte 1", 1],
+            [2, "Capítulo 2", 2],
+            [1, "Parte 2", 3],
+        ],
+    )
+
+    chapters = read_pdf_chapters(path)
+
+    assert [chapter.title for chapter in chapters] == ["Parte 1", "Parte 2"]
+
+
+def test_does_not_promote_numbered_l2_subentries(tmp_path: Path) -> None:
+    path = _outline_pdf(
+        tmp_path / "l2-numbered.pdf",
+        [
+            [1, "Primera parte", 1],
+            [2, "1. Subparte", 2],
+            [1, "Segunda parte", 3],
+        ],
+    )
+
+    chapters = read_pdf_chapters(path)
+
+    assert [chapter.title for chapter in chapters] == ["Primera parte", "Segunda parte"]

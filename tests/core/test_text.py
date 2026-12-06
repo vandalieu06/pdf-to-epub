@@ -91,3 +91,9 @@ def test_leading_fragments_count_symbol_only_lines() -> None:
         )
         == 4
     )
+
+
+def test_normalize_title_strips_a_bare_chapter_colon() -> None:
+    assert normalize_title("Capítulo 826:") == "Capítulo 826"
+    assert normalize_title("Capítulo 826 :") == "Capítulo 826"
+    assert normalize_title("Capítulo 826: Algo") == "Capítulo 826: Algo"

@@ -234,6 +234,15 @@ front matter que solo contiene imágenes puede existir únicamente en el EPUB ri
 - `docx/toc.py` también parte índices sin puntos guía cuando el párrafo empieza por una
   cabecera de índice y tiene al menos tres líneas visuales.
 
+### Jerarquía L2 de capítulos (spec 08)
+
+`_read_outline` recuerda el último level-1. Una entrada level 2 se promueve a capítulo
+cuando su título empieza por `Capítulo`/`Chapter`/`Cap N` **y** el padre level-1 también es
+un capítulo. Así se recuperan los 39 capítulos que DUAL 801–850 declara como hijos de 811.
+No se promueven `Parte N`, `1. …`, títulos de relatos ni L2 colgando de
+`Parte`/`Arco`/`Volumen`/portada: el outline sigue siendo L1 plano, sin TOC anidado real.
+Un título genérico con dos puntos finales (`Capítulo 826:`) se normaliza a `Capítulo 826`.
+
 ## Reflujo de párrafos
 
 `core/docx/reflow.py` corrige dos artefactos de `pdf2docx` (activo por defecto):

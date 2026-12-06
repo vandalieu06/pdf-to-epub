@@ -23,6 +23,10 @@ _CHAPTER_LABEL_RE = re.compile(
     r"^(cap[ií]tulo|chapter|cap)\s+(\d+|[ivxlcdm]+)\b(.*)$",
     re.IGNORECASE | re.DOTALL,
 )
+_BARE_CHAPTER_TITLE_RE = re.compile(
+    r"^(?:cap[ií]tulo|chapter|cap\.?)\s+(?:\d+|[ivxlcdm]+)$",
+    re.IGNORECASE,
+)
 _SPACE_BEFORE_PUNCT_RE = re.compile(r"\s+([:;,.!?])")
 
 
@@ -106,8 +110,12 @@ def normalize_title(text: str) -> str:
     normalized = _SPACE_BEFORE_PUNCT_RE.sub(r"\1", normalized)
     normalized = _LABEL_FIX_RE.sub(_fix_label, normalized)
     normalized = _normalize_chapter_separator(normalized)
-    if normalized.endswith(":") and not any(char.isdigit() for char in normalized):
-        normalized = normalized[:-1].rstrip()
+    if normalized.endswith(":"):
+        without_colon = normalized[:-1].rstrip()
+        if not any(char.isdigit() for char in normalized) or _BARE_CHAPTER_TITLE_RE.match(
+            without_colon
+        ):
+            normalized = without_colon
     return _capitalize_first(normalized)
 
 

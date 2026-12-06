@@ -8,7 +8,8 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 - Versión de specs: **0.3.0**.
 - Specs cerradas: `01` web local, `02` logs, `03` anclaje de capítulos al título,
   `04` TOC original legible, `05` outline primero y mapeo de páginas, `06` headings por
-  tipografía, `07` patrones de título, normalización y front matter.
+  tipografía, `07` patrones de título, normalización y front matter, `08` jerarquía L2 de
+  capítulos anidados.
 - Último commit: ver `git log --oneline -5` (las specs 03–07 van en un commit cada una).
 - Verificación: `uv run pytest` (**198 passed**) y `uv run ruff check .` (limpio).
 - Documentación autoritativa: `docs/arquitectura.md`, `docs/uso.md`, `docs/features.md`.
@@ -19,8 +20,8 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   están regenerados con 07 (Descent 001–244, My Daughter, Tres Cuerpos, Sentouin, Assassin,
   Rakuraku, Imouto, Poison, NGNL 01/08, Divine, Trench, Volumen World Project, Haburare,
   Myst, blacksmith, Incubus, Isekai 001–064). Los 12 DUAL se convirtieron en la prueba de
-  paralelismo `run-04`; 801–850 queda pendiente de jerarquía L2. El resto sigue con salidas
-  más antiguas.
+  paralelismo `run-04`; 801–850 se recuperó en la spec 08. El resto sigue con salidas más
+  antiguas.
 
 ## Reglas de trabajo
 
@@ -66,7 +67,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   expandido); NGNL08 7/6; Divine 402/401 (títulos `Capítulo N:`); Trench 43/43 (sin
   duplicados ni fragmentos); Volumen World Project 9/8 (Personajes/Cortesía); Haburare
   10/9; Myst 102/101 (`Capítulo 55: Sociedad Cielo y Tierra`); blacksmith 10/9; Incubus
-  48/47; Isekai 001–064 65/64. DUAL no medido (PDF ausente).
+  48/47; Isekai 001–064 65/64. DUAL no entró en la matriz 07; se midió en la 08.
 - **Spec**: `specs/0.3.0/07-patrones-titulos-normalizacion-front-matter.md` (`completed`).
 - **Aprendizaje**: el front matter implícito se queda en el spine y sale del nav con
   `Chapter.in_toc=False`; los títulos se comparan sin acentos/puntuación (`squash_text`) y
@@ -74,7 +75,17 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   entradas de outline que agrupan capítulos se expanden por rango de páginas. La limpieza
   de fragmentos solo toca párrafos cortos al inicio/fin y líneas solo-símbolo.
 
-### 08 — Portada automática
+### 08 — Jerarquía L2 de capítulos anidados (completada)
+
+- **Resultado**: DUAL 801–850 pasa de 12/11 a **51/50**; se recuperan 812–850 como
+  capítulos y el 811 deja de absorber ~246.000 caracteres. Controles sin cambios
+  (Tres Cuerpos 7/6, NGNL01 8/7, NGNL08 7/6, My Daughter 19/18, Myst 102/101).
+- **Spec**: `specs/0.3.0/08-jerarquia-l2-capitulos-anidados.md` (`completed`).
+- **Aprendizaje**: solo se promueven L2 `Capítulo N` cuyo padre L1 también es un capítulo;
+  `Parte N`, `1. …` y L2 bajo partes/volúmenes siguen fuera. El TOC anidado real (partes
+  con capítulos hijos) queda pendiente.
+
+### 09 — Portada automática
 
 - **Objetivo**: no usar a ciegas la primera imagen como portada. Puntuar imagen de
   páginas 1–3 por área, aspecto, tamaño, color y texto de la página; fallback a renderizar
@@ -82,10 +93,10 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 - **Casos**: Trench (usa una ilustración de p.9 y la quita del cuerpo), Tales 03 (franja
   como portada; pierde 16 full-page), Death Mage Arco 10 (sin imagen → sin portada),
   Arco 2/7 (sí tienen), controles Yuri/Tales 01/Harem.
-- **Depende de**: 10 (recuperar imágenes full-page ausentes del DOCX).
+- **Depende de**: 11 (recuperar imágenes full-page ausentes del DOCX).
 - **Nota**: `--cover` no debería descartar la primera imagen del cuerpo.
 
-### 09 — Tablas-marco 1×2 y headings en celdas
+### 10 — Tablas-marco 1×2 y headings en celdas
 
 - **Objetivo**: aplanar tablas de 1 fila × 2 columnas con primera celda vacía (banner +
   icono de margen) y extraer headings/texto de celdas; la spec 06 actual solo repara
@@ -94,71 +105,71 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   28–64 capítulos).
 - **Depende de**: 06 (detección tipográfica) para los títulos dentro de celdas.
 
-### 10 — Filtro y recuperación de imágenes
+### 11 — Filtro y recuperación de imágenes
 
 - **Objetivo**: descartar imágenes casi uniformes (PNG 1848×3668), franjas vectoriales
   (aspecto >3, alto <300, >85 % blanco), tiras lilas de cabecera y miniaturas; recuperar
   desde el PDF las ilustraciones full-page que pdf2docx no emite.
 - **Casos**: Isekai 414–741 (imágenes inventadas), Harem Bandit (6 franjas + 21
   ilustraciones), No Game No Life (5 lilas + grises), Tales 03 (16 full-page perdidas).
-- **Depende de**: 08.
+- **Depende de**: 09.
 
-### 11 — Reflujo geométrico
+### 12 — Reflujo geométrico
 
 - **Objetivo**: reconstruir párrafos cuando el PDF no tiene separadores (leading y x0
   uniformes, sin sangría). Usar línea corta final, comilla/mayúscula y geometría del PDF;
   evitar párrafos de 50 líneas.
 - **Caso**: Tales of Harem 01 (703 párrafos vs ~3.477 estimados; 107 >800 chars).
-- **Depende de**: 06/07 para no mezclar títulos.
+- **Depende de**: 06/07/08 para no mezclar títulos.
 
-### 12 — Validación y chunking de libros largos
+### 13 — Validación y chunking de libros largos
 
 - **Objetivo**: validar cobertura/orden/duplicados/stubs antes de publicar; avisar o
   bloquear si faltan capítulos. Para >1.200 páginas o >250 capítulos, trocear por rangos y
   fusionar EPUB/nav.
 - **Casos**: Divine (368 reportados vs 400; 24 stubs del índice; 56 fusionados), Harem
   (185 p, 1 capítulo), cualquier TOC con saltos.
-- **Depende de**: 06/07. **No** es solo longitud: Divine es corrupción silenciosa.
+- **Depende de**: 06/07/08. **No** es solo longitud: Divine es corrupción silenciosa.
 
-### 13 — Títulos-imagen y folios
+### 14 — Títulos-imagen y folios
 
 - **Objetivo**: capítulos cuyos títulos son imágenes sin capa de texto (Sentouin) o
   páginas full-image con solo folio (Harem): detectar la página como corte y obtener el
   título por OCR/folio/nombre.
 - **Casos**: Sentouin (solo `PARTE N`), Harem (1 capítulo; páginas de imagen).
-- **Depende de**: 10/12. Es la tarea más incierta; posponer.
+- **Depende de**: 11/13. Es la tarea más incierta; posponer.
 
-### 14 — Corpus de regresión
+### 15 — Corpus de regresión
 
 - **Objetivo**: script/test lento con métricas por libro (capítulos, duplicados, TOC,
   párrafos, imágenes, tablas) para detectar regresiones entre specs. Los PDF no se
   versionan; el test puede saltarse si no están.
 - **Depende de**: todas. Útil antes de tocar `split`/`headings` de nuevo.
 
-## Problemas residuales por libro (estado tras 07)
+## Problemas residuales por libro (estado tras 08)
 
 | Libro | Estado | Pendiente |
 |---|---|---|
 | Myst | 102/101, sin duplicados; `Capítulo 55: Sociedad Cielo y Tierra` | Nada; usar como control |
 | My Daughter | 19/18; índice partido en párrafos, sin blob | Nada; L2 de relatos fuera de alcance |
-| My quiet blacksmith | 10/9, sin duplicados | Nada; portada/TOC según 08 |
+| My quiet blacksmith | 10/9, sin duplicados | Nada; portada/TOC según 09 |
 | Tres Cuerpos | 7/6 (front matter + Elenco, 3 partes, Autor, Notas) | Jerarquía L2/TOC anidado |
 | Volumen World Project | 9/8, incluye `Personajes` y `Cortesía` | Nada |
 | Incubus | 48/47, TOC completo, sin duplicados | Numeración corrupta del PDF; no tocar |
 | Descent C001–100 / C101–200 / C201–244 | 103/102, 102/101, 46/45; títulos `C1 -` | Nada |
-| Divine | 402/401; 400 títulos `Capítulo N: …` + `Sinopsis` | Escala/chunking (12) |
-| Trench Crusade | 43/43; sin duplicados ni fragmentos del siguiente | Portada (08); `Capitán Yüzba ş i` cosmético |
-| Isekai Nonbiri 414–741 | 32; tablas 1×2, faltan capítulos | 09/10 |
-| No Game No Life | NGNL01 8/7, NGNL08 7/6; outline agrupado resuelto | Jerarquía L2 “Parte N” |
-| Tales of Harem 01 | Párrafos gigantes | 11 |
-| Tales of Harem 03 | Faltan 16 full-page | 10 |
-| Harem Bandit | 1 capítulo | 13 (títulos-imagen/folios), 10 |
-| Sentouin | 54/53; `Volumen 01` fuera del nav | 13 (títulos-imagen) |
+| Divine | 402/401; 400 títulos `Capítulo N: …` + `Sinopsis` | Escala/chunking (13) |
+| Trench Crusade | 43/43; sin duplicados ni fragmentos del siguiente | Portada (09); `Capitán Yüzba ş i` cosmético |
+| Isekai Nonbiri 414–741 | 32; tablas 1×2, faltan capítulos | 10/11 |
+| No Game No Life | NGNL01 8/7, NGNL08 7/6; outline agrupado resuelto | Jerarquía L2 “Parte N” (TOC anidado) |
+| Tales of Harem 01 | Párrafos gigantes | 12 |
+| Tales of Harem 03 | Faltan 16 full-page | 11 |
+| Harem Bandit | 1 capítulo | 14 (títulos-imagen/folios), 11 |
+| Sentouin | 54/53; `Volumen 01` fuera del nav | 14 (títulos-imagen) |
 | Assassin | 22/21; VIII/XIII recuperados | Limpieza de headers multilínea (spec nueva o extender 02) |
 | Haburare / Poison | 10/9 y 15/14, sin duplicados | Control; Poison: subentradas planas (L2) |
 | Isekai 001–064 | 65/64 | Control; no tocar |
-| DUAL 1–100 … 751–800 | 12 volúmenes convertidos; 11/12 con conteo correcto (101/100 o 51/50) | Nada |
-| DUAL 801–850 | 12/11; el outline anida 812–850 en nivel 2 | Jerarquía L2/TOC anidado |
+| DUAL 1–100 … 751–800, 851–900 | 101/100 o 51/50 | Nada |
+| DUAL 801–850 | 51/50; 812–850 recuperados; `Capítulo 826` sin dos puntos | Nada; TOC anidado real fuera de alcance |
 
 ## Cómo retomar en una sesión nueva
 
@@ -175,5 +186,6 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
    uv run pdf-to-epub convert "data/pdfs/test-books/<libro>.pdf" \
      -o "output/<libro>.epub" --force
    ```
-   Para el lote completo, recorre los PDFs de `data/pdfs/test-books/` (uno a uno; pdf2docx
-   consume CPU).
+   Para el lote completo, usa 3 subagentes en paralelo (máximo 3 `pdf2docx`
+   concurrentes), uno por lote de 5–8 libros; si la CPU sostenida pasa de ~85–90 % o hay
+   presión de memoria, baja a 2.

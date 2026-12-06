@@ -9,3 +9,4 @@
 | 2026-12-06 | 05 | Outline primero, anclaje ±1 página, TOC fuera de capítulos y stubs vacíos |
 | 2026-12-06 | 06 | Detección de headings por tipografía y sin duplicar capítulos del PDF |
 | 2026-12-06 | 07 | Patrones de título, normalización y front matter: nav limpio, títulos reparados y TOC sin puntos guía |
+| 2026-12-06 | 08 | Jerarquía L2: se promueven capítulos anidados bajo un capítulo (DUAL 801–850 completo) |

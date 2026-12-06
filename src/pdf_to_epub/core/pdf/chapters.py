@@ -98,6 +98,10 @@ _GROUPED_MARK_RE = re.compile(
 _EXPANSION_EXCLUDE_RE = re.compile(
     r"^(?:parte|part|arco|tomo|volumen|volume)\s+\d+$", re.IGNORECASE
 )
+_CHAPTER_TITLE_RE = re.compile(
+    r"\b(?:cap[ií]tulo|chapter|cap\.?)\s*(?:\d+|[ivxlcdm]+)\b",
+    re.IGNORECASE,
+)
 
 
 class _Line:
@@ -129,10 +133,24 @@ def _read_outline(doc: pymupdf.Document) -> list[PdfChapterStart]:
     metadata_title = squash_text(doc.metadata.get("title") or "")
     chapters: list[PdfChapterStart] = []
     seen: set[tuple[int, str]] = set()
+    parent_title = ""
+    parent_is_chapter = False
     for level, raw_title, page in entries:
-        if level != 1:
-            continue
         title = normalize_title(raw_title or "")
+        if level == 1:
+            parent_title = title
+            parent_is_chapter = bool(_CHAPTER_TITLE_RE.search(title))
+            if not title or _OUTLINE_SKIP_RE.match(title):
+                continue
+        elif level == 2:
+            if not (
+                parent_is_chapter
+                and parent_title
+                and _CHAPTER_TITLE_RE.search(title)
+            ):
+                continue
+        else:
+            continue
         if not title or _OUTLINE_SKIP_RE.match(title):
             continue
         if metadata_title and squash_text(title) == metadata_title:
