@@ -84,6 +84,18 @@ página). `docx/clean.py` detecta esas tablas (`1 fila`, `>= 3` celdas con texto
 convierte de nuevo en un párrafo uniendo las celdas con espacios, antes de generar el EPUB.
 Las tablas reales (2+ filas) se conservan. `--keep-tables` desactiva esta reparación.
 
+## Índice original (spec 0.3.0/04)
+
+`core/docx/toc.py` detecta los párrafos del índice original del PDF (varias líneas con
+puntos guía y número de página) y los parte en **un párrafo por entrada** antes del
+reflujo. Se ejecuta en `clean_document` antes de `reflow_document` porque el `w:br` es la
+única señal de línea: el reflujo lo convertiría en espacio y dejaría todo el índice en una
+sola línea. Conserva puntos guía, números de página y formato, y une los títulos partidos
+en dos líneas. También acepta entradas cuyo número de página no lleva puntos guía (algunos
+índices del PDF no los traen). Cada párrafo se marca con el estilo `TOC Entry`, que
+`heading_level` ignora: sin eso, una entrada sin puntos (p. ej. Incubus XXXII) se detectaría
+como capítulo y se tragaría el resto del índice. `--no-format-toc` lo desactiva.
+
 ## Metadatos
 
 `pdf/inspect.py` lee `doc.metadata`; `epub/metadata.py` lo mapea a Dublin Core:

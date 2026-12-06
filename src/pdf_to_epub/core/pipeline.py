@@ -107,6 +107,7 @@ def run(
         clean_report = clean_document(
             docx_path,
             repair_tables=not options.keep_tables,
+            format_toc=options.format_toc,
             reflow=options.reflow_paragraphs,
             progress=progress,
         )
@@ -175,6 +176,7 @@ def run(
     report.cleared_headers_footers = clean_report.cleared_headers_footers
     report.removed_paragraphs = clean_report.removed_paragraphs
     report.repaired_tables = clean_report.repaired_tables
+    report.formatted_toc_entries = clean_report.formatted_toc_entries
     report.split_paragraphs = clean_report.split_paragraphs
     report.merged_paragraphs = clean_report.merged_paragraphs
     report.images_extracted = extraction.found

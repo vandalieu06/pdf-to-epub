@@ -111,6 +111,7 @@ class DocxCleanReport:
     cleared_headers_footers: int = 0
     removed_paragraphs: int = 0
     repaired_tables: int = 0
+    formatted_toc_entries: int = 0
     split_paragraphs: int = 0
     merged_paragraphs: int = 0
 
@@ -148,6 +149,7 @@ class ConversionReport:
     cleared_headers_footers: int = 0
     removed_paragraphs: int = 0
     repaired_tables: int = 0
+    formatted_toc_entries: int = 0
     split_paragraphs: int = 0
     merged_paragraphs: int = 0
     elapsed_s: float = 0.0

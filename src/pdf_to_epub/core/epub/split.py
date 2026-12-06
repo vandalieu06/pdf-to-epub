@@ -139,6 +139,8 @@ def heading_level(paragraph: Paragraph) -> int:
     style_name = ""
     if paragraph.style is not None and paragraph.style.name:
         style_name = paragraph.style.name
+    if style_name.startswith("TOC"):
+        return 0
     if style_name.startswith("Heading"):
         tail = style_name.split()[-1]
         try:

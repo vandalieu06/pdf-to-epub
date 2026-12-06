@@ -5,3 +5,4 @@
 | 2026-12-04 | 01 | Web local `pdf-to-epub-web`: lote, cola, estados, ruta editable y diseño A compacto |
 | 2026-12-04 | 02 | Logs rotativos en `logs/web.log`, 4xx/5xx y errores de job |
 | 2026-12-05 | 03 | Capítulos anclados al título real en modo `book`: sin títulos duplicados ni arrastre del capítulo anterior |
+| 2026-12-06 | 04 | TOC original legible: una entrada por párrafo, conservando puntos guía y números de página |

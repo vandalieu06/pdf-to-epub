@@ -68,6 +68,9 @@ aparece en todas las páginas), que de otro modo se insertarían cientos de vece
 
 Las ilustraciones y los títulos actúan de barrera: nunca se une texto a través de ellos.
 
+El índice original del PDF (puntos guía + número de página) también se separa en una
+entrada por línea antes del reflujo; `--no-format-toc` lo desactiva.
+
 ## Opciones
 
 | Opción | Descripción | Defecto |
@@ -79,6 +82,7 @@ Las ilustraciones y los títulos actúan de barrera: nunca se une texto a travé
 | `--no-clean` | Desactiva la limpieza de cabeceras/pies | — |
 | `--keep-tables` | No repara tablas falsas de una fila generadas por pdf2docx | repara |
 | `--no-reflow` | No separa/une párrafos automáticamente | refluye |
+| `--no-format-toc` | No separa el índice original en una entrada por línea | formatea |
 | `--split-mode auto\|book\|webnovel` | Estrategia de capítulos: `book` para light novels (recupera títulos en imagen), `webnovel` para muchas entregas (descarta TOC/vacíos) | `auto` |
 | `--header-margin FLOAT\|auto` | Banda superior como fracción de la altura (`auto` = banda por defecto, 0.08) | `auto` (0.08) |
 | `--footer-margin FLOAT\|auto` | Banda inferior como fracción (`auto` = banda por defecto, 0.08) | `auto` (0.08) |

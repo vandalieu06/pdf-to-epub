@@ -21,6 +21,9 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   rico, para que otros proyectos (p. ej. `translate_novels`) traduzcan/analicen el texto.
 - **Portada expuesta en el report** (`ConversionReport.cover_path`): la primera imagen del
   PDF se escribe como `workdir/cover.<ext>` durante la conversión.
+- **Índice original legible** (`core/docx/toc.py`): los TOC extraídos del PDF se parten en
+  una entrada por párrafo, conservando puntos guía, números de página y formato, sin que el
+  índice se convierta en capítulos; `--no-format-toc` lo desactiva.
 - **Pipeline `pdf -> clean.pdf -> docx -> epub`** con etapas desacopladas y testeables.
 - **Lectura de metadatos del PDF** (título, autor, descripción, palabras clave, fechas,
   procedencia) y mapeo a Dublin Core en el EPUB, con fallbacks (UUID4, `es`, nombre de

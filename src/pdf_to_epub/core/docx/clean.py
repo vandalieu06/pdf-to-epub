@@ -18,6 +18,7 @@ from docx.oxml.ns import qn
 from ..models import DocxCleanReport
 from ..text import is_page_number, normalize_text
 from .reflow import reflow_document
+from .toc import format_toc_paragraphs
 
 MIN_TABLE_COLUMNS = 3
 
@@ -96,6 +97,7 @@ def clean_document(
     *,
     remove_page_numbers: bool = True,
     repair_tables: bool = True,
+    format_toc: bool = True,
     reflow: bool = True,
     progress: Callable[[str], None] | None = None,
 ) -> DocxCleanReport:
@@ -124,6 +126,9 @@ def clean_document(
 
     if repair_tables:
         report.repaired_tables = repair_false_tables(document)
+
+    if format_toc:
+        report.formatted_toc_entries = format_toc_paragraphs(document)
 
     if reflow:
         reflow_report = reflow_document(document)

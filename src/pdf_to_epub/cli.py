@@ -93,6 +93,9 @@ def convert(
     no_reflow: bool = typer.Option(
         False, "--no-reflow", help="Do not split/merge paragraphs."
     ),
+    no_format_toc: bool = typer.Option(
+        False, "--no-format-toc", help="Do not split the original TOC into lines."
+    ),
     split_mode: str = typer.Option(
         "auto",
         "--split-mode",
@@ -146,6 +149,7 @@ def convert(
         clean_headers_footers=not no_clean,
         keep_tables=keep_tables,
         reflow_paragraphs=not no_reflow,
+        format_toc=not no_format_toc,
         split_mode=split_mode,
         header_margin=_parse_margin(header_margin, "--header-margin"),
         footer_margin=_parse_margin(footer_margin, "--footer-margin"),
@@ -189,6 +193,8 @@ def convert(
     ]
     if report.repaired_tables:
         parts.append(f"{report.repaired_tables} false-positive tables repaired")
+    if report.formatted_toc_entries:
+        parts.append(f"{report.formatted_toc_entries} TOC entries formatted")
     if report.header_footer_images:
         parts.append(f"{report.header_footer_images} margin images removed")
     if report.split_paragraphs or report.merged_paragraphs:
