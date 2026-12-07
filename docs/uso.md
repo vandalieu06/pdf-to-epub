@@ -86,6 +86,21 @@ Las ilustraciones y los títulos actúan de barrera: nunca se une texto a travé
 El índice original del PDF (puntos guía + número de página) también se separa en una
 entrada por línea antes del reflujo; `--no-format-toc` lo desactiva.
 
+## Tablas
+
+`pdf2docx` inventa tablas donde solo hay maquetación y la herramienta las deshace (desactivable
+con `--keep-tables`):
+
+- **Palabra por celda**: una línea justificada se convierte en una tabla de una fila con una
+  palabra por celda; se une de nuevo en un párrafo.
+- **Marco con icono al margen**: una tabla de una fila y dos columnas con la primera celda
+  ocupada por un icono o banner y el texto en la segunda. El texto (y sus imágenes o tablas
+  anidadas) pasa al cuerpo y el marco desaparece. En los volúmenes de Isekai 414–741 son
+  141/148/264/288 marcos, así que el cuerpo deja de estar lleno de tablas invisibles.
+
+Las tablas de verdad se conservan: en esos mismos volúmenes quedan intactas las 72 tablas de
+una fila y dos columnas con datos en ambas celdas y todas las de varias filas.
+
 ## Opciones
 
 | Opción | Descripción | Defecto |
@@ -95,7 +110,7 @@ entrada por línea antes del reflujo; `--no-format-toc` lo desactiva.
 | `--force` | Sobrescribe un EPUB existente | no |
 | `--keep-intermediate / --clean-intermediate` | Conserva o borra `.clean.pdf`/`.docx` | borra |
 | `--no-clean` | Desactiva la limpieza de cabeceras/pies | — |
-| `--keep-tables` | No repara tablas falsas de una fila generadas por pdf2docx | repara |
+| `--keep-tables` | No repara tablas falsas (word-grid de una fila ni marcos 1×2) | repara |
 | `--no-reflow` | No separa/une párrafos automáticamente | refluye |
 | `--no-format-toc` | No separa el índice original en una entrada por línea | formatea |
 | `--split-mode auto\|book\|webnovel` | Estrategia de capítulos: `book` para light novels (recupera títulos en imagen), `webnovel` para muchas entregas (descarta TOC/vacíos) | `auto` |

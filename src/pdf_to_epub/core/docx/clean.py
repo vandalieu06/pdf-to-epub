@@ -3,11 +3,13 @@
 `pdf2docx` maps page content into normal paragraphs, so headers/footers that
 survived the PDF pass can still appear here. This module clears Word header/footer
 parts, drops standalone page-number paragraphs, and repairs false-positive tables
-as a safety net.
+as a safety net: one-row word grids become a paragraph and 1x2 frame tables
+(empty first cell, content in the second) are flattened back into the body.
 """
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Callable
 from pathlib import Path
 
@@ -21,6 +23,15 @@ from .reflow import reflow_document
 from .toc import format_toc_paragraphs
 
 MIN_TABLE_COLUMNS = 3
+
+_W_P = qn("w:p")
+_W_TBL = qn("w:tbl")
+_W_T = qn("w:t")
+_W_DRAWING = qn("w:drawing")
+_W_PICT = qn("w:pict")
+_W_OBJECT = qn("w:object")
+_W_SYM = qn("w:sym")
+_CONTENT_TAGS = (_W_DRAWING, _W_PICT, _W_OBJECT, _W_SYM)
 
 
 def _clear_container(container: object) -> int:
@@ -80,9 +91,70 @@ def _replace_table_with_paragraph(table: object, text: str) -> None:
         parent.remove(element)
 
 
+def _cell_blocks(cell: object) -> list[object]:
+    """Return the block-level children (paragraphs and tables) of a table cell."""
+    element = cell._element  # type: ignore[attr-defined]
+    return [child for child in element if child.tag in (_W_P, _W_TBL)]
+
+
+def _block_has_content(block: object) -> bool:
+    """True for a table, or a paragraph with text, an image or a symbol."""
+    if block.tag == _W_TBL:
+        return True
+    if any((node.text or "").strip() for node in block.iter(_W_T)):
+        return True
+    return any(block.find(".//" + tag) is not None for tag in _CONTENT_TAGS)
+
+
+def _is_frame_table(table: object) -> bool:
+    """True for a 1x2 pdf2docx frame: empty first cell, content in the second."""
+    rows = table.rows  # type: ignore[attr-defined]
+    if len(rows) != 1:
+        return False
+    cells = rows[0].cells
+    if len(cells) != 2:
+        return False
+    if cells[0].text.strip():
+        return False
+    return any(_block_has_content(block) for block in _cell_blocks(cells[1]))
+
+
+def _flatten_frame_table(table: object) -> None:
+    """Move the blocks of the second cell before the table and drop the frame.
+
+    Deep copies keep paragraph styles (`Heading 1`, `Title`, list numbering), runs,
+    pictures and nested tables. Picture relationships live in the document part, so
+    the copied `r:embed` ids stay valid. The first cell (banner/icon) is discarded.
+    """
+    element = table._tbl  # type: ignore[attr-defined]
+    second_cell = table.rows[0].cells[1]  # type: ignore[attr-defined]
+    for block in _cell_blocks(second_cell):
+        if not _block_has_content(block):
+            continue
+        element.addprevious(copy.deepcopy(block))
+    parent = element.getparent()
+    if parent is not None:
+        parent.remove(element)
+
+
 def repair_false_tables(document: Document) -> int:
-    """Convert one-row word-grid tables back into paragraphs; return the count."""
+    """Flatten 1x2 frame tables and rebuild one-row word grids; return the count.
+
+    Frames are attempted first: a word-grid is text-only, while a frame can carry a
+    heading, lists, images or a nested table. Frames can nest, so they are flattened
+    until none is left; then word grids that were inside a frame are repaired as body
+    tables.
+    """
     repaired = 0
+    while True:
+        flattened = 0
+        for table in list(document.tables):
+            if _is_frame_table(table):
+                _flatten_frame_table(table)
+                flattened += 1
+        repaired += flattened
+        if not flattened:
+            break
     for table in list(document.tables):
         text = _word_grid_text(table)
         if text is None:

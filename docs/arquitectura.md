@@ -80,11 +80,30 @@ número de página.
 
 ## Reparación de tablas falsas
 
-`pdf2docx` a veces interpreta los huecos de una línea justificada como columnas y genera
-una tabla de **una fila con una palabra por celda** (habitualmente la primera línea de una
-página). `docx/clean.py` detecta esas tablas (`1 fila`, `>= 3` celdas con texto) y las
-convierte de nuevo en un párrafo uniendo las celdas con espacios, antes de generar el EPUB.
-Las tablas reales (2+ filas) se conservan. `--keep-tables` desactiva esta reparación.
+`pdf2docx` produce dos falsos positivos que `docx/clean.py` deshace antes de generar el
+EPUB. Las tablas reales (2+ filas) se conservan. `--keep-tables` desactiva ambas
+reparaciones y `repaired_tables` cuenta las dos.
+
+- **Word-grid 1×N**: una línea justificada se interpreta como columnas y genera una tabla de
+  **una fila con una palabra por celda** (habitualmente la primera línea de una página). Si
+  hay `>= 3` celdas con texto se convierte en un párrafo uniendo las celdas con espacios.
+- **Marco 1×2 (spec 10)**: una tabla de **1 fila × 2 columnas** con la primera celda sin texto
+  (banner o icono de margen) y contenido en la segunda es maquetación, no datos. Se mueven al
+  cuerpo, **antes** de la tabla, copias profundas de todos los bloques de la segunda celda
+  (párrafos, imágenes y tablas anidadas) conservando estilos (`Heading 1`/`Title`, listas) y
+  runs; la primera celda se descarta y la tabla se elimina. Las tablas 1×2 con texto en ambas
+  celdas no son marcos y se conservan. Los word-grids que venían anidados en el marco se
+  reparan en una segunda pasada, ya como tablas del cuerpo.
+
+Baseline y matriz de la spec 10 en Isekai 414–741: **141 / 148 / 264 / 288** marcos 1×2 (icono
+en la primera celda y texto en la segunda) que desaparecen del cuerpo, **72** tablas de datos
+1×2 con texto en ambas que se conservan en 525–630 y 0 tablas finales en el resto. Los marcos
+no bloqueaban capítulos: una reconversión limpia ya daba 60/51/106/111; el aplanado elimina las
+`<table>` de layout (nav 61/52/107/112 con el título del libro). No hay `Heading 1`/`Title`
+dentro de celdas en el corpus: los `Capítulo N` de las celdas son párrafos `Normal` duplicados
+de un heading del cuerpo, y `split_chapters` los descarta como capítulo repetido. Si un marco
+sí trajera un heading con estilo, el estilo viaja con el párrafo y se trata como cualquier
+heading del cuerpo.
 
 ## Índice original (spec 0.3.0/04)
 

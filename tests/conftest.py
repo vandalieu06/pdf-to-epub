@@ -185,3 +185,47 @@ def textured_png(tmp_path: Path) -> Path:
 @pytest.fixture
 def pdf_with_cover(tmp_path: Path, textured_png: Path) -> Path:
     return make_cover_pdf(tmp_path / "covered.pdf", textured_png)
+
+
+def make_frame_table_docx(
+    path: Path,
+    *,
+    first_cell: str = "",
+    icon: Path | None = None,
+    heading: str | None = None,
+    body: str | None = "Cuerpo dentro del marco.",
+    body_image: Path | None = None,
+    nested_rows: int = 0,
+    lead: bool = True,
+) -> Path:
+    """Create a DOCX whose content sits in a 1x2 pdf2docx frame table.
+
+    The first cell mimics the margin banner/icon (empty by default); the second cell
+    holds an optional `Heading 1`, a body paragraph, an image and/or a nested table.
+    """
+    document = Document()
+    if lead:
+        document.add_paragraph("Antes del marco.")
+    table = document.add_table(rows=1, cols=2)
+    first, second = table.rows[0].cells
+    if first_cell:
+        first.text = first_cell
+    if icon is not None:
+        first.paragraphs[0].add_run().add_picture(str(icon))
+    if heading is not None:
+        paragraph = second.paragraphs[0]
+        paragraph.text = heading
+        paragraph.style = "Heading 1"
+        if body is not None:
+            second.add_paragraph(body)
+    elif body is not None:
+        second.paragraphs[0].text = body
+    if body_image is not None:
+        second.add_paragraph().add_run().add_picture(str(body_image))
+    if nested_rows:
+        nested = second.add_table(rows=nested_rows, cols=2)
+        for index, row in enumerate(nested.rows):
+            row.cells[0].text = f"clave {index}"
+            row.cells[1].text = f"valor {index}"
+    document.save(str(path))
+    return path

@@ -9,9 +9,9 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 - Specs cerradas: `01` web local, `02` logs, `03` anclaje de capítulos al título,
   `04` TOC original legible, `05` outline primero y mapeo de páginas, `06` headings por
   tipografía, `07` patrones de título, normalización y front matter, `08` jerarquía L2 de
-  capítulos anidados, `09` portada automática.
+  capítulos anidados, `09` portada automática, `10` tablas-marco 1×2.
 - Último commit: ver `git log --oneline -5` (cada spec va en un commit).
-- Verificación: `uv run pytest` (**229 passed**) y `uv run ruff check .` (limpio).
+- Verificación: `uv run pytest` (**241 passed**) y `uv run ruff check .` (limpio).
 - Documentación autoritativa: `docs/arquitectura.md`, `docs/uso.md`, `docs/features.md`.
 - Portadas: desde la spec 09 la portada se elige con señales del PDF (páginas 1–3, área,
   aspecto, resolución, uniformidad, ocurrencia y texto). La matriz 09 regeneró en `output/`
@@ -23,8 +23,11 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   están regenerados con 07 (Descent 001–244, My Daughter, Tres Cuerpos, Sentouin, Assassin,
   Rakuraku, Imouto, Poison, NGNL 01/08, Divine, Trench, Volumen World Project, Haburare,
   Myst, blacksmith, Incubus, Isekai 001–064). Los 12 DUAL se convirtieron en la prueba de
-  paralelismo `run-04`; 801–850 se recuperó en la spec 08. El resto sigue con salidas más
-  antiguas.
+  paralelismo `run-04`; 801–850 se recuperó en la spec 08. La matriz 09 regeneró las portadas
+  de Trench, Tales 03, Arco 2/7/10, Yuri, Tales 01 y Harem, y la matriz 10 regeneró los cuatro
+  Isekai 414–741 y los controles Isekai 001–064, DUAL 801–850, Myst, Trench y My Daughter. Las
+  salidas viejas de Isekai 414–741 estaban desactualizadas (menos capítulos y tablas de más);
+  el resto sigue con salidas más antiguas.
 
 ## Reglas de trabajo
 
@@ -110,14 +113,26 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   solo es segura cuando el cuerpo usa las imágenes del PDF (`--keep-docx-images` la
   desactiva).
 
-### 10 — Tablas-marco 1×2 y headings en celdas
+### 10 — Tablas-marco 1×2 y headings en celdas (completada)
 
-- **Objetivo**: aplanar tablas de 1 fila × 2 columnas con primera celda vacía (banner +
-  icono de margen) y extraer headings/texto de celdas; la spec 06 actual solo repara
-  1 fila con ≥3 celdas.
-- **Casos**: Isekai Nonbiri 414–473/474–524/525–630/631–741 (141–336 tablas 1×2; faltan
-  28–64 capítulos).
-- **Depende de**: 06 (detección tipográfica) para los títulos dentro de celdas.
+- **Objetivo**: aplanar las tablas de 1 fila × 2 columnas que pdf2docx genera como marco
+  (primera celda con icono/banner, segunda con el texto) sin perder estilos, imágenes ni
+  tablas anidadas; conservar las tablas de datos y no inventar capítulos desde celdas.
+- **Resultado (matriz 10)**: Isekai 414–473/474–524/525–630/631–741 → nav **61/52/107/112**
+  (60/51/106/111 sin el título del libro), `repaired_tables` **141/148/264/288**, `<table>` en
+  el EPUB **0/0/72/0** y 0 duplicados. 525–630 conserva sus **72** tablas 1×2 de datos.
+  631–741 pasa de 288 marcos a 0 tablas. Con `--keep-tables` (414–473) no se aplana nada:
+  `repaired_tables=0` y los 141 marcos siguen en el cuerpo. Controles Isekai 001–064 65/64,
+  DUAL 801–850 51/50, Myst 102/101, Trench 43/43 y My Daughter 19/18 sin regresión.
+  `extract_docx_chapters` = `split_chapters` (60/60, títulos idénticos).
+- **Spec**: `specs/0.3.0/10-tablas-marco-1x2.md` (`completed`). Reporte local:
+  `reports/spec-10/run-01.md`.
+- **Aprendizaje**: las salidas viejas de `output/` estaban desactualizadas y hacían pensar que
+  faltaban 28–64 capítulos; la reconversión limpia ya daba el TOC. El problema era de
+  **layout**: 141/148/264/288 `<table>` de marco llegaban al cuerpo. Los `Capítulo N` dentro de
+  celdas son párrafos `Normal` duplicados de headings del cuerpo (0 `Heading 1` en celdas), así
+  que aplanar no cambia el conteo de capítulos. El baseline inicial de 631–741 quedó
+  contaminado por una edición concurrente de `clean.py`; la corrida final vio 288 marcos.
 
 ### 11 — Filtro y recuperación de imágenes
 
@@ -173,7 +188,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 | Descent C001–100 / C101–200 / C201–244 | 103/102, 102/101, 46/45; títulos `C1 -` | Nada |
 | Divine | 402/401; 400 títulos `Capítulo N: …` + `Sinopsis` | Escala/chunking (13) |
 | Trench Crusade | 43/43; sin duplicados ni fragmentos del siguiente | Portada renderizada de p1 (09); la ilustración de p9 sigue en el cuerpo; `Capitán Yüzba ş i` cosmético |
-| Isekai Nonbiri 414–741 | 32; tablas 1×2, faltan capítulos | 10/11 |
+| Isekai Nonbiri 414–741 | nav 61/52/107/112 (60/51/106/111); marcos 141/148/264/288 → 0 tablas; 72 tablas de datos intactas en 525–630 | 11 (imágenes) |
 | No Game No Life | NGNL01 8/7, NGNL08 7/6; outline agrupado resuelto | Jerarquía L2 “Parte N” (TOC anidado) |
 | Tales of Harem 01 | Párrafos gigantes | 12 |
 | Tales of Harem 03 | Portada real de p1 tomada del PDF (09); faltan 16 full-page | 11 |
@@ -184,6 +199,34 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 | Isekai 001–064 | 65/64 | Control; no tocar |
 | DUAL 1–100 … 751–800, 851–900 | 101/100 o 51/50 | Nada |
 | DUAL 801–850 | 51/50; 812–850 recuperados; `Capítulo 826` sin dos puntos | Nada; TOC anidado real fuera de alcance |
+
+## Entorno multiagente (sesión nueva)
+
+- Abre **herdr-app** en el space `pdf-to-epub`.
+- Tabs y agentes asignados:
+  - `main` → `sdd-planner` (orquesta, escribe/actualiza specs).
+  - `coder` → `sdd-coder` (implementa la spec aprobada, tests, docs y commit único).
+  - `tests` → `sdd-tester` (matriz, conversiones, reportes; no edita fuente ni hace git).
+- Si falta una tab, créala con folder explícito y sin robar el foco:
+  ```bash
+  herdr-app do tab.new --name coder \
+    --folder /Users/jhonnyc/Dev/projects/tools-novel/pdf-to-epub \
+    --argv '["opencode"]' --focus false
+  ```
+  (igual para `tests`; si la tab ya existe, reutilízala). Después selecciona el agente con
+  **shift+tab** en el menú de agentes de OpenCode.
+- En `main`: pide el **preflight SDD** (`AGENTS.md`, `TODO.md`, `docs/arquitectura.md`,
+  `reports/index.md`, último `reports/spec-NN/run-MM.md`; `git status` y
+  `git log --oneline -5`; baseline de tests/lint al tester; siguiente spec `proposed`).
+- El planner despacha `coder`/`tests` con `hc send` y recoge con `hc wait`/`hc read`.
+  `coder` y `tests` reportan a `main` (estado + ruta + resumen ≤15 líneas), pasando su
+  `$HC_TERMINAL_ID` en la tarea.
+- Si una tab pierde contexto: reiníciala y pídele leer `reports/spec-NN/run-MM.md` y
+  `reports/index.md` antes de continuar.
+- Cierre: **un commit por spec**, con asunto + cuerpo breve (qué cambió, por qué y qué se
+  verificó); spec + código + tests + docs + TODO + changelog en el mismo commit.
+- Detalle del método en la skill global `sdd-multiagent`
+  (`references/herdr-test-tab.md`, `references/session-bootstrap.md`).
 
 ## Cómo retomar en una sesión nueva
 

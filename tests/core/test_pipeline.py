@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import shutil
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import ebooklib
 import pymupdf
@@ -13,7 +15,7 @@ from pdf_to_epub.core.errors import ValidationError
 from pdf_to_epub.core.models import PdfChapterStart
 from pdf_to_epub.core.pdf.images import PdfImage
 from pdf_to_epub.core.pipeline import run
-from tests.conftest import make_textured_png, make_title_page_pdf
+from tests.conftest import make_frame_table_docx, make_textured_png, make_title_page_pdf
 
 
 def _mid_page_chapters_pdf(path: Path) -> Path:
@@ -360,3 +362,35 @@ def test_chapters_with_mid_page_titles_keep_their_own_content(tmp_path: Path) ->
     assert "Final del capítulo dos." not in chapter_three
     # The title is in the injected <h1> and no longer repeated in the body.
     assert chapter_two.count("Capítulo 2: Segundo") == 1
+
+
+def test_frame_table_is_flattened_end_to_end(
+    tmp_path: Path, repeated_pdf: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = make_frame_table_docx(
+        tmp_path / "frame.docx",
+        heading="Capítulo 2: La puerta",
+        body="Cuerpo dentro del marco.",
+    )
+
+    def fake_to_docx(pdf_path: Path, docx_path: Path, progress: object = None):
+        shutil.copy(source, docx_path)
+        return SimpleNamespace(ignored_pages=[])
+
+    monkeypatch.setattr("pdf_to_epub.core.pipeline.to_docx", fake_to_docx)
+    output = tmp_path / "book.epub"
+    options = ConversionOptions(
+        input_pdf=repeated_pdf,
+        output_epub=output,
+        workdir=tmp_path / "work",
+        split_mode="book",
+    )
+
+    report = run(options)
+
+    assert report.repaired_tables == 1
+    assert report.chapters == 2
+    pages = _xhtml_contents(output)
+    chapter = next(html for html in pages.values() if "Cuerpo dentro del marco." in html)
+    assert "<table" not in chapter
+    assert "Capítulo 2: La puerta" in chapter

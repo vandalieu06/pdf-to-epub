@@ -11,3 +11,4 @@
 | 2026-12-06 | 07 | Patrones de título, normalización y front matter: nav limpio, títulos reparados y TOC sin puntos guía |
 | 2026-12-06 | 08 | Jerarquía L2: se promueven capítulos anidados bajo un capítulo (DUAL 801–850 completo) |
 | 2026-12-07 | 09 | Portada automática por señales del PDF (páginas 1–3), imagen PDF-only si falta en el DOCX, render de portadilla tipográfica y `--cover` sin descartar imágenes interiores; matriz: Trench renderiza p1 y conserva p9, Tales 03 toma la portada del PDF, Arco 10 sin portada, controles sin regresión |
+| 2026-12-07 | 10 | Tablas-marco 1×2: se aplanan al cuerpo 141/148/264/288 marcos con sus estilos e imágenes, se conservan las 72 tablas de datos de Isekai 525–630 y los capítulos del TOC no cambian |

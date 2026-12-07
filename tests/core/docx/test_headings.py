@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from docx import Document
 from docx.enum.section import WD_SECTION
 from docx.enum.style import WD_STYLE_TYPE
 
+from pdf_to_epub.core.docx.clean import clean_document
 from pdf_to_epub.core.docx.headings import (
     count_heading_paragraphs,
     inject_missing_headings,
 )
 from pdf_to_epub.core.models import PdfChapterStart
+from tests.conftest import make_frame_table_docx
 
 
 def _two_page_docx() -> Document:
@@ -314,3 +318,23 @@ def test_rewrites_a_lowercase_heading_with_the_pdf_title() -> None:
 
     assert injected == 1
     assert [paragraph.text for paragraph in document.paragraphs][2] == "Epílogo"
+
+
+def test_flattened_frame_heading_anchors_without_duplication(tmp_path: Path) -> None:
+    path = make_frame_table_docx(
+        tmp_path / "frame.docx",
+        heading="Capítulo 3: Título",
+        body="Cuerpo del capítulo.",
+    )
+    clean_document(path)
+    document = Document(str(path))
+
+    assert count_heading_paragraphs(document) == 1
+    injected = inject_missing_headings(
+        document, [PdfChapterStart(page=1, title="Capítulo 3: Título")]
+    )
+
+    assert injected == 0
+    assert count_heading_paragraphs(document) == 1
+    texts = [paragraph.text for paragraph in document.paragraphs]
+    assert texts.count("Capítulo 3: Título") == 1

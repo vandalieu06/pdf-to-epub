@@ -79,8 +79,12 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   promueve a capítulo (DUAL 801–850); las `Parte N`, subpartes numeradas y relatos siguen
   fuera del troceado L1 hasta que exista un TOC anidado real.
 - **Aviso de páginas ignoradas** por pdf2docx (`warning: pdf2docx ignored pages …`).
-- **Reparación de tablas falsas** de una fila (palabra por celda) que `pdf2docx` genera en
-  líneas justificadas, para que el texto se copie como prosa; `--keep-tables` lo desactiva.
+- **Reparación de tablas falsas**: los word-grid de una fila (palabra por celda) se unen en
+  un párrafo y los **marcos 1×2** de pdf2docx (primera celda con banner/icono, segunda con el
+  texto) se aplanan al cuerpo conservando estilos, listas, imágenes y tablas anidadas. En
+  Isekai 414–741 desaparecen 141/148/264/288 marcos y se conservan las 72 tablas 1×2 con texto
+  en ambas celdas; los capítulos del TOC no cambian. `--keep-tables` desactiva ambas
+  reparaciones.
 - **Reflujo de párrafos**: separa diálogos que `pdf2docx` había pegado con saltos de línea o
   en la misma línea (comilla de cierre + comilla de apertura) y une frases cortadas por
   saltos de página; `--no-reflow` lo desactiva.

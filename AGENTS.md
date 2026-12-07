@@ -83,6 +83,16 @@ Plantilla de `specs/<version>/00-changelog.md`:
 | YYYY-MM-DD | NN | Resumen del cambio |
 ```
 
+## Entorno multiagente
+
+- Para una sesión nueva usa las tabs persistentes `main` (`sdd-planner`), `coder`
+  (`sdd-coder`) y `tests` (`sdd-tester`); selecciona el agente con shift+tab.
+- El planner despacha el baseline y la validación con `hc send` y recoge con
+  `hc wait`/`hc read`; `coder` y `tests` reportan a `main` (estado + ruta + resumen ≤15
+  líneas).
+- Detalle del arranque en `TODO.md` (sección «Entorno multiagente») y en la skill global
+  `sdd-multiagent` (`references/herdr-test-tab.md`, `references/session-bootstrap.md`).
+
 ## Verificación
 
 - Tests: `uv run pytest -q`

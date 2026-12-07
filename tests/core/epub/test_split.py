@@ -7,6 +7,8 @@ from docx import Document
 from pdf_to_epub.core.docx.clean import clean_document
 from pdf_to_epub.core.docx.images import extract_images
 from pdf_to_epub.core.epub.split import resolve_split_mode, split_chapters
+from pdf_to_epub.core.export import extract_docx_chapters
+from tests.conftest import make_frame_table_docx
 
 
 def test_textual_headings_can_be_disabled() -> None:
@@ -193,6 +195,80 @@ def test_word_grid_table_is_repaired_before_rendering(tmp_path: Path) -> None:
     html = "\n".join(chapter.html for chapter in chapters)
     assert "<table" not in html
     assert "uno dos tres cuatro" in html
+
+
+def test_frame_table_heading_becomes_a_chapter(tmp_path: Path) -> None:
+    path = make_frame_table_docx(
+        tmp_path / "frame.docx",
+        heading="Capítulo 2: La puerta",
+        body="Cuerpo del capítulo.",
+    )
+
+    clean_document(path)
+    document = Document(str(path))
+    chapters = split_chapters(document, [], fallback_title="Book", mode="book")
+
+    assert [chapter.title for chapter in chapters] == ["Book", "Capítulo 2: La puerta"]
+    assert "<table" not in chapters[1].html
+    assert "Cuerpo del capítulo." in chapters[1].html
+
+
+def test_normal_chapter_text_duplicated_in_a_frame_is_not_a_second_chapter(
+    tmp_path: Path,
+) -> None:
+    document = Document()
+    document.add_paragraph("Front matter.")
+    document.add_heading("Capítulo 3: La puerta", level=1)
+    document.add_paragraph("Cuerpo del capítulo.")
+    table = document.add_table(rows=1, cols=2)
+    second = table.rows[0].cells[1]
+    second.paragraphs[0].text = "Capítulo 3: La puerta"
+    second.add_paragraph("Texto repetido en el marco.")
+    path = tmp_path / "duplicate.docx"
+    document.save(str(path))
+
+    clean_document(path)
+    document = Document(str(path))
+    chapters = split_chapters(document, [], fallback_title="Book", mode="book")
+
+    assert [chapter.title for chapter in chapters] == ["Book", "Capítulo 3: La puerta"]
+    assert "<table" not in chapters[1].html
+    assert "Texto repetido en el marco." in chapters[1].html
+    assert chapters[1].html.count("Capítulo 3: La puerta") == 1
+    text_chapters = extract_docx_chapters(path, fallback_title="Book", mode="book")
+    assert [chapter.title for chapter in text_chapters] == [
+        chapter.title for chapter in chapters
+    ]
+
+
+def test_data_table_with_chapter_like_text_creates_no_chapter(tmp_path: Path) -> None:
+    document = Document()
+    document.add_paragraph("Antes del dato.")
+    table = document.add_table(rows=1, cols=2)
+    table.rows[0].cells[0].text = "clave"
+    table.rows[0].cells[1].text = "Capítulo 9: Datos"
+    path = tmp_path / "data.docx"
+    document.save(str(path))
+
+    clean_document(path)
+    document = Document(str(path))
+    assert len(document.tables) == 1
+    chapters = split_chapters(document, [], fallback_title="Book", mode="book")
+
+    assert "Capítulo 9: Datos" not in [chapter.title for chapter in chapters]
+
+
+def test_document_without_tables_invents_none(tmp_path: Path) -> None:
+    document = Document()
+    document.add_heading("Capítulo 1", level=1)
+    document.add_paragraph("Cuerpo.")
+    path = tmp_path / "plain.docx"
+    document.save(str(path))
+
+    report = clean_document(path)
+
+    assert report.repaired_tables == 0
+    assert Document(str(path)).tables == []
 
 
 def test_webnovel_drops_empty_chapters() -> None:
