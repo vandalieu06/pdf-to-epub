@@ -6,6 +6,11 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
 
 - **CLI `pdf-to-epub convert`** con opciones de metadatos, portada, márgenes, imágenes y
   control de intermedios (ver `docs/uso.md`).
+- **Corpus de regresión** (spec 15): `pdf-to-epub corpus` mide PDFs y EPUB ya generados
+  (spine/nav, duplicados, imágenes, tablas, párrafos) y escribe un JSON determinista
+  diffeable contra un baseline; test lento opt-in con `PDF_TO_EPUB_CORPUS=1`. Exención
+  documentada de duplicados para Sentouin (títulos-imagen `PARTE N`, spec 14), acotada por
+  un test que fija las claves.
 - **Web local `pdf-to-epub-web`** con el extra `web`: subida de varios PDFs, cola FIFO,
   estados pendiente/procesando/procesado/error y ajustes de lote, reutilizando el mismo
   pipeline que la CLI.

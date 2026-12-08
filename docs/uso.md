@@ -145,6 +145,43 @@ una fila y dos columnas con datos en ambas celdas y todas las de varias filas.
 | `-v, --verbose` | Log de depuración | — |
 | `--version` | Muestra la versión | — |
 
+## Corpus de regresión
+
+El subcomando `corpus` mide un directorio de PDFs y otro de EPUB ya generados, sin
+reconvertir nada. Empareja por nombre normalizado (espacios/guiones, sufijos ` (1)`/`_1`) y
+escribe un JSON determinista por libro (spine/nav, duplicados de nav y `<h1>`, imágenes,
+tablas, párrafos, tablas de PDF). La tabla sale por pantalla y `missing`/`extra` listan los
+PDF o EPUB sin pareja.
+
+```bash
+uv run pdf-to-epub corpus data/pdfs/test-books --epub-dir output --json /tmp/corpus.json
+uv run pdf-to-epub corpus data/pdfs/test-books --epub-dir output --json /tmp/corpus.json \
+  --baseline reports/spec-15/corpus-baseline.json
+```
+
+| Opción | Descripción |
+|--------|-------------|
+| `PDF_DIR` | Directorio con los PDF de origen. |
+| `--epub-dir DIR` | Directorio con los EPUB generados. |
+| `--json OUT` | Ruta del JSON determinista (se crea el directorio si falta). |
+| `--baseline FILE` | Compara con un JSON anterior; sale 1 si hay diferencias. |
+| `-q, --quiet` | No imprime la tabla; solo errores y diferencias de baseline. |
+
+El test lento equivalente es opt-in:
+
+```bash
+PDF_TO_EPUB_CORPUS=1 uv run pytest -q -m slow
+```
+
+Usa `data/pdfs/test-books` y `output/` por defecto; cámbialos con
+`PDF_TO_EPUB_CORPUS_DIR` y `PDF_TO_EPUB_EPUB_DIR`, y el baseline con
+`PDF_TO_EPUB_BASELINE`. Si los directorios no existen, el test se salta.
+
+El test exime de los duplicados de nav/`<h1>` a **Sentouin** (`KNOWN_ISSUES`, una sola
+entrada): sus títulos `PARTE N` se renderizan como imagen y están pendientes de la spec 14.
+La exención no cubre el resto de invariantes ni el diff contra el baseline, que fija el
+valor exacto de esos 35 duplicados; si empeora, el test falla.
+
 ## Ejemplos
 
 ```bash
@@ -251,6 +288,9 @@ la red, añade una capa de acceso.
 | `4` | Error en la etapa DOCX |
 | `5` | Error al construir el EPUB |
 | `6` | Error de E/S |
+
+El subcomando `corpus` usa el código `1` cuando `--baseline` detecta diferencias (permite
+usarlo en CI manual); no falla por `missing`/`extra`.
 
 ## Limitaciones conocidas
 

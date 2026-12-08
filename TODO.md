@@ -10,12 +10,15 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   `04` TOC original legible, `05` outline primero y mapeo de páginas, `06` headings por
   tipografía, `07` patrones de título, normalización y front matter, `08` jerarquía L2 de
   capítulos anidados, `09` portada automática, `10` tablas-marco 1×2, `11` filtro y
-  recuperación de imágenes.
+  recuperación de imágenes, `15` corpus de regresión.
 - Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
   NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
   Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
+- Resultado 15: CLI `corpus` + test lento opt-in; baseline **56 pares / 0 missing / 11 extra**
+  (204.678 B, sha256 `7ed00378…`), **0 diffs** y **0 invariantes**; Sentouin exento solo en
+  duplicados (35, pendiente de la spec 14).
 - Último commit: ver `git log --oneline -5` (cada spec va en un commit).
-- Verificación: `uv run pytest` (**274 passed**) y `uv run ruff check .` (limpio).
+- Verificación: `uv run pytest` (**288 passed, 1 skipped**) y `uv run ruff check .` (limpio).
 - Documentación autoritativa: `docs/arquitectura.md`, `docs/uso.md`, `docs/features.md`.
 - Portadas: desde la spec 09 la portada se elige con señales del PDF (páginas 1–3, área,
   aspecto, resolución, uniformidad, ocurrencia y texto). La matriz 09 regeneró en `output/`
@@ -205,11 +208,34 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 - **Casos**: Sentouin (solo `PARTE N`), Harem (1 capítulo; páginas de imagen).
 - **Depende de**: 11/13. Es la tarea más incierta; posponer.
 
-### 15 — Corpus de regresión
+### 15 — Corpus de regresión (completada)
 
 - **Objetivo**: script/test lento con métricas por libro (capítulos, duplicados, TOC,
   párrafos, imágenes, tablas) para detectar regresiones entre specs. Los PDF no se
   versionan; el test puede saltarse si no están.
+- **Implementación**: `core/metrics.py` (`EpubMetrics`/`PdfMetrics`/`BookMetrics`,
+  `measure_epub`, `measure_pdf`, `to_dict` determinista y `diff_metrics`) y
+  `core/corpus.py` (`measure_corpus` empareja por stem normalizado y devuelve
+  books/missing/extra). CLI `pdf-to-epub corpus PDF_DIR --epub-dir DIR --json OUT
+  [--baseline FILE]`; JSON con claves ordenadas, sin rutas ni timestamps; exit 1 solo por
+  diff de baseline. Test lento `tests/test_corpus_regression.py` con marker `slow` y
+  `PDF_TO_EPUB_CORPUS=1` (override `PDF_TO_EPUB_CORPUS_DIR`/`PDF_TO_EPUB_EPUB_DIR` y
+  `PDF_TO_EPUB_BASELINE`); no escribe `reports/`.
+- **Resultado (run-02)**: baseline local **56 pares / 0 missing / 11 extra**, 204.678 B y
+  sha256 `7ed00378…`; `PDF_TO_EPUB_CORPUS=1 pytest -m slow` en verde con **0 diffs** y
+  **0 invariantes**; CLI determinista byte a byte. La reconversión puntual del tester dejó
+  verdes Imouto 02–06, Arco 2–6 y Arco 11. Sentouin queda exento **solo** de
+  `duplicate_nav`/`duplicate_h1` (35, títulos-imagen `PARTE N`, spec 14); el baseline fija
+  esa cuenta y el resto de invariantes sigue. Reporte: `reports/spec-15/run-02.md`.
+- **Aprendizaje**: el corpus tenía **11 salidas obsoletas**; conviene reconvertir solo esas
+  antes de fijar un baseline, no todas. Los invariantes estrictos (nav/spine, duplicados,
+  portada, mobiliario) detectan regresiones de estructura, pero el baseline exacto es lo que
+  congela las cifras conocidas: una exención acotada por libro y solo para la métrica
+  justificada evita ocultar el resto. Reutilizar `measure_image_stats`/`classify_furniture`
+  exige pasar la presencia en el PDF (hashes SHA-256 de las imágenes embebidas) o el arte
+  claro real se confunde con un marco vacío; la portada (`cover*`) nunca cuenta como
+  mobiliario. El stem normalizado debe quitar ` (1)`/`_1` y unificar espacios/guiones; los
+  duplicados de EPUB del corpus van a `extra`, no se miden.
 - **Depende de**: todas. Útil antes de tocar `split`/`headings` de nuevo.
 
 ## Problemas residuales por libro (estado tras 11)
@@ -230,7 +256,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 | Tales of Harem 01 | Párrafos gigantes | 12 |
 | Tales of Harem 03 | Portada p1 1270×1800; **16 imágenes** (15/15 full-page recuperadas); spine 9/8 (front matter implícito con la ilustración de p4) | Nada |
 | Harem Bandit | 1 capítulo; 22 imágenes (0 franjas); 160 tablas 1×1/1×2 | 14 (títulos-imagen/folios); tablas en spec aparte |
-| Sentouin | 54/53; `Volumen 01` fuera del nav | 14 (títulos-imagen) |
+| Sentouin | 54/53; `Volumen 01` fuera del nav; `duplicate_nav`/`duplicate_h1` 35 (exentos solo de duplicados en el test 15, baseline fija el 35) | 14 (títulos-imagen `PARTE N`) |
 | Assassin | 22/21; VIII/XIII recuperados | Limpieza de headers multilínea (spec nueva o extender 02) |
 | Haburare / Poison | 10/9 y 15/14, sin duplicados | Control; Poison: subentradas planas (L2) |
 | Isekai 001–064 | 65/64 | Control; no tocar |

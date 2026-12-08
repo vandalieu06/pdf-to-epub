@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from pathlib import Path
 
 import typer
 from rich.console import Console
+from rich.table import Table
 
 from . import __version__
 from .core.config import ConversionOptions
+from .core.corpus import measure_corpus
 from .core.errors import (
     DocxStageError,
     EpubStageError,
@@ -17,6 +20,7 @@ from .core.errors import (
     PipelineError,
     ValidationError,
 )
+from .core.metrics import diff_metrics
 from .core.pipeline import run
 
 app = typer.Typer(
@@ -221,6 +225,79 @@ def convert(
         console.print(
             "[dim]intermediates removed (use --keep-intermediate to keep them)[/dim]"
         )
+
+
+@app.command()
+def corpus(
+    pdf_dir: Path = typer.Argument(..., help="Directory with the source PDFs."),
+    epub_dir: Path = typer.Option(
+        ..., "--epub-dir", help="Directory with the generated EPUBs."
+    ),
+    json_out: Path = typer.Option(
+        ..., "--json", help="Path of the deterministic JSON report to write."
+    ),
+    baseline: Path | None = typer.Option(
+        None, "--baseline", help="Compare the report against this JSON baseline."
+    ),
+    quiet: bool = typer.Option(False, "--quiet", "-q", help="Only print errors and diffs."),
+) -> None:
+    """Measure a corpus of PDFs and EPUBs and write deterministic JSON."""
+    for directory in (pdf_dir, epub_dir):
+        if not directory.is_dir():
+            err_console.print(f"[red]error:[/red] not a directory: {directory}")
+            raise typer.Exit(1)
+
+    report = measure_corpus(pdf_dir, epub_dir)
+    payload = report.to_dict()
+    json_out.parent.mkdir(parents=True, exist_ok=True)
+    json_out.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+
+    if not quiet:
+        table = Table(title=f"Corpus — {len(report.books)} pairs")
+        table.add_column("Book")
+        table.add_column("Spine/Nav", justify="right")
+        table.add_column("Dup nav/h1", justify="right")
+        table.add_column("Images", justify="right")
+        table.add_column("Tables", justify="right")
+        table.add_column("Paragraphs", justify="right")
+        for name, book in sorted(report.books.items()):
+            metrics = book.epub_metrics
+            table.add_row(
+                name,
+                f"{metrics.spine}/{metrics.nav}",
+                f"{metrics.duplicate_nav}/{metrics.duplicate_h1}",
+                str(metrics.images),
+                str(metrics.tables),
+                f"{metrics.paragraphs} ({metrics.long_paragraphs} long)",
+            )
+        console.print(table)
+        if report.missing:
+            console.print(
+                f"[yellow]missing EPUBs ({len(report.missing)}):[/yellow] "
+                + ", ".join(report.missing)
+            )
+        if report.extra:
+            console.print(
+                f"[yellow]EPUBs without PDF ({len(report.extra)}):[/yellow] "
+                + ", ".join(report.extra)
+            )
+        console.print(f"[green]wrote[/green] {json_out}")
+
+    if baseline is not None:
+        if not baseline.exists():
+            err_console.print(f"[red]error:[/red] baseline not found: {baseline}")
+            raise typer.Exit(1)
+        base = json.loads(baseline.read_text(encoding="utf-8"))
+        diffs = diff_metrics(base, payload)
+        if diffs:
+            for line in diffs[:20]:
+                console.print(f"[red]{line}[/red]")
+            if len(diffs) > 20:
+                console.print(f"[red]… {len(diffs) - 20} more differences[/red]")
+            raise typer.Exit(1)
 
 
 if __name__ == "__main__":  # pragma: no cover

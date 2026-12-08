@@ -48,6 +48,8 @@ src/pdf_to_epub/
       split.py               DOCX -> capítulos (XHTML); heading_level compartido
       builder.py             ensamblado del EPUB
     image_filter.py          estadísticas y clasificación de imágenes de mobiliario
+    metrics.py               métricas estructurales de EPUB/PDF y diff de baseline
+    corpus.py                empareja PDF/EPUB por stem y agrega métricas
     cover.py                 selección de portada con señales del PDF (1-3)
 ```
 
@@ -395,6 +397,45 @@ web/
   memoria; al reiniciar se pierde la lista, pero los EPUB siguen en disco.
 - **Arquitectura**: `core/` no importa FastAPI, Starlette ni Uvicorn. El test
   `tests/test_architecture.py` lo verifica.
+
+## Métricas de corpus (spec 0.3.0/15)
+
+`core/metrics.py` mide la estructura de un EPUB y de su PDF sin convertir nada:
+
+- `EpubMetrics`: `spine` y `nav` del OPF, `titles` del `nav.xhtml`, `duplicate_nav` y
+  `duplicate_h1` por título normalizado, `tables`, `images`/`image_bytes`,
+  `orphan_images` (imágenes de `EPUB/images/` no referenciadas por ningún
+  `chapter_*.xhtml`, excluyendo `cover*`), `paragraphs`/`long_paragraphs`/`chars`
+  (`LONG_PARAGRAPH_CHARS = 800`, umbral compartido con la spec 12) y
+  `cover_referenced`.
+- `empty_frames`/`header_strips`/`strips` reutilizan `image_filter.measure_image_stats` y
+  `classify_furniture` (misma regla de la spec 11). La portada (`cover*`) nunca entra en el
+  recuento de mobiliario. La presencia en el PDF se pasa como hashes SHA-256 de las
+  imágenes embebidas (`core/corpus.py`), así el arte claro real no se confunde con un marco
+  vacío; las imágenes con alpha o no decodificables se omiten.
+- `PdfMetrics`: `pages`, `embedded_images`, `full_page_images` (área de colocación ≥0.8),
+  `margin_repeats` y `text_chars`, solo con PyMuPDF.
+- `BookMetrics.to_dict()` no incluye rutas absolutas ni timestamps; el JSON se serializa
+  con claves ordenadas para que dos corridas sean idénticas byte a byte. `diff_metrics`
+  compara dos JSON y devuelve líneas `libro.metric: antes -> después`.
+
+`core/corpus.py` (`measure_corpus(pdf_dir, epub_dir)`) empareja por **stem normalizado**
+(espacios/guiones/` (1)`/`_1`, sin distinguir mayúsculas) y devuelve `books`, `missing`
+(PDF sin EPUB) y `extra` (EPUB sin PDF). No convierte ni escribe nada.
+
+El CLI `pdf-to-epub corpus PDF_DIR --epub-dir DIR --json OUT [--baseline FILE]` imprime la
+tabla por libro, escribe el JSON determinista y sale con código 1 solo si `--baseline`
+produce diferencias. El test lento (`tests/test_corpus_regression.py`, marker `slow`) es
+opt-in con `PDF_TO_EPUB_CORPUS=1`; mide `data/pdfs/test-books` contra `output/` (override con
+`PDF_TO_EPUB_CORPUS_DIR`/`PDF_TO_EPUB_EPUB_DIR`), valida las invariantes (nav>0,
+spine≥nav, 0 duplicados, cada entrada del nav con su capítulo, portada no referenciada,
+0 empty_frames/header_strips) y, si existe `reports/spec-15/corpus-baseline.json` o
+`PDF_TO_EPUB_BASELINE`, compara con `diff_metrics`. No escribe en `reports/`. El test
+declara `KNOWN_ISSUES` con **una sola** entrada (Sentouin) que exime únicamente de
+`duplicate_nav`/`duplicate_h1`, porque sus `PARTE N` se renderizan como imagen (spec 14); el
+resto de invariantes y el baseline siguen aplicando, y un test fija las claves del mapa para
+que no se amplíe sin spec. El baseline fija el valor exacto de esos duplicados (35), así que
+un empeoramiento sí falla.
 
 ## Decisiones
 

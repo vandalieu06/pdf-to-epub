@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import zipfile
 from pathlib import Path
 
 import pymupdf
@@ -246,4 +247,102 @@ def make_frame_table_docx(
             row.cells[0].text = f"clave {index}"
             row.cells[1].text = f"valor {index}"
     document.save(str(path))
+    return path
+
+
+def make_synthetic_epub(
+    path: Path,
+    *,
+    chapters: list[tuple[str, str]],
+    nav_titles: list[str] | None = None,
+    images: dict[str, bytes] | None = None,
+    cover: str | None = None,
+    cover_in_chapter: bool = False,
+) -> Path:
+    """Write a minimal EPUB 3 for metric tests (nav, spine, chapters, images)."""
+    images = dict(images or {})
+    titles = list(nav_titles if nav_titles is not None else [t for t, _ in chapters])
+    chapter_files = [f"chapter_{index:04d}.xhtml" for index in range(len(chapters))]
+
+    nav_items = "".join(
+        f'<li><a href="{chapter_files[min(index, len(chapters) - 1)]}">{title}</a></li>'
+        for index, title in enumerate(titles)
+    )
+    nav_xhtml = (
+        '<?xml version="1.0" encoding="utf-8"?>'
+        '<html xmlns="http://www.w3.org/1999/xhtml" '
+        'xmlns:epub="http://www.idpf.org/2007/ops">'
+        '<body><nav epub:type="toc" role="doc-toc"><ol>'
+        f"{nav_items}"
+        "</ol></nav></body></html>"
+    )
+
+    manifest_items = [
+        '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>'
+    ]
+    spine_items: list[str] = []
+    if cover is not None:
+        manifest_items.append(
+            '<item id="cover" href="cover.xhtml" media-type="application/xhtml+xml"/>'
+        )
+        manifest_items.append(
+            f'<item id="cover-img" href="images/{cover}" media-type="image/png" '
+            'properties="cover-image"/>'
+        )
+        spine_items.append('<itemref idref="cover"/>')
+    spine_items.append('<itemref idref="nav"/>')
+
+    chapter_docs: dict[str, str] = {}
+    for index, (title, body) in enumerate(chapters):
+        if cover_in_chapter and index == 0 and cover is not None:
+            body = f'<img src="images/{cover}" alt=""/>' + body
+        manifest_items.append(
+            f'<item id="chapter_{index}" href="{chapter_files[index]}" '
+            'media-type="application/xhtml+xml"/>'
+        )
+        spine_items.append(f'<itemref idref="chapter_{index}"/>')
+        chapter_docs[chapter_files[index]] = (
+            '<?xml version="1.0" encoding="utf-8"?>'
+            '<html xmlns="http://www.w3.org/1999/xhtml"><body>'
+            f"<h1>{title}</h1>{body}</body></html>"
+        )
+
+    for index, name in enumerate(sorted(images)):
+        manifest_items.append(
+            f'<item id="img_{index}" href="images/{name}" media-type="image/png"/>'
+        )
+
+    opf = (
+        '<?xml version="1.0" encoding="utf-8"?>'
+        '<package xmlns="http://www.idpf.org/2007/opf" version="3.0" '
+        'unique-identifier="id">'
+        '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
+        '<dc:identifier id="id">synthetic</dc:identifier>'
+        "<dc:title>Synthetic</dc:title><dc:language>es</dc:language></metadata>"
+        f"<manifest>{''.join(manifest_items)}</manifest>"
+        f"<spine>{''.join(spine_items)}</spine></package>"
+    )
+    container = (
+        '<?xml version="1.0" encoding="utf-8"?>'
+        '<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0">'
+        '<rootfiles><rootfile full-path="EPUB/content.opf" '
+        'media-type="application/oebps-package+xml"/></rootfiles></container>'
+    )
+
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("mimetype", "application/epub+zip")
+        archive.writestr("META-INF/container.xml", container)
+        archive.writestr("EPUB/content.opf", opf)
+        archive.writestr("EPUB/nav.xhtml", nav_xhtml)
+        if cover is not None:
+            archive.writestr(
+                "EPUB/cover.xhtml",
+                '<?xml version="1.0" encoding="utf-8"?>'
+                '<html xmlns="http://www.w3.org/1999/xhtml"><body>'
+                f'<img src="images/{cover}" alt=""/></body></html>',
+            )
+        for name, content in chapter_docs.items():
+            archive.writestr(f"EPUB/{name}", content)
+        for name, data in images.items():
+            archive.writestr(f"EPUB/images/{name}", data)
     return path
