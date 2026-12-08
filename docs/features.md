@@ -44,6 +44,16 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   decorativas y portada elegida por señales del PDF (páginas 1–3) o `--cover`.
 - **Uso de las imágenes originales del PDF** en vez de los rasters de página de pdf2docx
   (conserva aspecto/resolución); `--keep-docx-images` lo desactiva.
+- **Filtro de mobiliario de página** (spec 11): descarta marcos de celda vacíos inventados
+  (PNG casi blancos o gris muy claro y enormes), tiras de cabecera sólidas (bandas lilas) y
+  franjas anchas,
+  conservando las ilustraciones reales aunque sean claras si vienen del PDF.
+  `--keep-all-images` lo desactiva; `--keep-docx-images` no aplica la regla de marcos
+  vacíos. `report.images_filtered` y el resumen (`N furniture images dropped`) lo cuentan.
+- **Recuperación de ilustraciones full-page** que pdf2docx no emite (spec 11): se insertan
+  del PDF al inicio de su página, detrás del `Heading 1` si lo hay, al 90 % del ancho de
+  texto y con su aspecto. Una por página, sin reutilizar digests ya presentes.
+  `report.images_recovered` y `N illustrations recovered`.
 - **Eliminación de banners/logos repetidos** en los márgenes (p. ej. el logo de un scan),
   por detección en el PDF y por número de referencias en el DOCX.
 - **Optimización de imágenes** a JPEG (`--image-quality`, por defecto 85) para reducir el
@@ -99,6 +109,9 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   la portada automática solo puede salir de la página renderizada o de `--cover`.
 - La detección de cabeceras/pies, capítulos y el reflujo de párrafos son heurísticos; el
   `.docx` intermedio está pensado para corregirlos a mano.
+- El filtro de imágenes y la recuperación full-page son heurísticos (blancos, desviación,
+  geometría y área). En duda se conserva; `--keep-all-images` desactiva el filtro y
+  `--keep-docx-images` desactiva sustitución, marcos vacíos y recuperación.
 - La jerarquía level-2 del outline (subpartes de Tres Cuerpos, “Parte N” de NGNL, relatos
   de Poison) todavía no genera un TOC anidado: los capítulos de nivel 1 siguen planos.
 - La web es de uso personal y no tiene autenticación; no está pensada para exponerse en una

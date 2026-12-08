@@ -83,6 +83,7 @@ class ImageAsset:
     sha256: str = ""
     rel_id: str = ""
     pdf_image: PdfImage | None = None
+    source_page: int | None = None
 
 
 @dataclass(slots=True)
@@ -153,6 +154,9 @@ class ConversionReport:
     images_embedded: int = 0
     images_dropped: int = 0
     images_from_pdf: int = 0
+    images_filtered: int = 0
+    images_recovered: int = 0
+    images_recovery_skipped: int = 0
     ignored_pages: list[int] = field(default_factory=list)
     header_footer_removals: int = 0
     header_footer_images: int = 0

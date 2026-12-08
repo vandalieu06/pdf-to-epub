@@ -14,9 +14,11 @@ from .docx.clean import clean_document
 from .docx.convert import DocxConversionError, to_docx
 from .docx.headings import count_heading_paragraphs, inject_missing_headings
 from .docx.images import apply_pdf_images, extract_images, optimize_images
+from .docx.recover import recover_full_page_images
 from .epub.builder import build_epub
 from .epub.split import resolve_split_mode, split_chapters
 from .errors import DocxStageError, EpubStageError, PdfStageError, ValidationError
+from .image_filter import filter_assets
 from .models import ConversionReport
 from .pdf.chapters import read_pdf_chapters
 from .pdf.headers_footers import clean_pdf
@@ -176,6 +178,32 @@ def run(
                 )
                 report.header_footer_images = dropped_references
                 report.images_from_pdf = substituted
+        # Drop page furniture (empty frames, strips) before the cover is chosen, so
+        # any asset the cover could use is already a real illustration.
+        kept_assets, filtered_assets = filter_assets(
+            extraction.assets,
+            page_count=metadata.page_count,
+            keep_all=options.keep_all_images,
+            pdf_pass=options.use_pdf_images,
+        )
+        extraction.assets = kept_assets
+        report.images_filtered = len(filtered_assets)
+        banner_rel_ids |= {
+            asset.rel_id for asset in filtered_assets if asset.rel_id
+        }
+        # Recover full-page illustrations pdf2docx never emitted (Tales 03).
+        if options.use_pdf_images and pdf_images:
+            recovery = recover_full_page_images(
+                document,
+                extraction.assets,
+                pdf_images,
+                ignored_pages=conversion.ignored_pages,
+            )
+            extraction.assets.extend(recovery.assets)
+            report.images_recovered = recovery.recovered
+            report.images_recovery_skipped = recovery.skipped
+            if recovery.assets:
+                document.save(str(docx_path))
         if not options.keep_original_images:
             if progress:
                 progress("Optimizing images")

@@ -69,6 +69,20 @@ aparece en todas las páginas), que de otro modo se insertarían cientos de vece
 `--keep-docx-images` desactiva el uso de las imágenes del PDF (en ese modo la portada
 automática solo puede salir de la página renderizada de una portadilla o de `--cover`).
 
+También se descarta el **mobiliario de página** que pdf2docx inventa o repite: marcos de
+celda vacíos (PNG casi blancos o gris muy claro y enormes), tiras de cabecera sólidas (las
+bandas lilas) y franjas anchas. Las ilustraciones reales —incluidas las que son casi blancas pero vienen del
+PDF— se conservan. El filtro es conservador y `--keep-all-images` lo desactiva por completo;
+con `--keep-docx-images` no se aplica la regla de marcos vacíos porque no se consulta el PDF.
+
+Si pdf2docx **pierde una ilustración a página completa**, se recupera del PDF y se inserta al
+inicio de su página, dentro del capítulo correspondiente, con el 90 % del ancho de texto y su
+aspecto original. Es aditivo: `--keep-all-images` no lo desactiva, pero
+`--keep-docx-images` sí (ese modo promete el DOCX tal cual).
+
+El resumen de la conversión muestra `N furniture images dropped` y `M illustrations
+recovered` cuando hay descartes o recuperaciones.
+
 ## Párrafos
 
 `pdf2docx` comete dos errores de párrafo que se corrigen automáticamente (desactivable con
@@ -122,11 +136,11 @@ una fila y dos columnas con datos en ambas celdas y todas las de varias filas.
 | `--language CODE` | Idioma del EPUB | `es` |
 | `--identifier TEXT` | Identificador único del EPUB | UUID4 |
 | `--cover PATH` | Imagen de portada (no descarta imágenes internas) | portada automática del PDF |
-| `--keep-all-images` | No filtra imágenes pequeñas/decorativas | — |
+| `--keep-all-images` | No filtra imágenes pequeñas ni mobiliario de página | — |
 | `--min-image-px INT` | Lado mínimo para conservar una imagen | `24` |
 | `--image-quality INT` | Calidad JPEG de las imágenes opacas (1-100) | `85` |
 | `--keep-original-images` | No re-codifica las imágenes (conserva PNG) | — |
-| `--keep-docx-images` | No usa las imágenes originales del PDF | usa las del PDF |
+| `--keep-docx-images` | No usa las imágenes originales del PDF (sin sustitución, sin `empty_frame` y sin recuperación) | usa las del PDF |
 | `-q, --quiet` | Solo muestra errores | — |
 | `-v, --verbose` | Log de depuración | — |
 | `--version` | Muestra la versión | — |
@@ -247,6 +261,9 @@ la red, añade una capa de acceso.
 - La portada es heurística: se buscan imágenes en las páginas 1–3 y, si no hay ninguna
   válida, se renderiza la página 1 solo cuando es una portadilla con título grande. Usa
   `--cover` para fijar una portada concreta (no descarta imágenes internas).
+- El filtro de mobiliario y la recuperación full-page son heurísticos (blanco, desviación,
+  geometría y área). En duda se conserva la imagen; si una ilustración legítima se pierde,
+  usa `--keep-all-images` y revisa el `.docx` con `--keep-intermediate`.
 - `pdf2docx` puede **ignorar páginas** que no consigue parsear; en ese caso se muestra
   `warning: pdf2docx ignored pages …` y conviene revisar el EPUB.
 - pdf2docx a veces pega palabras (p. ej. `DEAOI`); revisa el `.docx` con

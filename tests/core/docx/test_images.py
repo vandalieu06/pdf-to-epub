@@ -219,6 +219,7 @@ def test_apply_pdf_images_matches_by_display_size(tmp_path: Path) -> None:
         width=1360,
         height=1920,
         digest="art",
+        first_page=4,
         display_sizes=[(asset.width * 0.75, asset.height * 0.75)],
     )
 
@@ -232,6 +233,7 @@ def test_apply_pdf_images_matches_by_display_size(tmp_path: Path) -> None:
     assert updated[0].file_name.endswith(".jpg")
     assert (updated[0].width, updated[0].height) == (1360, 1920)
     assert updated[0].pdf_image is pdf_image
+    assert updated[0].source_page == 4
 
 
 def test_apply_pdf_images_excludes_margin_repeat_from_matching(tmp_path: Path) -> None:

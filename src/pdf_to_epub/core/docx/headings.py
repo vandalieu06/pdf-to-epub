@@ -24,6 +24,7 @@ from docx.text.paragraph import Paragraph
 from ..epub.split import chapter_title, heading_level
 from ..models import PdfChapterStart
 from ..text import normalize_title, squash_text
+from .pages import page_groups
 
 _W_P = qn("w:p")
 _W_R = qn("w:r")
@@ -41,17 +42,6 @@ _ENDS_A_SENTENCE_RE = re.compile(r"[.!?:;»”\"')\]]\s*$")
 def count_heading_paragraphs(document: Document) -> int:
     """Return the number of level-1 headings in the document."""
     return sum(1 for paragraph in document.paragraphs if heading_level(paragraph) == 1)
-
-
-def _pages(document: Document) -> dict[int, list[Any]]:
-    """Group body children by PDF page using the per-page section breaks."""
-    pages: dict[int, list[Any]] = {}
-    page = 1
-    for child in document.element.body.iterchildren():
-        pages.setdefault(page, []).append(child)
-        if child.tag == _W_P and child.find(".//" + _W_SECTPR) is not None:
-            page += 1
-    return pages
 
 
 def _has_heading(
@@ -373,7 +363,7 @@ def inject_missing_headings(
     heading still goes before the first content of the page, as a fallback for titles
     rendered as images.
     """
-    pages = _pages(document)
+    pages = page_groups(document)
     style_id = _heading_style_id(document)
     injected = 0
     for chapter in chapters:

@@ -8,6 +8,8 @@ from types import SimpleNamespace
 import ebooklib
 import pymupdf
 import pytest
+from docx import Document
+from docx.enum.section import WD_SECTION
 from ebooklib import epub
 
 from pdf_to_epub.core.config import ConversionOptions
@@ -15,7 +17,12 @@ from pdf_to_epub.core.errors import ValidationError
 from pdf_to_epub.core.models import PdfChapterStart
 from pdf_to_epub.core.pdf.images import PdfImage
 from pdf_to_epub.core.pipeline import run
-from tests.conftest import make_frame_table_docx, make_textured_png, make_title_page_pdf
+from tests.conftest import (
+    make_frame_table_docx,
+    make_framed_png,
+    make_textured_png,
+    make_title_page_pdf,
+)
 
 
 def _mid_page_chapters_pdf(path: Path) -> Path:
@@ -394,3 +401,143 @@ def test_frame_table_is_flattened_end_to_end(
     chapter = next(html for html in pages.values() if "Cuerpo dentro del marco." in html)
     assert "<table" not in chapter
     assert "Capítulo 2: La puerta" in chapter
+
+
+def _fake_to_docx(source: Path):  # type: ignore[no-untyped-def]
+    def fake(pdf_path: Path, docx_path: Path, progress: object = None):
+        shutil.copy(source, docx_path)
+        return SimpleNamespace(ignored_pages=[])
+
+    return fake
+
+
+def _docx_with_one_image(tmp_path: Path, image: Path) -> Path:
+    document = Document()
+    document.add_paragraph("Body paragraph.")
+    document.add_picture(str(image))
+    path = tmp_path / "source.docx"
+    document.save(str(path))
+    return path
+
+
+def _three_page_docx(tmp_path: Path) -> Path:
+    document = Document()
+    document.add_paragraph("Page 1 body")
+    document.add_section(WD_SECTION.NEW_PAGE)
+    document.add_paragraph("Page 2 body")
+    document.add_section(WD_SECTION.NEW_PAGE)
+    document.add_paragraph("Page 3 body")
+    path = tmp_path / "three-pages.docx"
+    document.save(str(path))
+    return path
+
+
+def _full_page_pdf_image(tmp_path: Path) -> PdfImage:
+    data = make_textured_png(tmp_path / "recovered.png").read_bytes()
+    return PdfImage(
+        xref=77,
+        media_type="image/png",
+        data=data,
+        width=420,
+        height=640,
+        digest="recovered",
+        placements=1,
+        first_page=2,
+        first_bbox=(0.0, 0.0, 612.0, 792.0),
+        first_page_size=(612.0, 792.0),
+        gray_std=0.0,
+    )
+
+
+def test_filters_empty_frames_end_to_end(
+    tmp_path: Path, repeated_pdf: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    frame = make_framed_png(tmp_path / "frame.png", size=(1200, 1600))
+    source = _docx_with_one_image(tmp_path, frame)
+    monkeypatch.setattr("pdf_to_epub.core.pipeline.to_docx", _fake_to_docx(source))
+    output = tmp_path / "book.epub"
+    options = ConversionOptions(
+        input_pdf=repeated_pdf,
+        output_epub=output,
+        workdir=tmp_path / "work",
+    )
+
+    report = run(options)
+
+    assert report.images_filtered == 1
+    assert report.images_embedded == 0
+    body = "".join(
+        html
+        for name, html in _xhtml_contents(output).items()
+        if not name.endswith("cover.xhtml")
+    )
+    assert "<img" not in body
+
+
+def test_keep_docx_images_disables_empty_frame_and_recovery(
+    tmp_path: Path, repeated_pdf: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    frame = make_framed_png(tmp_path / "frame.png", size=(1200, 1600))
+    source = _docx_with_one_image(tmp_path, frame)
+    monkeypatch.setattr("pdf_to_epub.core.pipeline.to_docx", _fake_to_docx(source))
+    monkeypatch.setattr(
+        "pdf_to_epub.core.pipeline.extract_pdf_images",
+        lambda path: [_full_page_pdf_image(tmp_path)],
+    )
+    output = tmp_path / "book.epub"
+    options = ConversionOptions(
+        input_pdf=repeated_pdf,
+        output_epub=output,
+        workdir=tmp_path / "work",
+        use_pdf_images=False,
+    )
+
+    report = run(options)
+
+    assert report.images_filtered == 0
+    assert report.images_recovered == 0
+    assert report.images_embedded == 1
+
+
+def test_recovers_full_page_illustrations_end_to_end(
+    tmp_path: Path, repeated_pdf: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = _three_page_docx(tmp_path)
+    monkeypatch.setattr("pdf_to_epub.core.pipeline.to_docx", _fake_to_docx(source))
+    image = _full_page_pdf_image(tmp_path)
+    monkeypatch.setattr(
+        "pdf_to_epub.core.pipeline.extract_pdf_images", lambda path: [image]
+    )
+    output = tmp_path / "book.epub"
+    options = ConversionOptions(
+        input_pdf=repeated_pdf,
+        output_epub=output,
+        workdir=tmp_path / "work",
+    )
+
+    report = run(options)
+
+    assert report.images_recovered == 1
+    assert report.images_recovery_skipped == 0
+    body = "".join(
+        html
+        for name, html in _xhtml_contents(output).items()
+        if not name.endswith("cover.xhtml")
+    )
+    assert "img_r0000" in body
+
+
+def test_cover_image_is_never_filtered(
+    tmp_path: Path, pdf_with_cover: Path
+) -> None:
+    output = tmp_path / "book.epub"
+    options = ConversionOptions(
+        input_pdf=pdf_with_cover,
+        output_epub=output,
+        workdir=tmp_path / "work",
+    )
+
+    report = run(options)
+
+    assert report.cover_path is not None
+    assert report.images_filtered == 0

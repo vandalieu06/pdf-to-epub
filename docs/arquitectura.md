@@ -41,10 +41,13 @@ src/pdf_to_epub/
       convert.py             wrapper de pdf2docx (DocxConversionError)
       clean.py               limpieza de cabeceras/pies y nº de página
       images.py              extracción/dedup de imágenes y emparejado con el PDF
+      pages.py               mapa página PDF -> bloques del DOCX (w:sectPr)
+      recover.py             recuperación de ilustraciones full-page del PDF
     epub/
       metadata.py            PdfMetadata -> Dublin Core
       split.py               DOCX -> capítulos (XHTML); heading_level compartido
       builder.py             ensamblado del EPUB
+    image_filter.py          estadísticas y clasificación de imágenes de mobiliario
     cover.py                 selección de portada con señales del PDF (1-3)
 ```
 
@@ -139,7 +142,7 @@ EPUB pasó de ~32 MB a ~6 MB). Las imágenes con canal alpha se conservan en PNG
 JPEG resultante no es más pequeño, se mantiene el original. `--keep-original-images`
 desactiva la optimización. El DOCX intermedio no se modifica.
 
-### Imágenes originales del PDF (spec 12)
+### Imágenes originales del PDF (spec 11)
 
 `pdf2docx` a veces emite **rasters de página completa** (aspecto de la página, ~260 DPI) en
 lugar de la imagen embebida, deformándola. `core/pdf/images.py` extrae las imágenes
@@ -148,10 +151,50 @@ originales con PyMuPDF (`extract_image`) y su tamaño mostrado (bbox de colocaci
 respetando el orden del documento (si los recuentos coinciden, mapeo directo por orden; si
 no, alineamiento DP con huecos), usando el tamaño mostrado solo para validar
 (`|log(w/w')| + |log(h/h')|`). Nunca reutiliza una imagen, por lo que no hay duplicados ni
-láminas perdidas. Se conserva el aspecto/resolución y se elimina el reescalado.
-`--keep-docx-images` lo desactiva.
+láminas perdidas. Se conserva el aspecto/resolución y se elimina el reescalado. El asset
+sustituido guarda `source_page` (primera página del original). `--keep-docx-images` lo
+desactiva.
 
-### Banners/logos repetidos (specs 11/14)
+### Filtro de mobiliario y recuperación (spec 11)
+
+`core/image_filter.py` mide cada imagen con un `pymupdf.Pixmap` submuestreado (~20 k px,
+sin Pillow): `gray_std` (0-255), `white_frac` (px con R,G,B ≥245), `light_frac` (px con
+`min(R,G,B) ≥235`), `mean_gray` (luma media), `chroma` (saturación media) y tamaño en
+píxeles. `classify_furniture` aplica reglas conservadoras:
+
+- `empty_frame`: **no presente en el PDF**, ≥1 Mpx y (`white_frac ≥ 0.90` **o**
+  (`light_frac ≥ 0.85` y `mean_gray ≥ 220`)). La unión caza los marcos blancos de 525–630
+  y los de fondo gris 236 de 414–473, que `white_frac` sola no ve; la cláusula de PDF salva
+  el arte claro real (Harem `img_0004`, `light_frac` 0,966).
+- `header_strip`: `gray_std < 12`, alto <150 px y aspecto ancho >2 (o alto mostrado ≤12 %
+  de la página). Caza las tiras lilas sólidas; las ilustraciones lilas reales tienen `std`
+  alto.
+- `strip`: relación largo/corto >3 y (lado largo ≥900 o `white_frac ≥ 0.85`), o relación >6
+  con lado corto <150, o relación ≥2.5 con alto ≤100 px **y ausente del PDF** (la franja
+  inventada de 236×80 de Tales 03). No se usa “alto < 300” a secas, que borraría arte pequeño
+  real.
+- `near_uniform`: `gray_std < 8` y ≥100 kpx.
+
+`filter_assets(assets, *, page_count, keep_all, pdf_pass)` devuelve `(kept, dropped)`.
+`--keep-all-images` desactiva todo; `--keep-docx-images` (`pdf_pass=False`) desactiva
+`empty_frame`, que necesita saber que la imagen no está en el PDF. En el pipeline el orden
+es `extract_images → apply_pdf_images → filter_assets → recover_full_page_images →
+optimize_images → portada → split_chapters`. Los `rel_id` filtrados se suman a
+`skip_rel_ids`, así que no llegan a ningún XHTML; `report.images_filtered` los cuenta.
+
+`core/docx/recover.py` recupera las ilustraciones full-page que pdf2docx no emite (Tales 03).
+Toma `PdfImage` con área de colocación ≥0.8, no `is_margin_repeat`, lado corto ≥350 px, que
+pasen `classify_furniture` y cuyo digest/hash no use ningún asset. Inserta **una por página**
+(la de mayor área) al inicio del grupo de esa página —detrás de un `Heading 1`/`Title` si la
+página empieza por heading— con `run.add_picture` al 90 % del ancho de texto y **ancho y alto
+explícitos** (alto = ancho × alto_px / ancho_px), para no depender de la densidad JFIF de los
+JPEG (Tales p1/p4 no la declaran) y sin recomprimir. Crea un `ImageAsset` (`uid` `img_rNNNN`,
+`rel_id` del dibujo, `pdf_image`, `source_page`). El mapa página → bloques vive en
+`core/docx/pages.py` (`page_groups`) y lo comparten `headings` y `recover`. Solo corre con
+`options.use_pdf_images`; las páginas ignoradas por pdf2docx se omiten. Contadores:
+`images_recovered` e `images_recovery_skipped`.
+
+### Banners/logos repetidos (spec 11)
 
 Las imágenes que se repiten en las bandas superior/inferior en al menos `min_ratio` de las
 páginas (logos de scan, banners) se marcan en `extract_pdf_images`. Además, cualquier imagen
@@ -160,10 +203,11 @@ página y se descarta (`count_image_references`), lo que cubre el caso en que pd
 la imagen y el emparejamiento por tamaño falla. No se redactan en el PDF porque el banner se
 solapa con la ilustración y la redacción eliminaría también la ilustración.
 
-### Páginas ignoradas por pdf2docx (spec 17)
+### Páginas ignoradas por pdf2docx (spec 11)
 
 `docx/convert.py` captura los mensajes `Ignore page <n>` de pdf2docx y los devuelve en
-`ConversionReport.ignored_pages`; el CLI avisa con un `warning` cuando hay páginas perdidas.
+`ConversionReport.ignored_pages`; el CLI avisa con un `warning` cuando hay páginas perdidas y
+la recuperación no inserta imágenes en esas páginas.
 
 ### Señales de portada en el PDF (spec 09)
 
@@ -202,8 +246,8 @@ front matter (portadilla, índice, créditos) se conserva en el spine pero se ex
 
 **Matriz de validación 09** (8 libros + un `--cover` externo): Trench usa el render de la
 página 1 (1275×1650) y su ilustración de la página 9 queda en el cuerpo (89→90 imágenes);
-Tales 03 usa la portada del PDF (1270×1800) y la franja 1260×112 pasa al cuerpo (4→5, con las
-16 full-page pendientes de la spec 11); Arco 10 se queda sin portada; Arco 2/7, Yuri,
+Tales 03 usa la portada del PDF (1270×1800) y la franja 1260×112 pasa al cuerpo (4→5; la
+spec 11 recupera las full-page restantes); Arco 10 se queda sin portada; Arco 2/7, Yuri,
 Tales 01 y Harem conservan su portada de página 1 sin perder imágenes; con `--cover` externo
 la primera imagen interna sigue en el cuerpo. En los 9 EPUB la portada no se referencia desde
 ningún `chapter_*.xhtml` ni desde `nav.xhtml`.

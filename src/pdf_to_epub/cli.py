@@ -197,6 +197,10 @@ def convert(
         parts.append(f"{report.formatted_toc_entries} TOC entries formatted")
     if report.header_footer_images:
         parts.append(f"{report.header_footer_images} margin images removed")
+    if report.images_filtered:
+        parts.append(f"{report.images_filtered} furniture images dropped")
+    if report.images_recovered:
+        parts.append(f"{report.images_recovered} illustrations recovered")
     if report.split_paragraphs or report.merged_paragraphs:
         parts.append(
             f"{report.split_paragraphs} paragraphs split, "

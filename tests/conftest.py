@@ -54,6 +54,24 @@ def make_textured_png(
     return path
 
 
+def make_framed_png(
+    path: Path,
+    *,
+    size: tuple[int, int] = (1200, 1600),
+    border: float = 12,
+    fill: tuple[float, float, float] = (1.0, 1.0, 1.0),
+) -> Path:
+    """Create a near-white/light-gray PNG with a dark border (a pdf2docx frame)."""
+    width, height = size
+    doc = pymupdf.open()
+    page = doc.new_page(width=width, height=height)
+    page.draw_rect(page.rect, color=(0, 0, 0), fill=fill, width=border)
+    pixmap = page.get_pixmap(dpi=72)
+    pixmap.save(str(path))
+    doc.close()
+    return path
+
+
 def make_cover_pdf(path: Path, image: Path) -> Path:
     """Create a one-page PDF whose page 1 is a full-page image (a cover)."""
     doc = pymupdf.open()

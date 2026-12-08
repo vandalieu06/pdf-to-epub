@@ -399,6 +399,7 @@ def apply_pdf_images(
                 width=float(match.width),
                 height=float(match.height),
                 pdf_image=match,
+                source_page=match.first_page or None,
             )
             substituted += 1
         updated.append(asset)

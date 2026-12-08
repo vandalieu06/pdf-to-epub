@@ -144,6 +144,24 @@ def test_keep_intermediate_option(tmp_path: Path, monkeypatch) -> None:  # type:
     assert captured["keep"] is False
 
 
+def test_summary_reports_filtered_and_recovered_images(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    pdf = tmp_path / "in.pdf"
+    pdf.write_bytes(b"%PDF-1.4")
+
+    def fake_run(options, *, progress=None):  # type: ignore[no-untyped-def]
+        report = _fake_report(options.input_pdf, tmp_path / "out.epub")
+        report.images_filtered = 3
+        report.images_recovered = 2
+        return report
+
+    monkeypatch.setattr("pdf_to_epub.cli.run", fake_run)
+    result = runner.invoke(app, ["convert", str(pdf)])
+    assert result.exit_code == 0
+    summary = " ".join(result.stdout.split())
+    assert "3 furniture images dropped" in summary
+    assert "2 illustrations recovered" in summary
+
+
 def test_warns_about_ignored_pages(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     pdf = tmp_path / "in.pdf"
     pdf.write_bytes(b"%PDF-1.4")

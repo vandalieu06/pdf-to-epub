@@ -9,9 +9,13 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 - Specs cerradas: `01` web local, `02` logs, `03` anclaje de capítulos al título,
   `04` TOC original legible, `05` outline primero y mapeo de páginas, `06` headings por
   tipografía, `07` patrones de título, normalización y front matter, `08` jerarquía L2 de
-  capítulos anidados, `09` portada automática, `10` tablas-marco 1×2.
+  capítulos anidados, `09` portada automática, `10` tablas-marco 1×2, `11` filtro y
+  recuperación de imágenes.
+- Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
+  NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
+  Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
 - Último commit: ver `git log --oneline -5` (cada spec va en un commit).
-- Verificación: `uv run pytest` (**241 passed**) y `uv run ruff check .` (limpio).
+- Verificación: `uv run pytest` (**274 passed**) y `uv run ruff check .` (limpio).
 - Documentación autoritativa: `docs/arquitectura.md`, `docs/uso.md`, `docs/features.md`.
 - Portadas: desde la spec 09 la portada se elige con señales del PDF (páginas 1–3, área,
   aspecto, resolución, uniformidad, ocurrencia y texto). La matriz 09 regeneró en `output/`
@@ -134,14 +138,47 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   que aplanar no cambia el conteo de capítulos. El baseline inicial de 631–741 quedó
   contaminado por una edición concurrente de `clean.py`; la corrida final vio 288 marcos.
 
-### 11 — Filtro y recuperación de imágenes
+### 11 — Filtro y recuperación de imágenes (completada)
 
 - **Objetivo**: descartar imágenes casi uniformes (PNG 1848×3668), franjas vectoriales
   (aspecto >3, alto <300, >85 % blanco), tiras lilas de cabecera y miniaturas; recuperar
   desde el PDF las ilustraciones full-page que pdf2docx no emite.
-- **Casos**: Isekai 414–741 (imágenes inventadas), Harem Bandit (6 franjas + 21
-  ilustraciones), No Game No Life (5 lilas + grises), Tales 03 (16 full-page perdidas).
-- **Depende de**: 09.
+- **Implementación**: `core/image_filter.py` (`ImageStats`, `classify_furniture`,
+  `filter_assets`) con reglas `empty_frame` / `near_uniform` / `header_strip` / `strip`;
+  `core/docx/pages.py` (`page_groups`, compartido con `headings._pages`) y
+  `core/docx/recover.py` (una full-page por página, área ≥0.8, detrás del heading, ancho
+  90 %). En el pipeline: extract → apply → filter → recover → optimize → portada → split.
+  Contadores `images_filtered`, `images_recovered` e `images_recovery_skipped`.
+- **Resultado (matriz 14+3)**: Isekai 414–741 **5/2/2/3** (0 marcos, 525–630 con sus 72
+  tablas y −1,74 MB); NGNL 01 **17** (0 lilas; spine 7/7, la portadilla vacía se descarta),
+  NGNL 08 **14** (todas reales: no hay tira lila en ese libro); Tales 03 **16** (portada p1 +
+  15/15 full-page recuperadas una vez y en su capítulo; spine 9/8 por el front matter
+  implícito con la ilustración de p4); Harem 22 (0 franjas, 0 recuperadas, 1 capítulo);
+  Isekai 001–064 45 y Trench 92 sin pérdidas; `--keep-all-images` 41/0/0;
+  `--keep-docx-images` **43** (inventario DOCX, sin portada). **0 bytes inflados** en las
+  recuperadas (3.799.929 B = suma del PDF). Reportes: `reports/spec-11/run-01.md` y
+  `run-03.md`.
+- **Fuera de alcance**: las 160 tablas 1×1/1×2 de Harem (spec de tablas aparte).
+- **Casos**: Isekai 414–741 (imágenes inventadas), Harem Bandit (6 franjas + 22
+  ilustraciones), No Game No Life (tiras lilas), Tales 03 (15 full-page perdidas).
+- **Aprendizaje**: `std<8` no basta (los marcos de Isekai tienen `std` 27–38 por el borde
+  negro); la firma es fondo casi blanco + ≥1 Mpx + ausencia en el PDF. En 525–630 los
+  marcos son blancos (`white_frac` 0,91–0,94), pero en 414–473 son **gris 236**
+  (`white_frac` 0,10–0,16, `light_frac` 0,911–0,960, `mean_gray` 229–237): la regla final
+  es `white_frac ≥0.90` **o** (`light_frac ≥0.85` y `mean_gray ≥220`), con `light_frac` a
+  235 (no 225/230) y la cláusula `not in_pdf`, que salva Harem `img_0004`. El color lila
+  por media RGB da falsos positivos: hay que exigir geometría de tira y `std` bajo. No usar
+  “alto <300” ni miniatura por área: borran arte pequeño real del control. Una franja
+  inventada puede tener glifos (`std` 51) y colarse como arte; por eso `strip` también marca
+  banda ausente del PDF con relación ≥2.5 y alto ≤100 px (Tales 236×80). La recuperación
+  con área ≥0.8 solo aporta full-page reales; bajar a 0.6 metería 10 imágenes de Trench.
+  Además, python-docx deduplica partes de imagen idénticas: si el original ya está en el
+  DOCX, el `rel_id` se reutiliza y se perdería del cuerpo; por eso la recuperación compara
+  también el hash SHA-256 de los bytes, no solo `pdf_image.digest`. `run.add_picture` debe
+  recibir **ancho y alto explícitos** (alto = ancho × alto_px / ancho_px): con solo el ancho,
+  python-docx calcula la escala con la densidad JFIF y los JPEG de Tales p1/p4 (`horz_dpi=0`)
+  lanzan `ZeroDivisionError`; pasar ambos evita recomprimir y conserva el original.
+- **Depende de**: 09 (portada decidida antes de `split_chapters`).
 
 ### 12 — Reflujo geométrico
 
@@ -175,7 +212,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   versionan; el test puede saltarse si no están.
 - **Depende de**: todas. Útil antes de tocar `split`/`headings` de nuevo.
 
-## Problemas residuales por libro (estado tras 08)
+## Problemas residuales por libro (estado tras 11)
 
 | Libro | Estado | Pendiente |
 |---|---|---|
@@ -188,11 +225,11 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 | Descent C001–100 / C101–200 / C201–244 | 103/102, 102/101, 46/45; títulos `C1 -` | Nada |
 | Divine | 402/401; 400 títulos `Capítulo N: …` + `Sinopsis` | Escala/chunking (13) |
 | Trench Crusade | 43/43; sin duplicados ni fragmentos del siguiente | Portada renderizada de p1 (09); la ilustración de p9 sigue en el cuerpo; `Capitán Yüzba ş i` cosmético |
-| Isekai Nonbiri 414–741 | nav 61/52/107/112 (60/51/106/111); marcos 141/148/264/288 → 0 tablas; 72 tablas de datos intactas en 525–630 | 11 (imágenes) |
-| No Game No Life | NGNL01 8/7, NGNL08 7/6; outline agrupado resuelto | Jerarquía L2 “Parte N” (TOC anidado) |
+| Isekai Nonbiri 414–741 | 5/2/2/3 imágenes; nav 62/61, 53/52, 108/107, 113/112; 0 marcos; 72 tablas de datos intactas en 525–630 | Nada |
+| No Game No Life | NGNL01 17 imágenes, spine 7/7 (nav 7); NGNL08 14 imágenes, 7/6 (todas reales); outline agrupado resuelto | Jerarquía L2 “Parte N” (TOC anidado) |
 | Tales of Harem 01 | Párrafos gigantes | 12 |
-| Tales of Harem 03 | Portada real de p1 tomada del PDF (09); faltan 16 full-page | 11 |
-| Harem Bandit | 1 capítulo | 14 (títulos-imagen/folios), 11 |
+| Tales of Harem 03 | Portada p1 1270×1800; **16 imágenes** (15/15 full-page recuperadas); spine 9/8 (front matter implícito con la ilustración de p4) | Nada |
+| Harem Bandit | 1 capítulo; 22 imágenes (0 franjas); 160 tablas 1×1/1×2 | 14 (títulos-imagen/folios); tablas en spec aparte |
 | Sentouin | 54/53; `Volumen 01` fuera del nav | 14 (títulos-imagen) |
 | Assassin | 22/21; VIII/XIII recuperados | Limpieza de headers multilínea (spec nueva o extender 02) |
 | Haburare / Poison | 10/9 y 15/14, sin duplicados | Control; Poison: subentradas planas (L2) |
