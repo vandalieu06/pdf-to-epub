@@ -17,15 +17,37 @@ from .docx.images import apply_pdf_images, extract_images, optimize_images
 from .docx.recover import recover_full_page_images
 from .epub.builder import build_epub
 from .epub.split import resolve_split_mode, split_chapters
-from .errors import DocxStageError, EpubStageError, PdfStageError, ValidationError
+from .errors import (
+    ChapterValidationError,
+    DocxStageError,
+    EpubStageError,
+    PdfStageError,
+    ValidationError,
+)
 from .image_filter import filter_assets
 from .models import ConversionReport
 from .pdf.chapters import read_pdf_chapters
 from .pdf.headers_footers import clean_pdf
 from .pdf.images import PdfImage, extract_pdf_images
 from .pdf.inspect import read_metadata
+from .validate import ValidationReport, validate_chapters
 
 ProgressCallback = Callable[[str], None]
+
+
+def _validation_message(report: ValidationReport) -> str:
+    """Aggregate the first validation errors for the strict exception."""
+    parts = [
+        f"{issue.kind}: {issue.title or issue.detail}"
+        for issue in report.errors[:5]
+    ]
+    extra = len(report.errors) - len(parts)
+    suffix = f" (+{extra} more)" if extra > 0 else ""
+    return (
+        f"chapter validation failed ({len(report.errors)} errors): "
+        + "; ".join(parts)
+        + suffix
+    )
 
 
 def _validate(options: ConversionOptions) -> None:
@@ -253,6 +275,28 @@ def run(
     report.images_dropped = extraction.dropped
     report.images_embedded = len(extraction.assets)
     report.chapters = len(chapters)
+
+    validation = validate_chapters(
+        chapters,
+        pdf_chapters,
+        page_count=metadata.page_count,
+        ignored_pages=report.ignored_pages,
+        mode=split_mode,
+        allow_ignored_pages=options.allow_ignored_pages,
+    )
+    report.validation_errors = len(validation.errors)
+    report.validation_warnings = len(validation.warnings)
+    report.missing_chapters = [
+        issue.title
+        for issue in validation.issues
+        if issue.kind == "missing_chapter" and issue.title
+    ]
+    report.stub_chapters = list(validation.stub_titles)
+    report.chapter_number_gaps = [
+        issue.detail for issue in validation.issues if issue.kind == "number_gap"
+    ]
+    if options.strict_chapters and validation.errors:
+        raise ChapterValidationError(_validation_message(validation))
 
     # Stage 5: DOCX -> EPUB.
     try:

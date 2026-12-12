@@ -176,4 +176,9 @@ class ConversionReport:
     fallback_used: int = 0
     fallback_recovered: int = 0
     fallback_skipped: int = 0
+    validation_errors: int = 0
+    validation_warnings: int = 0
+    missing_chapters: list[str] = field(default_factory=list)
+    stub_chapters: list[str] = field(default_factory=list)
+    chapter_number_gaps: list[str] = field(default_factory=list)
     elapsed_s: float = 0.0

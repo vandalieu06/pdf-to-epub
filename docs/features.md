@@ -93,6 +93,14 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
 - **Jerarquía L2 conservadora**: un `Capítulo N` anidado como level 2 bajo otro capítulo se
   promueve a capítulo (DUAL 801–850); las `Parte N`, subpartes numeradas y relatos siguen
   fuera del troceado L1 hasta que exista un TOC anidado real.
+- **Validación de capítulos antes de publicar** (spec 13): `core/validate.py` compara los
+  capítulos con el outline (faltantes y extras), revisa numeración (huecos, duplicados,
+  orden), títulos duplicados, stubs (<200 chars sin imagen/tabla), capítulos vacíos, entradas
+  del nav sin fichero y páginas ignoradas. El reporte expone `validation_errors`/
+  `validation_warnings`, `missing_chapters`, `stub_chapters` y `chapter_number_gaps`; el
+  resumen muestra contadores y los primeros títulos. `--strict-chapters` bloquea con exit 7;
+  `--allow-ignored-pages` degrada las páginas perdidas a warning. No corrige ni cambia el
+  EPUB.
 - **Aviso de páginas ignoradas** por pdf2docx (`warning: pdf2docx ignored pages …`).
 - **Reparación de tablas falsas**: los word-grid de una fila (palabra por celda) se unen en
   un párrafo y los **marcos 1×2** de pdf2docx (primera celda con banner/icono, segunda con el
@@ -127,7 +135,8 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   `--cover` para fijarla. Con `--keep-docx-images` no se usan las imágenes del PDF, así que
   la portada automática solo puede salir de la página renderizada o de `--cover`.
 - La detección de cabeceras/pies, capítulos y el reflujo de párrafos son heurísticos; el
-  `.docx` intermedio está pensado para corregirlos a mano.
+  `.docx` intermedio está pensado para corregirlos a mano. La validación de la spec 13
+  evidencia los fallos (faltantes, huecos, stubs, páginas perdidas), pero no los corrige.
 - El reflujo geométrico depende de que el PDF tenga capa de texto y una columna; páginas de
   imagen o texto a varias columnas no se reconstruyen. Si un párrafo no casa con las líneas
   del PDF se deja intacto y se cuenta como `skipped`.

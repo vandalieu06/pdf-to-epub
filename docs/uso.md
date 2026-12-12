@@ -121,6 +121,29 @@ añade `N paragraphs recovered from reordered blocks` cuando recupera alguno.
 El índice original del PDF (puntos guía + número de página) también se separa en una
 entrada por línea antes del reflujo; `--no-format-toc` lo desactiva.
 
+## Validación de capítulos
+
+Antes de escribir el EPUB, la herramienta compara los capítulos detectados con el outline
+del PDF y revisa la numeración, los títulos y los cuerpos. Sirve para que una detección
+incompleta no pase desapercibida (por ejemplo, un libro de 1.551 páginas con 400 capítulos
+declarados pero solo 368 emitidos). No corrige nada: solo informa.
+
+- **Faltantes**: cada entrada del outline debe existir como capítulo. Si faltan pocos se
+  avisa; si faltan al menos el 3 % (mínimo 1) es error. También avisa si un capítulo del
+  EPUB no está en el outline (salvo el front matter, que no va al nav).
+- **Numeración**: con al menos 20 capítulos y un 80 % numerados, detecta huecos (error si
+  el hueco es un rango de hasta 5 números; warning si es mayor), duplicados y números fuera
+  de orden.
+- **Cuerpos**: un capítulo con menos de 200 caracteres y sin imágenes ni tablas es un
+  *stub* (warning); sin texto ni objetos es un capítulo vacío (error).
+- **Páginas perdidas**: si pdf2docx ignoró páginas, es un error por defecto; usa
+  `--allow-ignored-pages` para convertirlo en warning.
+
+El resumen muestra `N validation warnings` y `N validation errors` y, si hay errores, los
+primeros títulos afectados. Por defecto el EPUB **se escribe igualmente**; con
+`--strict-chapters` la conversión se detiene con **exit 7** y un mensaje con los primeros
+errores. La validación no cambia la detección de capítulos ni el contenido del EPUB.
+
 ## Tablas
 
 `pdf2docx` inventa tablas donde solo hay maquetación y la herramienta las deshace (desactivable
@@ -149,6 +172,8 @@ una fila y dos columnas con datos en ambas celdas y todas las de varias filas.
 | `--no-reflow` | No separa/une párrafos automáticamente (solo el reflujo textual) | refluye |
 | `--no-geometry-reflow` | No reconstruye párrafos con la geometría de líneas del PDF | reconstruye |
 | `--no-format-toc` | No separa el índice original en una entrada por línea | formatea |
+| `--strict-chapters` | Falla con exit 7 si la validación de capítulos detecta errores | solo avisa |
+| `--allow-ignored-pages` | Degrada las páginas ignoradas por pdf2docx a warning | error |
 | `--split-mode auto\|book\|webnovel` | Estrategia de capítulos: `book` para light novels (recupera títulos en imagen), `webnovel` para muchas entregas (descarta TOC/vacíos) | `auto` |
 | `--header-margin FLOAT\|auto` | Banda superior como fracción de la altura (`auto` = banda por defecto, 0.08) | `auto` (0.08) |
 | `--footer-margin FLOAT\|auto` | Banda inferior como fracción (`auto` = banda por defecto, 0.08) | `auto` (0.08) |
@@ -310,6 +335,7 @@ la red, añade una capa de acceso.
 | `4` | Error en la etapa DOCX |
 | `5` | Error al construir el EPUB |
 | `6` | Error de E/S |
+| `7` | Validación de capítulos fallida (`--strict-chapters`) |
 
 El subcomando `corpus` usa el código `1` cuando `--baseline` detecta diferencias (permite
 usarlo en CI manual); no falla por `missing`/`extra`.

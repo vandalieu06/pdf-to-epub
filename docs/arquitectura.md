@@ -422,6 +422,41 @@ párrafos nuevos por el mismo camino.
 
 `--no-reflow` lo desactiva; los contadores aparecen en el resumen.
 
+## Validación de capítulos (spec 0.3.0/13)
+
+`core/validate.py` (`validate_chapters`) corre en `pipeline.run` **después** de
+`split_chapters` (que ya aplica `normalize_chapters`) y **antes** de `build_epub`. No
+corrige ni reordena: solo emite `ChapterIssue(severity, kind, detail, title, number)` y un
+`ValidationReport(issues, checked_chapters, expected, missing_numbers, stub_titles,
+ignored_pages)` con `errors`/`warnings`/`ok`.
+
+- **Cobertura del outline** (solo `book` con `pdf_chapters`): cada entrada del PDF debe
+  tener un capítulo; el título se compara con `squash_text`, admitiendo un subtítulo
+  compuesto tras `:`/`-`. Faltantes → `missing_chapter`; capítulos fuera del outline y con
+  `in_toc=True` → `outline_mismatch` (warning). El umbral es
+  `missing >= max(1, ceil(0.03 * expected))`: por encima, error; por debajo, warning.
+- **Numeración**: con ≥20 capítulos y ≥80 % de títulos numerados (`chapter_number`) se
+  calcula `min..max`. Huecos contiguos de ≤5 números → `number_gap` (error; rangos mayores,
+  warning), duplicados → `number_duplicate` (warning) y un número menor que el anterior →
+  `number_order` (error). Los huecos van a `missing_numbers`.
+- **Títulos**: duplicados normalizados → `duplicate_title` (warning).
+- **Cuerpos**: texto del capítulo (sin `<h1>`, sin etiquetas) <200 chars y sin `<img>`/`<table>`
+  → `stub` (warning); sin texto ni objetos → `empty_chapter` (error).
+- **Estructura**: toda entrada del nav (`in_toc=True`) debe tener un `chapter_NNNN.xhtml`;
+  si no, `nav_missing_file` (error). El front matter implícito queda fuera del nav
+  (`in_toc=False`), como ya hace `split_chapters`.
+- **Detección**: sin outline y con ≥50 páginas y un solo capítulo → `outline_mismatch`
+  (warning; Harem Bandit).
+- **Páginas ignoradas**: `ignored_pages` no vacío → `ignored_pages` (error); con
+  `--allow-ignored-pages`, warning.
+
+`ConversionReport` expone `validation_errors`, `validation_warnings`, `missing_chapters`,
+`stub_chapters` y `chapter_number_gaps`; el resumen del CLI muestra los contadores y, si hay
+errores, los primeros 5 títulos afectados. Con `--strict-chapters` cualquier error lanza
+`ChapterValidationError` (exit 7); sin el flag el EPUB se escribe igual y solo se avisa. La
+web pasa los dos flags por `ConversionOptions` sin UI nueva. El troceo/fusión de libros
+largos queda para la spec 17.
+
 ## Web local (spec 0.3.0/01)
 
 La web es una capa opcional sobre el mismo pipeline. No duplica etapas: llama a

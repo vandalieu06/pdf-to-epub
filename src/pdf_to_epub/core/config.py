@@ -28,6 +28,8 @@ class ConversionOptions(BaseModel):
     geometry_reflow: bool = True
     format_toc: bool = True
     split_mode: SplitMode = "auto"
+    strict_chapters: bool = False
+    allow_ignored_pages: bool = False
 
     title: str | None = None
     author: str | None = None

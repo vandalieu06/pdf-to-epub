@@ -41,6 +41,8 @@ class UploadSettings:
     image_quality: int = 85
     keep_intermediate: bool = False
     overwrite: bool = False
+    strict_chapters: bool = False
+    allow_ignored_pages: bool = False
 
 
 @dataclass(slots=True)
@@ -300,6 +302,8 @@ class JobManager:
             keep_intermediate=job.settings.keep_intermediate,
             split_mode=job.settings.split_mode,
             image_quality=job.settings.image_quality,
+            strict_chapters=job.settings.strict_chapters,
+            allow_ignored_pages=job.settings.allow_ignored_pages,
         )
         logger.info("start job=%s file=%s", job.id, job.filename)
 

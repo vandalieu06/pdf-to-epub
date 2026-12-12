@@ -13,8 +13,8 @@ from docx.enum.section import WD_SECTION
 from ebooklib import epub
 
 from pdf_to_epub.core.config import ConversionOptions
-from pdf_to_epub.core.errors import ValidationError
-from pdf_to_epub.core.models import DocxCleanReport, PdfChapterStart
+from pdf_to_epub.core.errors import ChapterValidationError, ValidationError
+from pdf_to_epub.core.models import Chapter, DocxCleanReport, PdfChapterStart
 from pdf_to_epub.core.pdf.images import PdfImage
 from pdf_to_epub.core.pipeline import run
 from tests.conftest import (
@@ -580,3 +580,76 @@ def test_geometry_reflow_uses_the_clean_pdf_and_reports_counters(
     assert report.fallback_used == 3
     assert report.fallback_recovered == 2
     assert report.fallback_skipped == 1
+
+
+def _outline_three() -> list[PdfChapterStart]:
+    return [
+        PdfChapterStart(page=1, title="Capítulo 1"),
+        PdfChapterStart(page=2, title="Capítulo 2"),
+        PdfChapterStart(page=3, title="Capítulo 3"),
+    ]
+
+
+def _chapters_with_missing_and_stub() -> list[Chapter]:
+    return [
+        Chapter(
+            title="Capítulo 1",
+            html="<h1>Capítulo 1</h1><p>" + "x" * 100 + "</p>",
+            file_name="chapter_0000.xhtml",
+        ),
+        Chapter(
+            title="Capítulo 3",
+            html="<h1>Capítulo 3</h1><p>" + "x" * 300 + "</p>",
+            file_name="chapter_0001.xhtml",
+        ),
+    ]
+
+
+def test_validation_report_counts_missing_and_stub(
+    tmp_path: Path, repeated_pdf: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "pdf_to_epub.core.pipeline.split_chapters",
+        lambda *args, **kwargs: _chapters_with_missing_and_stub(),
+    )
+    monkeypatch.setattr(
+        "pdf_to_epub.core.pipeline.read_pdf_chapters",
+        lambda *args, **kwargs: _outline_three(),
+    )
+    output = tmp_path / "book.epub"
+    options = ConversionOptions(
+        input_pdf=repeated_pdf,
+        output_epub=output,
+        workdir=tmp_path / "work",
+    )
+
+    report = run(options)
+
+    assert output.exists()
+    assert report.validation_errors >= 1
+    assert report.validation_warnings >= 1
+    assert "Capítulo 2" in report.missing_chapters
+    assert "Capítulo 1" in report.stub_chapters
+    assert report.chapter_number_gaps == []
+
+
+def test_strict_chapters_raises_validation_error(
+    tmp_path: Path, repeated_pdf: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "pdf_to_epub.core.pipeline.split_chapters",
+        lambda *args, **kwargs: _chapters_with_missing_and_stub(),
+    )
+    monkeypatch.setattr(
+        "pdf_to_epub.core.pipeline.read_pdf_chapters",
+        lambda *args, **kwargs: _outline_three(),
+    )
+    options = ConversionOptions(
+        input_pdf=repeated_pdf,
+        output_epub=tmp_path / "book.epub",
+        workdir=tmp_path / "work",
+        strict_chapters=True,
+    )
+
+    with pytest.raises(ChapterValidationError):
+        run(options)

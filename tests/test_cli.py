@@ -6,7 +6,12 @@ from typer.testing import CliRunner
 
 from pdf_to_epub import __version__
 from pdf_to_epub.cli import app
-from pdf_to_epub.core.errors import DocxStageError, EpubStageError, PdfStageError
+from pdf_to_epub.core.errors import (
+    ChapterValidationError,
+    DocxStageError,
+    EpubStageError,
+    PdfStageError,
+)
 from pdf_to_epub.core.models import ConversionReport
 
 runner = CliRunner()
@@ -213,6 +218,67 @@ def test_summary_reports_fallback_recovered(tmp_path: Path, monkeypatch) -> None
     assert result.exit_code == 0
     summary = " ".join(result.stdout.split())
     assert "7 paragraphs recovered from reordered blocks" in summary
+
+
+def test_chapter_validation_flags_reach_conversion(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    pdf = tmp_path / "in.pdf"
+    pdf.write_bytes(b"%PDF-1.4")
+    captured: dict[str, object] = {}
+
+    def fake_run(options, *, progress=None):  # type: ignore[no-untyped-def]
+        captured["strict_chapters"] = options.strict_chapters
+        captured["allow_ignored_pages"] = options.allow_ignored_pages
+        return _fake_report(options.input_pdf, tmp_path / "out.epub")
+
+    monkeypatch.setattr("pdf_to_epub.cli.run", fake_run)
+    result = runner.invoke(
+        app,
+        [
+            "convert",
+            str(pdf),
+            "--strict-chapters",
+            "--allow-ignored-pages",
+        ],
+    )
+    assert result.exit_code == 0
+    assert captured == {
+        "strict_chapters": True,
+        "allow_ignored_pages": True,
+    }
+
+
+def test_exit_code_7_for_chapter_validation(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    pdf = tmp_path / "in.pdf"
+    pdf.write_bytes(b"%PDF-1.4")
+    monkeypatch.setattr(
+        "pdf_to_epub.cli.run",
+        _raising(ChapterValidationError("chapter validation failed")),
+    )
+
+    result = runner.invoke(app, ["convert", str(pdf), "--strict-chapters"])
+
+    assert result.exit_code == 7
+
+
+def test_summary_reports_chapter_validation(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    pdf = tmp_path / "in.pdf"
+    pdf.write_bytes(b"%PDF-1.4")
+
+    def fake_run(options, *, progress=None):  # type: ignore[no-untyped-def]
+        report = _fake_report(options.input_pdf, tmp_path / "out.epub")
+        report.validation_errors = 2
+        report.validation_warnings = 3
+        report.missing_chapters = ["Capítulo 2", "Capítulo 3"]
+        report.stub_chapters = ["Capítulo 5"]
+        return report
+
+    monkeypatch.setattr("pdf_to_epub.cli.run", fake_run)
+    result = runner.invoke(app, ["convert", str(pdf)])
+    assert result.exit_code == 0
+    summary = " ".join(result.stdout.split())
+    assert "3 validation warnings" in summary
+    assert "2 validation errors" in summary
+    assert "Capítulo 2, Capítulo 3, Capítulo 5" in summary
 
 
 def test_warns_about_ignored_pages(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]

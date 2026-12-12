@@ -14,6 +14,7 @@ from . import __version__
 from .core.config import ConversionOptions
 from .core.corpus import measure_corpus
 from .core.errors import (
+    ChapterValidationError,
     DocxStageError,
     EpubStageError,
     PdfStageError,
@@ -36,6 +37,7 @@ _EXIT_CODES: dict[type[PipelineError], int] = {
     PdfStageError: 3,
     DocxStageError: 4,
     EpubStageError: 5,
+    ChapterValidationError: 7,
 }
 
 
@@ -105,6 +107,16 @@ def convert(
     no_format_toc: bool = typer.Option(
         False, "--no-format-toc", help="Do not split the original TOC into lines."
     ),
+    strict_chapters: bool = typer.Option(
+        False,
+        "--strict-chapters",
+        help="Fail with exit code 7 on chapter validation errors.",
+    ),
+    allow_ignored_pages: bool = typer.Option(
+        False,
+        "--allow-ignored-pages",
+        help="Treat pdf2docx ignored pages as a warning instead of an error.",
+    ),
     split_mode: str = typer.Option(
         "auto",
         "--split-mode",
@@ -160,6 +172,8 @@ def convert(
         reflow_paragraphs=not no_reflow,
         geometry_reflow=not no_geometry_reflow,
         format_toc=not no_format_toc,
+        strict_chapters=strict_chapters,
+        allow_ignored_pages=allow_ignored_pages,
         split_mode=split_mode,
         header_margin=_parse_margin(header_margin, "--header-margin"),
         footer_margin=_parse_margin(footer_margin, "--footer-margin"),
@@ -224,8 +238,28 @@ def convert(
         parts.append(
             f"{report.fallback_recovered} paragraphs recovered from reordered blocks"
         )
+    if report.validation_warnings:
+        parts.append(f"{report.validation_warnings} validation warnings")
+    if report.validation_errors:
+        parts.append(f"{report.validation_errors} validation errors")
     parts.append(f"{report.elapsed_s:.1f}s")
     console.print(" · ".join(parts))
+
+    if report.validation_errors:
+        affected = list(
+            dict.fromkeys(
+                [
+                    *report.missing_chapters,
+                    *report.stub_chapters,
+                    *report.chapter_number_gaps,
+                ]
+            )
+        )
+        if affected:
+            console.print(
+                "[yellow]chapter validation:[/yellow] "
+                + ", ".join(affected[:5])
+            )
 
     if report.ignored_pages:
         pages = ", ".join(str(page) for page in report.ignored_pages)

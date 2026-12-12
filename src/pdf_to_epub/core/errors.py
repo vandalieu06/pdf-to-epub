@@ -21,3 +21,7 @@ class DocxStageError(PipelineError):
 
 class EpubStageError(PipelineError):
     """Failure while building the EPUB (exit code 4)."""
+
+
+class ChapterValidationError(PipelineError):
+    """Chapter validation failed under --strict-chapters (exit code 7)."""

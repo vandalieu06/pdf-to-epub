@@ -10,8 +10,9 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   `04` TOC original legible, `05` outline primero y mapeo de páginas, `06` headings por
   tipografía, `07` patrones de título, normalización y front matter, `08` jerarquía L2 de
   capítulos anidados, `09` portada automática, `10` tablas-marco 1×2, `11` filtro y
-  recuperación de imágenes, `12` reflujo geométrico, `15` corpus de regresión, `16` anclaje
-  por frontera para párrafos reordenados.
+  recuperación de imágenes, `12` reflujo geométrico, `13` validación de capítulos, `15`
+  corpus de regresión, `16` anclaje por frontera para párrafos reordenados. El **chunking**
+  queda diferido a la spec `17`.
 - Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
   NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
   Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
@@ -20,8 +21,16 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   −0,66 %, Trench 0 %; `--no-geometry-reflow` 707, `--no-reflow` 2.346; corpus slow 56
   pares / 0 diffs.
 - Resultado 15: CLI `corpus` + test lento opt-in; baseline actual **56 pares / 0 missing /
-  15 extra** (204.820 B, sha256 `de2fc489…`, regenerado por la 16), **0 diffs** y
+  15 extra** (204.820 B, sha256 `81a7a381…`, reconciliado en la 13), **0 diffs** y
   **0 invariantes**; Sentouin exento solo en duplicados (35, pendiente de la spec 14).
+- Resultado 13 (validación): `core/validate.py` valida cobertura de outline, numeración,
+  títulos, stubs/vacíos, nav y `ignored_pages` antes de escribir el EPUB. Divine **400
+  numerados / 0 missing / 0 gaps / 0 errores** y `--strict-chapters` exit 0 (231 s; normal
+  236,6 s, 1.551 p); Harem 1 capítulo + warning y EPUB escrito; DUAL 801–850 contiguo con
+  `Capítulo 826`; Myst/Isekai/Tales 0 errores (Myst 1 stub real). `--strict-chapters` →
+  exit 7 y `--allow-ignored-pages` cubiertos por tests. Corpus reconciliado: 8 diffs de
+  Divine/Harem/DUAL explicados por 12/16, `long_paragraphs` sin subir, baseline 204.820 B
+  sha `81a7a381…`, slow 0 diffs/0 invariantes. El **chunking** pasa a la spec 17.
 - Resultado 16 (anclaje por frontera): Tales 01 **2.561 → 3.015** párrafos (**35 → 16**
   largos, chars −0,16 %, nav 8); **38/63** párrafos recuperados (`fallback_recovered`), +552
   cortes y 25 skipped. Replay **151 párrafos / 2.105 cortes** exactos y texto squash idéntico
@@ -30,7 +39,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   **707** exactos y `--no-reflow` **2.898/25**. Matriz 9 jobs en 149,7 s; corpus/slow 0
   diffs y 0 invariantes.
 - Último commit: ver `git log --oneline -5` (cada spec va en un commit).
-- Verificación: `uv run pytest` (**319 passed, 1 skipped**) y `uv run ruff check .` (limpio).
+- Verificación: `uv run pytest` (**336 passed, 1 skipped**) y `uv run ruff check .` (limpio).
 - Documentación autoritativa: `docs/arquitectura.md`, `docs/uso.md`, `docs/features.md`.
 - Portadas: desde la spec 09 la portada se elige con señales del PDF (páginas 1–3, área,
   aspecto, resolución, uniformidad, ocurrencia y texto). La matriz 09 regeneró en `output/`
@@ -230,14 +239,35 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   realmente insertados, no los candidatos.
 - **Depende de**: 06/07/08 para no mezclar títulos; 11 para `page_groups`.
 
-### 13 — Validación y chunking de libros largos
+### 13 — Validación de capítulos antes de publicar (completada)
 
-- **Objetivo**: validar cobertura/orden/duplicados/stubs antes de publicar; avisar o
-  bloquear si faltan capítulos. Para >1.200 páginas o >250 capítulos, trocear por rangos y
-  fusionar EPUB/nav.
-- **Casos**: Divine (368 reportados vs 400; 24 stubs del índice; 56 fusionados), Harem
-  (185 p, 1 capítulo), cualquier TOC con saltos.
-- **Depende de**: 06/07/08. **No** es solo longitud: Divine es corrupción silenciosa.
+- **Objetivo**: detectar antes de escribir el EPUB que faltan capítulos, que la numeración
+  tiene saltos/duplicados, que hay stubs o que pdf2docx ignoró páginas; avisar siempre y
+  bloquear con `--strict-chapters`.
+- **Implementación**: `core/validate.py` (`ChapterIssue`, `ValidationReport`,
+  `validate_chapters`) valida cobertura de outline con `squash_text` (umbral
+  `missing >= max(1, ceil(0.03 * expected))`), numeración (≥20 capítulos y ≥80 % numerados;
+  huecos de ≤5 error, mayores warning; duplicados; orden), títulos duplicados, stubs
+  (<200 chars sin imagen/tabla), capítulos vacíos, entradas del nav sin `chapter_*.xhtml`,
+  `ignored_pages` y el caso de 1 capítulo en un libro de ≥50 páginas. El pipeline valida tras
+  `split_chapters` y antes de `build_epub`; `ConversionReport` gana `validation_errors`,
+  `validation_warnings`, `missing_chapters`, `stub_chapters` y `chapter_number_gaps`. CLI:
+  contadores + primeros títulos; `--strict-chapters` → `ChapterValidationError` exit 7;
+  `--allow-ignored-pages` degrada páginas perdidas a warning. Web pasa los flags por
+  `ConversionOptions` sin UI nueva.
+- **Resultado (run-02)**: Divine **400 numerados (1–400), 0 missing/gaps/errores** y strict
+  exit 0 (231 s strict; normal 236,6 s, 1.551 p); Harem 1 capítulo + warning y EPUB escrito;
+  DUAL 801–850 contiguo con `Capítulo 826`; Myst/Isekai/Tales 0 errores (Myst 1 stub real).
+  Corpus reconciliado: 8 diffs de Divine/Harem/DUAL explicados por 12/16, `long_paragraphs`
+  sin subir, 55/56 sin duplicados (Sentouin exento), baseline 204.820 B sha `81a7a381…`,
+  slow 0 diffs/0 invariantes. Reporte: `reports/spec-13/run-02.md`.
+- **Aprendizaje**: validar **antes** de publicar convierte la corrupción silenciosa en un
+  mensaje accionable. El umbral 3 % distingue faltar 1 capítulo (warning) de Divine 8 %
+  (error); un hueco contiguo de ≤5 números es error y uno mayor warning. `ignored_pages` es
+  error por defecto (contenido perdido) y el flag existe para corpus donde se acepta.
+  Strict es opt-in para no romper conversiones. El troceo se separa: la validación deja los
+  contadores que necesitará la spec 17.
+- **Depende de**: 06/07/08 (detección) y 15 (corpus).
 
 ### 14 — Títulos-imagen y folios
 
@@ -309,6 +339,17 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   debe activarse en controles: con `fallback_recovered=0` el resultado es idéntico.
 - **Depende de**: 12 (`protected`, regla B y ventana) y 11 (`page_groups`).
 
+### 17 — Chunking y fusión de libros largos (pendiente)
+
+- **Objetivo**: para >1.200 páginas o >250 capítulos, trocear por rangos, convertir cada
+  parte y fusionar EPUB/nav conservando imágenes, OPF, numeración y TOC. La spec 13 ya deja
+  la validación por parte y los contadores (`validation_errors/warnings`, `missing_chapters`,
+  `stub_chapters`, `chapter_number_gaps`).
+- **Casos**: Divine (1.551 p, 400 capítulos) es el primero; cualquier libro que supere los
+  umbrales.
+- **Depende de**: 13 (validación) y 15 (corpus para medir la fusión). Es un cambio distinto
+  del validador: renumerar y recomponer el OPF/nav tiene su propio riesgo.
+
 ## Problemas residuales por libro (estado tras 16)
 
 | Libro | Estado | Pendiente |
@@ -320,7 +361,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 | Volumen World Project | 9/8, incluye `Personajes` y `Cortesía` | Nada |
 | Incubus | 48/47, TOC completo, sin duplicados | Numeración corrupta del PDF; no tocar |
 | Descent C001–100 / C101–200 / C201–244 | 103/102, 102/101, 46/45; títulos `C1 -` | Nada |
-| Divine | 402/401; 400 títulos `Capítulo N: …` + `Sinopsis` | Escala/chunking (13) |
+| Divine | 402/401; 400 títulos `Capítulo N: …` + `Sinopsis`; validación 400/0 missing/0 gaps | Escala/chunking (17) |
 | Trench Crusade | 43/43; sin duplicados ni fragmentos del siguiente | Portada renderizada de p1 (09); la ilustración de p9 sigue en el cuerpo; `Capitán Yüzba ş i` cosmético |
 | Isekai Nonbiri 414–741 | 5/2/2/3 imágenes; nav 62/61, 53/52, 108/107, 113/112; 0 marcos; 72 tablas de datos intactas en 525–630 | Nada |
 | No Game No Life | NGNL01 17 imágenes, spine 7/7 (nav 7); NGNL08 14 imágenes, 7/6 (todas reales); outline agrupado resuelto | Jerarquía L2 “Parte N” (TOC anidado) |
@@ -336,31 +377,33 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 
 ## Entorno multiagente (sesión nueva)
 
-- Abre **herdr-app** en el space `pdf-to-epub`.
-- Tabs y agentes asignados:
-  - `main` → `sdd-planner` (orquesta, escribe/actualiza specs).
-  - `coder` → `sdd-coder` (implementa la spec aprobada, tests, docs y commit único).
-  - `tests` → `sdd-tester` (matriz, conversiones, reportes; no edita fuente ni hace git).
-- Si falta una tab, créala con folder explícito y sin robar el foco:
+- Arranque automático:
   ```bash
-  herdr-app do tab.new --name coder \
-    --folder /Users/jhonnyc/Dev/projects/tools-novel/pdf-to-epub \
-    --argv '["opencode"]' --focus false
+  cd /Users/jhonnyc/Dev/projects/tools-novel/pdf-to-epub
+  sdd-bootstrap   # crea/reutiliza main, coder y tests con su agente
+  sdd-status      # rol, tab, terminal, contexto y estado
   ```
-  (igual para `tests`; si la tab ya existe, reutilízala). Después selecciona el agente con
-  **shift+tab** en el menú de agentes de OpenCode.
+  No uses `shift+tab`: `sdd-launch` crea la sesión con `sdd-planner`/`sdd-coder`/
+  `sdd-tester` y abre la TUI en ella. Si una tab existe pero está en otro `cwd`,
+  `sdd-bootstrap` avisa y crea un slot nuevo (`main-2`); no la reutilices a ciegas.
 - En `main`: pide el **preflight SDD** (`AGENTS.md`, `TODO.md`, `docs/arquitectura.md`,
   `reports/index.md`, último `reports/spec-NN/run-MM.md`; `git status` y
   `git log --oneline -5`; baseline de tests/lint al tester; siguiente spec `proposed`).
 - El planner despacha `coder`/`tests` con `hc send` y recoge con `hc wait`/`hc read`.
-  `coder` y `tests` reportan a `main` (estado + ruta + resumen ≤15 líneas), pasando su
-  `$HC_TERMINAL_ID` en la tarea.
-- Si una tab pierde contexto: reiníciala y pídele leer `reports/spec-NN/run-MM.md` y
-  `reports/index.md` antes de continuar.
+  `coder` y `tests` reportan a `main` (estado + ruta + resumen ≤15 líneas + `Contexto: NN%`),
+  pasando su `$HC_TERMINAL_ID` en la tarea.
+- Contexto y relevo: 55 % aviso, 65 % rotación, 75 % crítico. Al 65 %, el worker escribe
+  `reports/handoffs/<spec>-<rol>-NN.md` y reporta `ROTAR`; el planner ejecuta
+  `sdd-rotate <rol>`. Si el planner llega al umbral, escribe
+  `reports/handoffs/planner-NN.md` y rota a `main-2`; la vieja queda dormida como
+  `main-old`. La tab vieja se cierra al cerrar la spec.
 - Cierre: **un commit por spec**, con asunto + cuerpo breve (qué cambió, por qué y qué se
   verificó); spec + código + tests + docs + TODO + changelog en el mismo commit.
 - Detalle del método en la skill global `sdd-multiagent`
-  (`references/herdr-test-tab.md`, `references/session-bootstrap.md`).
+  (`references/hc-launcher.md`, `references/context-rotation.md`,
+  `references/session-bootstrap.md`).
+- Guía de uso paso a paso (fuera del repo):
+  `/Users/jhonnyc/Dev/docs/guia-multiagente.md`.
 
 ## Cómo retomar en una sesión nueva
 
