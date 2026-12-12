@@ -5,6 +5,8 @@ from pathlib import Path
 from docx import Document
 
 from pdf_to_epub.core.docx.clean import clean_document
+from pdf_to_epub.core.docx.geometry import GeometryReport
+from pdf_to_epub.core.models import ReflowReport
 from tests.conftest import make_frame_table_docx
 
 
@@ -191,3 +193,94 @@ def test_keep_tables_option_preserves_the_frame(tmp_path: Path) -> None:
     document = Document(str(path))
     assert len(document.tables) == 1
     assert "Capítulo 2: La puerta" not in [p.text for p in document.paragraphs]
+
+
+def test_clean_runs_geometry_after_toc_and_before_reflow(
+    tmp_path: Path, monkeypatch
+) -> None:  # type: ignore[no-untyped-def]
+    document = Document()
+    document.add_paragraph("Body.")
+    path = tmp_path / "order.docx"
+    document.save(str(path))
+    calls: list[str] = []
+
+    def fake_tables(document):  # type: ignore[no-untyped-def]
+        calls.append("tables")
+        return 0
+
+    def fake_toc(document):  # type: ignore[no-untyped-def]
+        calls.append("toc")
+        return 0
+
+    def fake_geometry(document, pdf_path):  # type: ignore[no-untyped-def]
+        calls.append("geometry")
+        return GeometryReport(created_paragraphs=3, skipped_unmapped=1)
+
+    def fake_reflow(document, protected=None):  # type: ignore[no-untyped-def]
+        calls.append("reflow")
+        return ReflowReport()
+
+    monkeypatch.setattr(
+        "pdf_to_epub.core.docx.clean.repair_false_tables", fake_tables
+    )
+    monkeypatch.setattr(
+        "pdf_to_epub.core.docx.clean.format_toc_paragraphs", fake_toc
+    )
+    monkeypatch.setattr(
+        "pdf_to_epub.core.docx.clean._geometry_reflow", fake_geometry
+    )
+    monkeypatch.setattr(
+        "pdf_to_epub.core.docx.clean.reflow_document", fake_reflow
+    )
+
+    report = clean_document(path, pdf_path=tmp_path / "source.pdf")
+
+    assert calls == ["tables", "toc", "geometry", "reflow"]
+    assert report.geometry_splits == 3
+    assert report.geometry_skipped == 1
+
+
+def test_clean_without_pdf_path_skips_geometry(
+    tmp_path: Path, monkeypatch
+) -> None:  # type: ignore[no-untyped-def]
+    document = Document()
+    document.add_paragraph("Body.")
+    path = tmp_path / "no-pdf.docx"
+    document.save(str(path))
+    called: list[str] = []
+
+    def fake_geometry(document, pdf_path):  # type: ignore[no-untyped-def]
+        called.append("geometry")
+        return GeometryReport()
+
+    monkeypatch.setattr(
+        "pdf_to_epub.core.docx.clean._geometry_reflow", fake_geometry
+    )
+
+    report = clean_document(path, reflow=False)
+
+    assert called == []
+    assert report.geometry_splits == 0
+
+
+def test_clean_can_disable_geometry(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    document = Document()
+    document.add_paragraph("Body.")
+    path = tmp_path / "disabled.docx"
+    document.save(str(path))
+    called: list[str] = []
+
+    def fake_geometry(document, pdf_path):  # type: ignore[no-untyped-def]
+        called.append("geometry")
+        return GeometryReport()
+
+    monkeypatch.setattr(
+        "pdf_to_epub.core.docx.clean._geometry_reflow", fake_geometry
+    )
+
+    report = clean_document(
+        path, pdf_path=tmp_path / "source.pdf", geometry_reflow=False, reflow=False
+    )
+
+    assert called == []
+    assert report.geometry_splits == 0

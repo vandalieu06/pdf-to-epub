@@ -19,6 +19,7 @@ from docx.oxml.ns import qn
 
 from ..models import DocxCleanReport
 from ..text import is_page_number, normalize_text
+from .geometry import geometry_reflow as _geometry_reflow
 from .reflow import reflow_document
 from .toc import format_toc_paragraphs
 
@@ -171,6 +172,8 @@ def clean_document(
     repair_tables: bool = True,
     format_toc: bool = True,
     reflow: bool = True,
+    pdf_path: Path | None = None,
+    geometry_reflow: bool = True,
     progress: Callable[[str], None] | None = None,
 ) -> DocxCleanReport:
     """Clean headers/footers, stray page numbers, false tables and paragraphs in-place."""
@@ -202,8 +205,16 @@ def clean_document(
     if format_toc:
         report.formatted_toc_entries = format_toc_paragraphs(document)
 
+    if geometry_reflow and pdf_path is not None:
+        geometry_report = _geometry_reflow(document, pdf_path)
+        report.geometry_splits = geometry_report.created_paragraphs
+        report.geometry_skipped = geometry_report.skipped_unmapped
+        protected = set(geometry_report.protected)
+    else:
+        protected = set()
+
     if reflow:
-        reflow_report = reflow_document(document)
+        reflow_report = reflow_document(document, protected=protected)
         report.split_paragraphs = reflow_report.split_paragraphs
         report.merged_paragraphs = reflow_report.merged_paragraphs
 

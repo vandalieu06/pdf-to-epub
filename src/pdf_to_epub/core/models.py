@@ -125,6 +125,8 @@ class DocxCleanReport:
     formatted_toc_entries: int = 0
     split_paragraphs: int = 0
     merged_paragraphs: int = 0
+    geometry_splits: int = 0
+    geometry_skipped: int = 0
 
 
 @dataclass(slots=True)
@@ -166,4 +168,6 @@ class ConversionReport:
     formatted_toc_entries: int = 0
     split_paragraphs: int = 0
     merged_paragraphs: int = 0
+    geometry_splits: int = 0
+    geometry_skipped: int = 0
     elapsed_s: float = 0.0

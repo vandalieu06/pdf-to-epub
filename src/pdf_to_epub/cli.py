@@ -97,6 +97,11 @@ def convert(
     no_reflow: bool = typer.Option(
         False, "--no-reflow", help="Do not split/merge paragraphs."
     ),
+    no_geometry_reflow: bool = typer.Option(
+        False,
+        "--no-geometry-reflow",
+        help="Do not rebuild paragraphs from the PDF line geometry.",
+    ),
     no_format_toc: bool = typer.Option(
         False, "--no-format-toc", help="Do not split the original TOC into lines."
     ),
@@ -153,6 +158,7 @@ def convert(
         clean_headers_footers=not no_clean,
         keep_tables=keep_tables,
         reflow_paragraphs=not no_reflow,
+        geometry_reflow=not no_geometry_reflow,
         format_toc=not no_format_toc,
         split_mode=split_mode,
         header_margin=_parse_margin(header_margin, "--header-margin"),
@@ -209,6 +215,10 @@ def convert(
         parts.append(
             f"{report.split_paragraphs} paragraphs split, "
             f"{report.merged_paragraphs} merged"
+        )
+    if report.geometry_splits:
+        parts.append(
+            f"{report.geometry_splits} paragraphs rebuilt from PDF geometry"
         )
     parts.append(f"{report.elapsed_s:.1f}s")
     console.print(" · ".join(parts))

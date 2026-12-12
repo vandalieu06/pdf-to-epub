@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import copy
 import re
+from typing import Any
 
 from docx import Document
 from docx.oxml import OxmlElement
@@ -331,11 +332,12 @@ def _skippable(paragraph: Paragraph) -> bool:
     return _is_heading(paragraph) or _has_image(paragraph)
 
 
-def _merge_continuations(document: Document) -> int:
+def _merge_continuations(document: Document, protected: set[Any]) -> int:
     """Merge a paragraph into the next non-empty paragraph when it continues it.
 
     Empty paragraphs between the two are removed; headings and paragraphs with images
-    act as barriers. A single forward pass keeps this linear.
+    act as barriers. A single forward pass keeps this linear. `protected` paragraphs
+    (created by the geometric reflow) never merge with a neighbour.
     """
     merged = 0
     paragraphs = document.paragraphs
@@ -360,6 +362,9 @@ def _merge_continuations(document: Document) -> int:
         if _skippable(current):
             index = look
             continue
+        if previous._p in protected or current._p in protected:
+            index += 1
+            continue
         if _has_section_break(previous) or _has_section_break(current):
             index += 1
             continue
@@ -374,8 +379,14 @@ def _merge_continuations(document: Document) -> int:
     return merged
 
 
-def reflow_document(document: Document) -> ReflowReport:
-    """Split dialogue breaks and merge page-break continuations."""
+def reflow_document(
+    document: Document, *, protected: set[Any] | None = None
+) -> ReflowReport:
+    """Split dialogue breaks and merge page-break continuations.
+
+    Paragraphs in `protected` (the ones created by the geometric reflow) are never
+    merged with a neighbour, so the textual pass cannot undo a geometric cut.
+    """
     report = ReflowReport()
 
     for paragraph in list(document.paragraphs):
@@ -390,5 +401,7 @@ def reflow_document(document: Document) -> ReflowReport:
         created = _split_quote_paragraph(paragraph._p)
         report.split_paragraphs += max(0, created - 1)
 
-    report.merged_paragraphs = _merge_continuations(document)
+    report.merged_paragraphs = _merge_continuations(
+        document, protected if protected is not None else set()
+    )
     return report

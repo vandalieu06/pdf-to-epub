@@ -103,6 +103,12 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
 - **Reflujo de párrafos**: separa diálogos que `pdf2docx` había pegado con saltos de línea o
   en la misma línea (comilla de cierre + comilla de apertura) y une frases cortadas por
   saltos de página; `--no-reflow` lo desactiva.
+- **Reflujo geométrico** (spec 12): reconstruye párrafos que pdf2docx unió midiendo el hueco
+  hasta el margen derecho de cada página (`p95(x1)`), con veto de frases partidas y mapeo
+  tolerante a erratas en una ventana de páginas vecinas; no toca capítulos, imágenes, tablas
+  ni TOC. Solo actúa en cuerpos >250 chars y se puede desactivar con
+  `--no-geometry-reflow`. Contadores `geometry_splits`/`geometry_skipped` en el reporte y el
+  resumen.
 - **Manejo de errores** con códigos de salida documentados (1-6).
 
 ## Limitaciones
@@ -114,6 +120,9 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   la portada automática solo puede salir de la página renderizada o de `--cover`.
 - La detección de cabeceras/pies, capítulos y el reflujo de párrafos son heurísticos; el
   `.docx` intermedio está pensado para corregirlos a mano.
+- El reflujo geométrico depende de que el PDF tenga capa de texto y una columna; páginas de
+  imagen o texto a varias columnas no se reconstruyen. Si un párrafo no casa con las líneas
+  del PDF se deja intacto y se cuenta como `skipped`.
 - El filtro de imágenes y la recuperación full-page son heurísticos (blancos, desviación,
   geometría y área). En duda se conserva; `--keep-all-images` desactiva el filtro y
   `--keep-docx-images` desactiva sustitución, marcos vacíos y recuperación.

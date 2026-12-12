@@ -125,6 +125,8 @@ def run(
             repair_tables=not options.keep_tables,
             format_toc=options.format_toc,
             reflow=options.reflow_paragraphs,
+            pdf_path=clean_path,
+            geometry_reflow=options.geometry_reflow,
             progress=progress,
         )
         document = Document(str(docx_path))
@@ -242,6 +244,8 @@ def run(
     report.formatted_toc_entries = clean_report.formatted_toc_entries
     report.split_paragraphs = clean_report.split_paragraphs
     report.merged_paragraphs = clean_report.merged_paragraphs
+    report.geometry_splits = clean_report.geometry_splits
+    report.geometry_skipped = clean_report.geometry_skipped
     report.images_extracted = extraction.found
     report.images_dropped = extraction.dropped
     report.images_embedded = len(extraction.assets)

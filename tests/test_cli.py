@@ -111,12 +111,34 @@ def test_reflow_option_reaches_conversion(tmp_path: Path, monkeypatch) -> None: 
 
     def fake_run(options, *, progress=None):  # type: ignore[no-untyped-def]
         captured["reflow_paragraphs"] = options.reflow_paragraphs
+        captured["geometry_reflow"] = options.geometry_reflow
         return _fake_report(options.input_pdf, tmp_path / "out.epub")
 
     monkeypatch.setattr("pdf_to_epub.cli.run", fake_run)
     result = runner.invoke(app, ["convert", str(pdf), "--no-reflow"])
     assert result.exit_code == 0
-    assert captured == {"reflow_paragraphs": False}
+    assert captured == {"reflow_paragraphs": False, "geometry_reflow": True}
+
+
+def test_no_geometry_reflow_option_disables_geometry(
+    tmp_path: Path, monkeypatch
+) -> None:  # type: ignore[no-untyped-def]
+    pdf = tmp_path / "in.pdf"
+    pdf.write_bytes(b"%PDF-1.4")
+    captured: dict[str, object] = {}
+
+    def fake_run(options, *, progress=None):  # type: ignore[no-untyped-def]
+        captured["geometry_reflow"] = options.geometry_reflow
+        captured["reflow_paragraphs"] = options.reflow_paragraphs
+        return _fake_report(options.input_pdf, tmp_path / "out.epub")
+
+    monkeypatch.setattr("pdf_to_epub.cli.run", fake_run)
+    result = runner.invoke(
+        app,
+        ["convert", str(pdf), "--no-geometry-reflow", "--no-reflow"],
+    )
+    assert result.exit_code == 0
+    assert captured == {"geometry_reflow": False, "reflow_paragraphs": False}
 
 
 def test_keep_intermediate_option(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
@@ -160,6 +182,21 @@ def test_summary_reports_filtered_and_recovered_images(tmp_path: Path, monkeypat
     summary = " ".join(result.stdout.split())
     assert "3 furniture images dropped" in summary
     assert "2 illustrations recovered" in summary
+
+
+def test_summary_reports_geometry_reflow(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    pdf = tmp_path / "in.pdf"
+    pdf.write_bytes(b"%PDF-1.4")
+
+    def fake_run(options, *, progress=None):  # type: ignore[no-untyped-def]
+        report = _fake_report(options.input_pdf, tmp_path / "out.epub")
+        report.geometry_splits = 42
+        return report
+
+    monkeypatch.setattr("pdf_to_epub.cli.run", fake_run)
+    result = runner.invoke(app, ["convert", str(pdf)])
+    assert result.exit_code == 0
+    assert "42 paragraphs rebuilt from PDF geometry" in " ".join(result.stdout.split())
 
 
 def test_warns_about_ignored_pages(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]

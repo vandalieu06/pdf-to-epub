@@ -10,15 +10,19 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   `04` TOC original legible, `05` outline primero y mapeo de páginas, `06` headings por
   tipografía, `07` patrones de título, normalización y front matter, `08` jerarquía L2 de
   capítulos anidados, `09` portada automática, `10` tablas-marco 1×2, `11` filtro y
-  recuperación de imágenes, `15` corpus de regresión.
+  recuperación de imágenes, `12` reflujo geométrico, `15` corpus de regresión.
 - Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
   NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
   Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
-- Resultado 15: CLI `corpus` + test lento opt-in; baseline **56 pares / 0 missing / 11 extra**
-  (204.678 B, sha256 `7ed00378…`), **0 diffs** y **0 invariantes**; Sentouin exento solo en
-  duplicados (35, pendiente de la spec 14).
+- Resultado 12 (matriz + slow): Tales 01 **707 → 2.561** párrafos (106 → **35** largos,
+  chars −0,65 %); Myst +0,41 %, Isekai 001–064 +1,56 %, My Daughter +1,13 %, Haburare
+  −0,66 %, Trench 0 %; `--no-geometry-reflow` 707, `--no-reflow` 2.346; corpus slow 56
+  pares / 0 diffs.
+- Resultado 15: CLI `corpus` + test lento opt-in; baseline actual **56 pares / 0 missing /
+  13 extra** (204.749 B, sha256 `0dbceb43…`, regenerado por la 12), **0 diffs** y
+  **0 invariantes**; Sentouin exento solo en duplicados (35, pendiente de la spec 14).
 - Último commit: ver `git log --oneline -5` (cada spec va en un commit).
-- Verificación: `uv run pytest` (**288 passed, 1 skipped**) y `uv run ruff check .` (limpio).
+- Verificación: `uv run pytest` (**312 passed, 1 skipped**) y `uv run ruff check .` (limpio).
 - Documentación autoritativa: `docs/arquitectura.md`, `docs/uso.md`, `docs/features.md`.
 - Portadas: desde la spec 09 la portada se elige con señales del PDF (páginas 1–3, área,
   aspecto, resolución, uniformidad, ocurrencia y texto). La matriz 09 regeneró en `output/`
@@ -183,13 +187,40 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   lanzan `ZeroDivisionError`; pasar ambos evita recomprimir y conserva el original.
 - **Depende de**: 09 (portada decidida antes de `split_chapters`).
 
-### 12 — Reflujo geométrico
+### 12 — Reflujo geométrico (completada)
 
 - **Objetivo**: reconstruir párrafos cuando el PDF no tiene separadores (leading y x0
-  uniformes, sin sangría). Usar línea corta final, comilla/mayúscula y geometría del PDF;
-  evitar párrafos de 50 líneas.
-- **Caso**: Tales of Harem 01 (703 párrafos vs ~3.477 estimados; 107 >800 chars).
-- **Depende de**: 06/07/08 para no mezclar títulos.
+  uniformes, sin sangría). Usar el hueco ragged-right y la geometría del PDF; evitar
+  párrafos de 50 líneas.
+- **Implementación**: `core/pdf/lines.py` (`extract_lines`: palabras por `(block,line)`,
+  bandas de margen fuera, páginas sin texto omitidas) y `core/docx/geometry.py`
+  (`geometry_reflow`: ventana de páginas N-1..N+1, mapeo tolerante a erratas —palabras
+  normalizadas, igualdad o edición ≤1 con longitud ≥4, ventana de 8, ≥80 % casadas y
+  primera/última casadas—, regla B `right_edge(página) - x1(actual) >= ancho de la primera
+  palabra siguiente` con `right_edge = p95(x1)` de la página, veto de minúscula sin
+  puntuación y cortes solo entre palabras limítrofes casadas; clona runs con `rPr` y copia
+  `pPr`, conserva `w:sectPr` en el último segmento, deduplica offsets, descarta segmentos
+  vacíos y devuelve los `w:p` creados en `report.protected`; `reflow_document(protected=...)`
+  no fusiona esos párrafos ni sus vecinos). Se ejecuta en `clean_document` tras tablas/TOC y
+  antes del reflujo textual, con el `.clean.pdf`; `--no-geometry-reflow` lo desactiva y
+  `--no-reflow` no. Contadores `geometry_splits`/`geometry_skipped` en reporte y CLI.
+- **Resultado (run-03)**: Tales 01 **707 → 2.561** párrafos y **106 → 35** largos, chars
+  −0,65 % (2.500–2.850, ≤40); Myst +0,41 %, Isekai 001–064 +1,56 %, My Daughter +1,13 %,
+  Haburare −0,66 %, Trench 0 %; 0 largos nuevos y nav/spine/tablas/imágenes/duplicados
+  idénticos. `--no-geometry-reflow` = 707/106; `--no-reflow` = 2.346/61 con geometría activa.
+  Corpus slow 56 pares / 0 diffs (baseline 204.749 B, sha `0dbceb43…`).
+- **Deuda**: **63 párrafos largos sin mapear** (`geometry_skipped`) por texto duplicado o
+  corrupto de pdf2docx; se dejan intactos y son deuda de una spec de duplicados. La cota
+  3.477 del roadmap era superior; la aceptación vigente es 2.500–2.850 / ≤40.
+- **Aprendizaje**: “línea corta” no discrimina (83 % de líneas en Tales); el hueco al margen
+  derecho ≥ ancho de la palabra siguiente sí. `right_edge = p95(x1)` de la página, **no**
+  `x0(next)` (es el margen izquierdo y daría 0 cortes). El mapeo tolerante con
+  `squash_text` + edición ≤1 y ≥80 % recupera typos, pero exige primera y última palabra
+  casadas; los párrafos con mucho ruido/cola fuera se saltan (63). Los cortes geométricos
+  deben ser **barreras de fusión** del reflujo textual (`protected`), o el reflujo deshace
+  parte del trabajo. La materialización importa: `created_paragraphs` cuenta los `w:p`
+  realmente insertados, no los candidatos.
+- **Depende de**: 06/07/08 para no mezclar títulos; 11 para `page_groups`.
 
 ### 13 — Validación y chunking de libros largos
 
@@ -253,7 +284,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 | Trench Crusade | 43/43; sin duplicados ni fragmentos del siguiente | Portada renderizada de p1 (09); la ilustración de p9 sigue en el cuerpo; `Capitán Yüzba ş i` cosmético |
 | Isekai Nonbiri 414–741 | 5/2/2/3 imágenes; nav 62/61, 53/52, 108/107, 113/112; 0 marcos; 72 tablas de datos intactas en 525–630 | Nada |
 | No Game No Life | NGNL01 17 imágenes, spine 7/7 (nav 7); NGNL08 14 imágenes, 7/6 (todas reales); outline agrupado resuelto | Jerarquía L2 “Parte N” (TOC anidado) |
-| Tales of Harem 01 | Párrafos gigantes | 12 |
+| Tales of Harem 01 | **2.561 párrafos / 35 largos** (707/106 antes); chars −0,65 %; nav 8 | **63 largos sin mapear** por texto duplicado/corrupto de pdf2docx (spec de duplicados) |
 | Tales of Harem 03 | Portada p1 1270×1800; **16 imágenes** (15/15 full-page recuperadas); spine 9/8 (front matter implícito con la ilustración de p4) | Nada |
 | Harem Bandit | 1 capítulo; 22 imágenes (0 franjas); 160 tablas 1×1/1×2 | 14 (títulos-imagen/folios); tablas en spec aparte |
 | Sentouin | 54/53; `Volumen 01` fuera del nav; `duplicate_nav`/`duplicate_h1` 35 (exentos solo de duplicados en el test 15, baseline fija el 35) | 14 (títulos-imagen `PARTE N`) |

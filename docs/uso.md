@@ -97,6 +97,17 @@ recovered` cuando hay descartes o recuperaciones.
 
 Las ilustraciones y los títulos actúan de barrera: nunca se une texto a través de ellos.
 
+Además del reflujo textual, se reconstruyen los párrafos que pdf2docx **unió** usando la
+geometría de las líneas del PDF: si una línea termina antes del margen derecho de la página
+en al menos el ancho de la primera palabra de la siguiente, se corta el párrafo ahí. El
+mapeo es tolerante a erratas (palabras con una edición de distancia) y usa una ventana de
+páginas vecinas para párrafos fundidos entre páginas; solo se corta entre líneas cuyas
+palabras limítrofes casaron. Solo se aplica a párrafos de cuerpo de más de 250 caracteres,
+con veto si la frase continúa en minúscula sin puntuación, y no toca headings, imágenes,
+tablas ni el índice. Los contadores aparecen en el resumen como
+`N paragraphs rebuilt from PDF geometry`. `--no-geometry-reflow` lo desactiva; `--no-reflow`
+solo desactiva el reflujo textual.
+
 El índice original del PDF (puntos guía + número de página) también se separa en una
 entrada por línea antes del reflujo; `--no-format-toc` lo desactiva.
 
@@ -125,7 +136,8 @@ una fila y dos columnas con datos en ambas celdas y todas las de varias filas.
 | `--keep-intermediate / --clean-intermediate` | Conserva o borra `.clean.pdf`/`.docx` | borra |
 | `--no-clean` | Desactiva la limpieza de cabeceras/pies | — |
 | `--keep-tables` | No repara tablas falsas (word-grid de una fila ni marcos 1×2) | repara |
-| `--no-reflow` | No separa/une párrafos automáticamente | refluye |
+| `--no-reflow` | No separa/une párrafos automáticamente (solo el reflujo textual) | refluye |
+| `--no-geometry-reflow` | No reconstruye párrafos con la geometría de líneas del PDF | reconstruye |
 | `--no-format-toc` | No separa el índice original en una entrada por línea | formatea |
 | `--split-mode auto\|book\|webnovel` | Estrategia de capítulos: `book` para light novels (recupera títulos en imagen), `webnovel` para muchas entregas (descarta TOC/vacíos) | `auto` |
 | `--header-margin FLOAT\|auto` | Banda superior como fracción de la altura (`auto` = banda por defecto, 0.08) | `auto` (0.08) |

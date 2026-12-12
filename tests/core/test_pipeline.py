@@ -14,7 +14,7 @@ from ebooklib import epub
 
 from pdf_to_epub.core.config import ConversionOptions
 from pdf_to_epub.core.errors import ValidationError
-from pdf_to_epub.core.models import PdfChapterStart
+from pdf_to_epub.core.models import DocxCleanReport, PdfChapterStart
 from pdf_to_epub.core.pdf.images import PdfImage
 from pdf_to_epub.core.pipeline import run
 from tests.conftest import (
@@ -541,3 +541,33 @@ def test_cover_image_is_never_filtered(
 
     assert report.cover_path is not None
     assert report.images_filtered == 0
+
+
+def test_geometry_reflow_uses_the_clean_pdf_and_reports_counters(
+    tmp_path: Path, repeated_pdf: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    document = Document()
+    document.add_paragraph("Body paragraph.")
+    source = tmp_path / "geometry.docx"
+    document.save(str(source))
+    captured: dict[str, object] = {}
+
+    def fake_clean(docx_path, **kwargs):  # type: ignore[no-untyped-def]
+        captured.update(kwargs)
+        return DocxCleanReport(geometry_splits=2, geometry_skipped=1)
+
+    monkeypatch.setattr("pdf_to_epub.core.pipeline.to_docx", _fake_to_docx(source))
+    monkeypatch.setattr("pdf_to_epub.core.pipeline.clean_document", fake_clean)
+    output = tmp_path / "book.epub"
+    options = ConversionOptions(
+        input_pdf=repeated_pdf,
+        output_epub=output,
+        workdir=tmp_path / "work",
+    )
+
+    report = run(options)
+
+    assert captured["geometry_reflow"] is True
+    assert str(captured["pdf_path"]).endswith(".clean.pdf")
+    assert report.geometry_splits == 2
+    assert report.geometry_skipped == 1

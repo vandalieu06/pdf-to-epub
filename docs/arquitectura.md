@@ -37,9 +37,11 @@ src/pdf_to_epub/
     pdf/
       inspect.py             metadatos + parseo de fechas/autor/palabras clave
       headers_footers.py     PageGeometry, detect_headers_footers, clean_pdf
+      lines.py               líneas y palabras del PDF (geometría de reflujo)
     docx/
       convert.py             wrapper de pdf2docx (DocxConversionError)
       clean.py               limpieza de cabeceras/pies y nº de página
+      geometry.py            reflujo de párrafos por geometría de líneas del PDF
       images.py              extracción/dedup de imágenes y emparejado con el PDF
       pages.py               mapa página PDF -> bloques del DOCX (w:sectPr)
       recover.py             recuperación de ilustraciones full-page del PDF
@@ -341,6 +343,50 @@ un capítulo. Así se recuperan los 39 capítulos que DUAL 801–850 declara com
 No se promueven `Parte N`, `1. …`, títulos de relatos ni L2 colgando de
 `Parte`/`Arco`/`Volumen`/portada: el outline sigue siendo L1 plano, sin TOC anidado real.
 Un título genérico con dos puntos finales (`Capítulo 826:`) se normaliza a `Capítulo 826`.
+
+## Reflujo geométrico (spec 0.3.0/12)
+
+`core/pdf/lines.py` (`extract_lines`) lee el PDF con `page.get_text("words")`, agrupa por
+`(block_no, line_no)`, descarta las bandas de margen (8 % superior/inferior), ordena por
+`y0`/`x0` y devuelve `PdfLine`/`PdfWord` por página; las páginas sin texto (solo imagen) no
+entran en el mapa.
+
+`core/docx/geometry.py` (`geometry_reflow`) reconstruye párrafos cuando pdf2docx los unió:
+
+1. `page_groups` (spec 11) da los bloques de cada página; `extract_lines` las líneas del
+   `.clean.pdf`.
+2. Se construye el flujo de palabras normalizadas (sin acentos/puntuación, uniendo las
+   particiones con guion `pala-` + `bra`).
+3. Cada párrafo de cuerpo (`Normal`, >250 chars, sin heading/TOC/imagen/tabla) se localiza
+   en el flujo de una **ventana de páginas N-1..N+1** desde un cursor con **mapeo tolerante a
+   erratas**: palabras normalizadas con `squash_text`, casan si son iguales o, con longitud
+   ≥4, si la distancia de edición es ≤1; alineamiento voraz monotónico con ventana de 8
+   palabras. Se exige que case ≥80 % de las palabras y que la primera y la última casen; si
+   no, se omite y se cuenta `skipped`. Solo se aceptan cortes entre líneas cuyas palabras
+   limítrofes casaron.
+4. **Regla B**: `right_edge(página)` = p95 de `x1` de las líneas de cuerpo de esa página
+   (fallback máximo; 524 en Tales); corte si
+   `gap = right_edge(página de la línea actual) - x1(actual) >= ancho de la primera palabra
+   de la línea siguiente`. Veto si la siguiente línea empieza en minúscula y la actual no
+   termina en `TERMINALS` ni la siguiente en `LINESTARTS` (frase partida); tampoco se corta
+   dentro de una palabra con guion.
+5. Se corta en el offset de palabra calculado clonando runs con su `rPr` y copiando el
+   `pPr`; el primer segmento conserva el `w:p` original y el `w:sectPr` (si lo había) pasa al
+   último, para no mover la página. Los offsets se deduplican, los segmentos sin texto ni
+   objeto se descartan y los `w:p` nuevos se insertan en el árbol. Devuelve
+   `GeometryReport(split_paragraphs, created_paragraphs, skipped_unmapped, pages_used,
+   protected)`; `created_paragraphs` cuenta solo los párrafos realmente añadidos (no los
+   candidatos), y `protected` son esos `w:p`.
+
+`clean_document(..., pdf_path, geometry_reflow=True)` lo ejecuta **después** de tablas y TOC
+y **antes** de `reflow_document`; `pipeline` le pasa el `.clean.pdf`. `geometry_reflow`
+devuelve en `report.protected` los `w:p` que ha creado y `reflow_document(protected=...)` no
+fusiona un párrafo si él o su vecino están protegidos, así el reflujo textual no deshace los
+cortes geométricos. `--no-reflow` desactiva solo el reflujo textual; `--no-geometry-reflow`
+desactiva este paso. Los contadores `geometry_splits`/`geometry_skipped` llegan a
+`ConversionReport` y al resumen (`N paragraphs rebuilt from PDF geometry` solo si >0). No
+toca capítulos, imágenes, tablas ni TOC; `extract_docx_chapters` y `split_chapters` ven los
+párrafos nuevos por el mismo camino.
 
 ## Reflujo de párrafos
 
