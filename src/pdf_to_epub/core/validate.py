@@ -28,6 +28,7 @@ Severity = Literal["warning", "error"]
 _H1_RE = re.compile(r"^\s*<h1\b.*?</h1>", re.IGNORECASE | re.DOTALL)
 _TAG_RE = re.compile(r"<[^>]+>")
 _CHAPTER_FILE_RE = re.compile(r"^chapter_\d{4}\.xhtml$")
+_ORDINAL_SUFFIX_RE = re.compile(r"\s*\(\d+\)$")
 _TITLE_BOUNDARIES = ":-–—"
 
 
@@ -82,15 +83,20 @@ def _has_media(chapter: object) -> bool:
 
 
 def _title_matches(outline_title: str, chapter_title: str) -> bool:
-    """Match an outline title against a chapter, allowing a composed subtitle."""
+    """Match an outline title against a chapter, allowing a composed subtitle.
+
+    A disambiguation ordinal (`Parte 1 (2)`) is not part of the title: it is
+    removed before comparing, while legitimate non-numeric parentheses stay.
+    """
     outline_key = squash_text(outline_title)
-    chapter_key = squash_text(chapter_title)
+    base_title = _ORDINAL_SUFFIX_RE.sub("", chapter_title)
+    chapter_key = squash_text(base_title)
     if not outline_key or not chapter_key:
         return False
     if outline_key == chapter_key:
         return True
     outline = normalize_text(outline_title).casefold()
-    chapter = normalize_text(chapter_title).casefold()
+    chapter = normalize_text(base_title).casefold()
     if not chapter.startswith(outline):
         return False
     rest = chapter[len(outline) :]

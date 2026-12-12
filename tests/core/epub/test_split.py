@@ -1,13 +1,20 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from docx import Document
 
 from pdf_to_epub.core.docx.clean import clean_document
 from pdf_to_epub.core.docx.images import extract_images
-from pdf_to_epub.core.epub.split import resolve_split_mode, split_chapters
+from pdf_to_epub.core.epub.split import (
+    disambiguate_titles,
+    normalize_chapters,
+    resolve_split_mode,
+    split_chapters,
+)
 from pdf_to_epub.core.export import extract_docx_chapters
+from pdf_to_epub.core.models import Chapter
 from tests.conftest import make_frame_table_docx
 
 
@@ -425,3 +432,166 @@ def test_heading_labels_are_normalized() -> None:
     chapters = split_chapters(doc, [], fallback_title="Libro", mode="book")
 
     assert chapters[0].title == "Capítulo IX: Algo"
+
+
+def _chapters(titles: list[str], *, in_toc: bool = True) -> list[Chapter]:
+    return [
+        Chapter(
+            title=title,
+            html=f"<h1>{title}</h1><p>Cuerpo {index}.</p>",
+            file_name=f"chapter_{index:04d}.xhtml",
+            in_toc=in_toc,
+        )
+        for index, title in enumerate(titles)
+    ]
+
+
+def test_book_mode_disambiguates_repeated_titles() -> None:
+    chapters = normalize_chapters(
+        _chapters(["Parte 1", "Parte 1", "Parte 1"]), mode="book"
+    )
+
+    assert [chapter.title for chapter in chapters] == [
+        "Parte 1",
+        "Parte 1 (2)",
+        "Parte 1 (3)",
+    ]
+    assert [chapter.renamed_duplicate for chapter in chapters] == [False, True, True]
+
+
+def test_renamed_titles_update_the_h1_and_leave_no_duplicate_h1() -> None:
+    chapters = normalize_chapters(
+        _chapters(["Parte 1", "Parte 1", "Parte 1"]), mode="book"
+    )
+
+    headings = [
+        re.search(r"<h1>(.*?)</h1>", chapter.html).group(1)  # type: ignore[union-attr]
+        for chapter in chapters
+    ]
+    assert headings == ["Parte 1", "Parte 1 (2)", "Parte 1 (3)"]
+    assert len(headings) == len(set(headings))
+    assert chapters[1].html.startswith("<h1>Parte 1 (2)</h1>")
+
+
+def test_title_groups_ignore_case_and_accents() -> None:
+    chapters = normalize_chapters(
+        _chapters(["Parte 1", "PARTE 1", "Párte 1"]), mode="book"
+    )
+
+    assert [chapter.title for chapter in chapters] == [
+        "Parte 1",
+        "PARTE 1 (2)",
+        "Párte 1 (3)",
+    ]
+
+
+def test_reporte_provisional_is_numbered_when_repeated() -> None:
+    chapters = normalize_chapters(
+        _chapters(
+            [
+                "Reporte Provisional",
+                "Reporte Provisional",
+                "Reporte Provisional",
+            ]
+        ),
+        mode="book",
+    )
+
+    assert [chapter.title for chapter in chapters] == [
+        "Reporte Provisional",
+        "Reporte Provisional (2)",
+        "Reporte Provisional (3)",
+    ]
+
+
+def test_unique_titles_are_left_intact() -> None:
+    chapters = normalize_chapters(
+        _chapters(["Parte 1", "Parte 2", "Epílogo"]), mode="book"
+    )
+
+    assert [chapter.title for chapter in chapters] == [
+        "Parte 1",
+        "Parte 2",
+        "Epílogo",
+    ]
+    assert not any(chapter.renamed_duplicate for chapter in chapters)
+
+
+def test_webnovel_mode_does_not_disambiguate_titles() -> None:
+    chapters = normalize_chapters(
+        _chapters(["Parte 1", "Parte 1", "Parte 1"]), mode="webnovel"
+    )
+
+    assert [chapter.title for chapter in chapters] == [
+        "Parte 1",
+        "Parte 1",
+        "Parte 1",
+    ]
+
+
+def test_disambiguation_is_idempotent() -> None:
+    chapters = _chapters(["Parte 1", "Parte 1 (2)"])
+
+    renamed = disambiguate_titles(chapters)
+
+    assert renamed == 0
+    assert [chapter.title for chapter in chapters] == ["Parte 1", "Parte 1 (2)"]
+
+
+def test_disambiguation_skips_an_existing_ordinal() -> None:
+    chapters = _chapters(["Parte 1", "Parte 1 (2)", "Parte 1"])
+
+    renamed = disambiguate_titles(chapters)
+
+    assert renamed == 1
+    assert [chapter.title for chapter in chapters] == [
+        "Parte 1",
+        "Parte 1 (2)",
+        "Parte 1 (3)",
+    ]
+
+
+def test_front_matter_titles_are_not_renamed() -> None:
+    chapters = _chapters(["Parte 1"], in_toc=False) + _chapters(
+        ["Parte 1", "Parte 1"]
+    )
+
+    renamed = disambiguate_titles(chapters)
+
+    assert renamed == 1
+    assert [chapter.title for chapter in chapters] == [
+        "Parte 1",
+        "Parte 1",
+        "Parte 1 (2)",
+    ]
+    assert chapters[0].renamed_duplicate is False
+
+
+def test_export_and_split_share_disambiguated_titles(tmp_path: Path) -> None:
+    doc = Document()
+    for title in [
+        "Parte 1",
+        "Reporte Provisional",
+        "Parte 1",
+        "Reporte Provisional",
+        "Parte 1",
+        "Reporte Provisional",
+    ]:
+        doc.add_heading(title, level=1)
+        doc.add_paragraph(f"Cuerpo de {title}.")
+    path = tmp_path / "duplicates.docx"
+    doc.save(str(path))
+
+    chapters = split_chapters(doc, [], fallback_title="Libro", mode="book")
+    exported = extract_docx_chapters(path, fallback_title="Libro", mode="book")
+
+    titles = [chapter.title for chapter in chapters]
+    assert titles == [chapter.title for chapter in exported]
+    assert titles == [
+        "Parte 1",
+        "Reporte Provisional",
+        "Parte 1 (2)",
+        "Reporte Provisional (2)",
+        "Parte 1 (3)",
+        "Reporte Provisional (3)",
+    ]

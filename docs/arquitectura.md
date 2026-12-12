@@ -290,6 +290,20 @@ queda como capítulo inicial.
   heading real. `_read_hidden` ignora las páginas de índice (`is_toc_page`), para no crear
   capítulos falsos desde el TOC.
 
+### Títulos repetidos (spec 0.3.0/14)
+
+`normalize_chapters` llama a `disambiguate_titles` **solo en modo `book`**, después de
+`_drop_empty_title_duplicates` y antes de `_renumber`: agrupa por `squash_text` (mayúsculas y
+acentos incluidos), deja la primera aparición intacta y añade ` (2)`, ` (3)`… a las
+siguientes, conservando el texto original. El primer `<h1>…</h1>` del `Chapter.html` se
+reemplaza por el título escapado, para que nav y cuerpo coincidan (`duplicate_h1=0`). No toca
+`in_toc=False` ni títulos que ya acaban en ` (n)`; en `webnovel` no se aplica. La validación
+ignora ese sufijo ordinal al comparar con el outline. Marca `Chapter.renamed_duplicate` y el
+pipeline lo cuenta en `ConversionReport.renamed_duplicates` (`N duplicate titles
+disambiguated` en el resumen). Como `extract_docx_chapters` también pasa por
+`normalize_chapters`, el export de texto mantiene la paridad con el EPUB. No cambia el DOCX ni
+el contenido de los capítulos.
+
 ### Detección por tipografía (spec 06)
 
 `_read_typography` se usa cuando no hay outline. Calcula el tamaño de cuerpo (mediana de

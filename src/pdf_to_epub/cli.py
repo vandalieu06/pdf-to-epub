@@ -215,6 +215,10 @@ def convert(
         f"{report.images_embedded} images",
         f"{report.header_footer_removals} header/footer lines removed",
     ]
+    if report.renamed_duplicates:
+        parts.append(
+            f"{report.renamed_duplicates} duplicate titles disambiguated"
+        )
     if report.repaired_tables:
         parts.append(f"{report.repaired_tables} false-positive tables repaired")
     if report.formatted_toc_entries:

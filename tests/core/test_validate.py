@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from pdf_to_epub.core.epub.split import disambiguate_titles
 from pdf_to_epub.core.models import Chapter, PdfChapterStart
 from pdf_to_epub.core.validate import validate_chapters
 
@@ -179,3 +180,42 @@ def test_single_chapter_in_a_long_book_warns_about_detection() -> None:
     ]
     assert warnings and warnings[0].severity == "warning"
     assert report.ok
+
+
+def test_disambiguated_suffix_matches_the_outline() -> None:
+    report = validate_chapters(
+        [_chapter("Parte 1"), _chapter("Parte 1 (2)")],
+        [PdfChapterStart(page=10, title="Parte 1")],
+        mode="book",
+    )
+
+    assert not any(
+        issue.kind in {"missing_chapter", "outline_mismatch"}
+        for issue in report.issues
+    )
+
+
+def test_non_numeric_parentheses_are_not_stripped() -> None:
+    report = validate_chapters(
+        [_chapter("Parte 1 (especial)")],
+        [PdfChapterStart(page=10, title="Parte 1")],
+        mode="book",
+    )
+
+    assert any(issue.kind == "outline_mismatch" for issue in report.issues)
+
+
+def test_disambiguated_titles_have_no_duplicate_title() -> None:
+    chapters = [
+        _chapter("Parte 1", index=0),
+        _chapter("Parte 1", index=1),
+        _chapter("Parte 1", index=2),
+        _chapter("Reporte Provisional", index=3),
+        _chapter("Reporte Provisional", index=4),
+    ]
+
+    renamed = disambiguate_titles(chapters)
+    report = validate_chapters(chapters, [], mode="book")
+
+    assert renamed == 3
+    assert not any(issue.kind == "duplicate_title" for issue in report.issues)

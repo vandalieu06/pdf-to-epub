@@ -601,6 +601,7 @@ def _chapters_with_missing_and_stub() -> list[Chapter]:
             title="Capítulo 3",
             html="<h1>Capítulo 3</h1><p>" + "x" * 300 + "</p>",
             file_name="chapter_0001.xhtml",
+            renamed_duplicate=True,
         ),
     ]
 
@@ -626,6 +627,7 @@ def test_validation_report_counts_missing_and_stub(
     report = run(options)
 
     assert output.exists()
+    assert report.renamed_duplicates == 1
     assert report.validation_errors >= 1
     assert report.validation_warnings >= 1
     assert "Capítulo 2" in report.missing_chapters

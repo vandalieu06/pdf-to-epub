@@ -93,6 +93,13 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
 - **Jerarquía L2 conservadora**: un `Capítulo N` anidado como level 2 bajo otro capítulo se
   promueve a capítulo (DUAL 801–850); las `Parte N`, subpartes numeradas y relatos siguen
   fuera del troceado L1 hasta que exista un TOC anidado real.
+- **Títulos repetidos desambiguados** (spec 14): en modo `book`, si varios capítulos
+  comparten título (ignorando mayúsculas/acentos) el primero se conserva y los siguientes
+  reciben ` (2)`, ` (3)`… (`Parte 1`, `Parte 1 (2)`…) y el `<h1>` del cuerpo se actualiza
+  para que nav y capítulo coincidan. No toca `in_toc=False`, no re-sufija ` (n)` existentes
+  ni cambia `webnovel`; la validación ignora el ordinal al comparar con el outline y el
+  export de texto mantiene la paridad. El resumen muestra `N duplicate titles
+  disambiguated`.
 - **Validación de capítulos antes de publicar** (spec 13): `core/validate.py` compara los
   capítulos con el outline (faltantes y extras), revisa numeración (huecos, duplicados,
   orden), títulos duplicados, stubs (<200 chars sin imagen/tabla), capítulos vacíos, entradas

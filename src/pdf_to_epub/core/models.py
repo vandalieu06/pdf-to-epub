@@ -95,6 +95,7 @@ class Chapter:
     file_name: str
     order: int = 0
     in_toc: bool = True
+    renamed_duplicate: bool = False
 
 
 @dataclass(slots=True)
@@ -104,6 +105,7 @@ class TextChapter:
     title: str
     paragraphs: list[str]
     order: int = 0
+    renamed_duplicate: bool = False
 
 
 @dataclass(slots=True)
@@ -176,6 +178,7 @@ class ConversionReport:
     fallback_used: int = 0
     fallback_recovered: int = 0
     fallback_skipped: int = 0
+    renamed_duplicates: int = 0
     validation_errors: int = 0
     validation_warnings: int = 0
     missing_chapters: list[str] = field(default_factory=list)

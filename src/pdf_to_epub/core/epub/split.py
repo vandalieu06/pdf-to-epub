@@ -17,6 +17,7 @@ from ..text import (
     leading_title_fragment_count,
     normalize_text,
     normalize_title,
+    squash_text,
     trailing_title_fragment_count,
 )
 
@@ -49,6 +50,7 @@ _SUBTITLE_MAX_CHARS = 80
 _SUBTITLE_MAX_WORDS = 10
 _SUBTITLE_CAPS_RATIO = 0.6
 _SUBTITLE_STARTS = "\"'«“‘-–—(["
+_ORDINAL_SUFFIX_RE = re.compile(r" \(\d+\)$")
 
 
 def chapter_title(text: str) -> str | None:
@@ -238,6 +240,46 @@ def _drop_empty_title_duplicates(chapters: list[Any]) -> list[Any]:
     return kept or chapters
 
 
+def disambiguate_titles(chapters: list[Any]) -> int:
+    """Append an ordinal to repeated in-TOC titles and return the rename count.
+
+    The first occurrence keeps the title; the following ones get ` (2)`, ` (3)`, …
+    Titles already ending in ` (n)` are never suffixed again, and `in_toc=False`
+    chapters (front matter) are left untouched. Only used in `book` mode.
+    """
+    used = {
+        squash_text(str(getattr(chapter, "title", "") or ""))
+        for chapter in chapters
+        if bool(getattr(chapter, "in_toc", True))
+    }
+    seen: dict[str, int] = {}
+    renamed = 0
+    for chapter in chapters:
+        if not bool(getattr(chapter, "in_toc", True)):
+            continue
+        title = str(getattr(chapter, "title", "") or "")
+        key = squash_text(title)
+        if not key or _ORDINAL_SUFFIX_RE.search(title):
+            continue
+        if key not in seen:
+            seen[key] = 1
+            continue
+        ordinal = seen[key] + 1
+        while squash_text(f"{title} ({ordinal})") in used:
+            ordinal += 1
+        chapter.title = f"{title} ({ordinal})"
+        chapter.renamed_duplicate = True
+        html = getattr(chapter, "html", None)
+        if isinstance(html, str):
+            chapter.html = _H1_RE.sub(
+                f"<h1>{html_lib.escape(chapter.title)}</h1>", html, count=1
+            )
+        used.add(squash_text(chapter.title))
+        seen[key] = ordinal
+        renamed += 1
+    return renamed
+
+
 def normalize_chapters(chapters: list[Any], *, mode: str = "auto") -> list[Any]:
     """Apply the book/webnovel chapter strategy and renumber the result."""
     resolved = mode
@@ -245,6 +287,7 @@ def normalize_chapters(chapters: list[Any], *, mode: str = "auto") -> list[Any]:
         resolved = "webnovel" if len(chapters) >= 20 else "book"
     if resolved != "webnovel":
         chapters = _drop_empty_title_duplicates(chapters)
+        disambiguate_titles(chapters)
         _renumber(chapters)
         return chapters
 

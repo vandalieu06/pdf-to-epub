@@ -121,6 +121,16 @@ añade `N paragraphs recovered from reordered blocks` cuando recupera alguno.
 El índice original del PDF (puntos guía + número de página) también se separa en una
 entrada por línea antes del reflujo; `--no-format-toc` lo desactiva.
 
+## Capítulos con títulos repetidos
+
+Si dos capítulos distintos comparten el mismo título (ignorando mayúsculas y acentos), en
+modo `book` se conserva el primero y los siguientes reciben un ordinal: `Parte 1`,
+`Parte 1 (2)`, `Parte 1 (3)`… Esto evita un nav con seis `Parte 1` idénticas en libros que
+reinician la numeración por bloques. En `webnovel` no se renombra, y un título que ya acaba
+en ` (n)` no se vuelve a sufijar. Solo cambia el título del nav/`<h1>`; el texto del capítulo
+y el DOCX no se tocan. El resumen muestra `N duplicate titles disambiguated` cuando hay
+renombrados.
+
 ## Validación de capítulos
 
 Antes de escribir el EPUB, la herramienta compara los capítulos detectados con el outline

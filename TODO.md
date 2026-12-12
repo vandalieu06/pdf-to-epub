@@ -10,9 +10,9 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   `04` TOC original legible, `05` outline primero y mapeo de páginas, `06` headings por
   tipografía, `07` patrones de título, normalización y front matter, `08` jerarquía L2 de
   capítulos anidados, `09` portada automática, `10` tablas-marco 1×2, `11` filtro y
-  recuperación de imágenes, `12` reflujo geométrico, `13` validación de capítulos, `15`
-  corpus de regresión, `16` anclaje por frontera para párrafos reordenados. El **chunking**
-  queda diferido a la spec `17`.
+  recuperación de imágenes, `12` reflujo geométrico, `13` validación de capítulos, `14`
+  títulos repetidos, `15` corpus de regresión, `16` anclaje por frontera para párrafos
+  reordenados. El **chunking** queda diferido a la spec `17`.
 - Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
   NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
   Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
@@ -21,8 +21,8 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   −0,66 %, Trench 0 %; `--no-geometry-reflow` 707, `--no-reflow` 2.346; corpus slow 56
   pares / 0 diffs.
 - Resultado 15: CLI `corpus` + test lento opt-in; baseline actual **56 pares / 0 missing /
-  15 extra** (204.820 B, sha256 `81a7a381…`, reconciliado en la 13), **0 diffs** y
-  **0 invariantes**; Sentouin exento solo en duplicados (35, pendiente de la spec 14).
+  15 extra** (204.958 B, sha256 `91361067…`, regenerado en la 14), **0 diffs** y
+  **0 invariantes**; Sentouin ya sin duplicados (35 títulos desambiguados en la 14).
 - Resultado 13 (validación): `core/validate.py` valida cobertura de outline, numeración,
   títulos, stubs/vacíos, nav y `ignored_pages` antes de escribir el EPUB. Divine **400
   numerados / 0 missing / 0 gaps / 0 errores** y `--strict-chapters` exit 0 (231 s; normal
@@ -31,6 +31,15 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   exit 7 y `--allow-ignored-pages` cubiertos por tests. Corpus reconciliado: 8 diffs de
   Divine/Harem/DUAL explicados por 12/16, `long_paragraphs` sin subir, baseline 204.820 B
   sha `81a7a381…`, slow 0 diffs/0 invariantes. El **chunking** pasa a la spec 17.
+- Resultado 14 (títulos repetidos): `disambiguate_titles` en modo `book` deja la primera
+  aparición y sufija las siguientes ` (2)`, ` (3)`… (por `squash_text`, sin tocar
+  `in_toc=False` ni ` (n)` existentes), actualiza el primer `<h1>` y marca
+  `renamed_duplicate`. Sentouin nav **53/spine 56**, **35 renombrados**, **0 dups
+  nav/h1**, h1==nav, **3.412 párrafos**, chars −0,016 %, 14 imágenes; validación 0
+  `duplicate_title`/`outline_mismatch` y solo 2 stubs de p261. Paridad export/split 54/54;
+  controles idénticos (0 renombrados); corpus 5 diffs solo de Sentouin (dups 35→0),
+  baseline 204.958 B sha `91361067…`, slow 0 diffs/0 invariantes. Harem sigue con 1
+  capítulo por falta de cortes; OCR descartado con el spike.
 - Resultado 16 (anclaje por frontera): Tales 01 **2.561 → 3.015** párrafos (**35 → 16**
   largos, chars −0,16 %, nav 8); **38/63** párrafos recuperados (`fallback_recovered`), +552
   cortes y 25 skipped. Replay **151 párrafos / 2.105 cortes** exactos y texto squash idéntico
@@ -39,7 +48,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   **707** exactos y `--no-reflow` **2.898/25**. Matriz 9 jobs en 149,7 s; corpus/slow 0
   diffs y 0 invariantes.
 - Último commit: ver `git log --oneline -5` (cada spec va en un commit).
-- Verificación: `uv run pytest` (**336 passed, 1 skipped**) y `uv run ruff check .` (limpio).
+- Verificación: `uv run pytest` (**350 passed, 1 skipped**) y `uv run ruff check .` (limpio).
 - Documentación autoritativa: `docs/arquitectura.md`, `docs/uso.md`, `docs/features.md`.
 - Portadas: desde la spec 09 la portada se elige con señales del PDF (páginas 1–3, área,
   aspecto, resolución, uniformidad, ocurrencia y texto). La matriz 09 regeneró en `output/`
@@ -259,7 +268,8 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   exit 0 (231 s strict; normal 236,6 s, 1.551 p); Harem 1 capítulo + warning y EPUB escrito;
   DUAL 801–850 contiguo con `Capítulo 826`; Myst/Isekai/Tales 0 errores (Myst 1 stub real).
   Corpus reconciliado: 8 diffs de Divine/Harem/DUAL explicados por 12/16, `long_paragraphs`
-  sin subir, 55/56 sin duplicados (Sentouin exento), baseline 204.820 B sha `81a7a381…`,
+  sin subir, 55/56 sin duplicados (Sentouin exento; la 14 lo elimina), baseline 204.820 B
+  sha `81a7a381…`,
   slow 0 diffs/0 invariantes. Reporte: `reports/spec-13/run-02.md`.
 - **Aprendizaje**: validar **antes** de publicar convierte la corrupción silenciosa en un
   mensaje accionable. El umbral 3 % distingue faltar 1 capítulo (warning) de Divine 8 %
@@ -269,13 +279,34 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   contadores que necesitará la spec 17.
 - **Depende de**: 06/07/08 (detección) y 15 (corpus).
 
-### 14 — Títulos-imagen y folios
+### 14 — Títulos repetidos por reinicio de sección (completada)
 
-- **Objetivo**: capítulos cuyos títulos son imágenes sin capa de texto (Sentouin) o
-  páginas full-image con solo folio (Harem): detectar la página como corte y obtener el
-  título por OCR/folio/nombre.
-- **Casos**: Sentouin (solo `PARTE N`), Harem (1 capítulo; páginas de imagen).
-- **Depende de**: 11/13. Es la tarea más incierta; posponer.
+- **Objetivo**: que dos capítulos distintos nunca compartan título en el nav. En Sentouin
+  la numeración de `PARTE N` reinicia cada bloque y el EPUB publicaba 35 entradas
+  duplicadas (`Parte 1` ×6, `Reporte Provisional` ×3).
+- **Implementación**: `disambiguate_titles` en `core/epub/split.py`, llamado desde
+  `normalize_chapters` **solo en `book`** tras `_drop_empty_title_duplicates` y antes de
+  `_renumber`: agrupa por `squash_text`, deja la primera aparición y sufija las siguientes
+  ` (2)`, ` (3)`… sin tocar `in_toc=False` ni ` (n)` existentes; reemplaza el primer `<h1>`
+  del `Chapter.html` por el título escapado. `Chapter.renamed_duplicate` y
+  `ConversionReport.renamed_duplicates` + frase CLI. `validate._title_matches` ignora el
+  sufijo ordinal al comparar con el outline. `KNOWN_ISSUES` del corpus queda vacío.
+- **Resultado (run-02)**: Sentouin nav **53/spine 56**, **35 renombrados** (`PARTE 1
+  (2..6)`… y `Reporte Provisional (2/3)`), **0 dups nav/h1**, h1==nav, **3.412 párrafos**,
+  chars −0,016 %, 14 imágenes; validación 0 `duplicate_title`/`outline_mismatch` y solo 2
+  stubs de p261. Paridad export/split 54/54; controles DUAL/Myst/Isekai/Tales/Harem
+  idénticos (0 renombrados); corpus 5 diffs solo de Sentouin, baseline 204.958 B sha
+  `91361067…`, slow 0 diffs/0 invariantes. Reporte: `reports/spec-14/run-02.md`.
+- **Harem**: sigue con 1 capítulo por falta de cortes; el TOC en imagen de p5 no tiene
+  páginas y el OCR (RapidOCR) no recupera títulos de capítulo (0/22 en Harem, 0 `PARTE` en
+  Sentouin). **OCR descartado** con evidencia de `reports/spec-14/ocr-spike.md`; no se
+  añade dependencia.
+- **Aprendizaje**: el ordinal por duplicado es determinista y honesto (no inventa
+  volúmenes); hay que actualizar también el `<h1>` o el nav y el cuerpo discrepan
+  (`duplicate_h1`); la validación debe comparar el título sin el sufijo para no generar 35
+  `outline_mismatch`; retirar la exención del corpus cuando el fallo se arregla. El +64 de
+  párrafos de Sentouin (3.348→3.412) es de los reflujos 12/16, no de los títulos.
+- **Depende de**: 13 (validación) y 15 (corpus).
 
 ### 15 — Corpus de regresión (completada)
 
@@ -367,8 +398,8 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 | No Game No Life | NGNL01 17 imágenes, spine 7/7 (nav 7); NGNL08 14 imágenes, 7/6 (todas reales); outline agrupado resuelto | Jerarquía L2 “Parte N” (TOC anidado) |
 | Tales of Harem 01 | **3.015 párrafos / 16 largos** (2.561/35 tras la 12); chars −0,16 %; nav 8; 38/63 reordenados recuperados | 25 skipped por `segment_too_short` (21 recuperables descartando solo la frontera culpable); revisión visual |
 | Tales of Harem 03 | Portada p1 1270×1800; **16 imágenes** (15/15 full-page recuperadas); spine 9/8 (front matter implícito con la ilustración de p4) | Nada |
-| Harem Bandit | 1 capítulo; 22 imágenes (0 franjas); 160 tablas 1×1/1×2 | 14 (títulos-imagen/folios); tablas en spec aparte |
-| Sentouin | 54/53; `Volumen 01` fuera del nav; `duplicate_nav`/`duplicate_h1` 35 (exentos solo de duplicados en el test 15, baseline fija el 35) | 14 (títulos-imagen `PARTE N`) |
+| Harem Bandit | 1 capítulo (sin cortes); 22 imágenes (0 franjas); 160 tablas 1×1/1×2 | OCR/TOC-imagen descartado con evidencia (spec 14); tablas en spec aparte |
+| Sentouin | 54/53; `Volumen 01` fuera del nav; **0 duplicados** (35 títulos con ordinal ` (2)`…` (6)` desde la 14) | Revisión visual de los 35 títulos/h1 |
 | Assassin | 22/21; VIII/XIII recuperados | Limpieza de headers multilínea (spec nueva o extender 02) |
 | Haburare / Poison | 10/9 y 15/14, sin duplicados | Control; Poison: subentradas planas (L2) |
 | Isekai 001–064 | 65/64 | Control; no tocar |

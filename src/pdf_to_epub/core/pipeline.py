@@ -275,6 +275,9 @@ def run(
     report.images_dropped = extraction.dropped
     report.images_embedded = len(extraction.assets)
     report.chapters = len(chapters)
+    report.renamed_duplicates = sum(
+        1 for chapter in chapters if getattr(chapter, "renamed_duplicate", False)
+    )
 
     validation = validate_chapters(
         chapters,

@@ -25,11 +25,10 @@ DEFAULT_PDF_DIR = Path("data/pdfs/test-books")
 DEFAULT_EPUB_DIR = Path("output")
 DEFAULT_BASELINE = Path("reports/spec-15/corpus-baseline.json")
 
-# Only duplicates are exempted, for one documented book. The baseline still fixes
-# the exact counts, so a worse regression fails. Do not widen without a spec.
-KNOWN_ISSUES: dict[str, str] = {
-    "¡sentouin, hakenshimasu! vol 01": "títulos renderizados como imagen (spec 14)",
-}
+# No exemptions: duplicate titles are disambiguated in book mode (spec 14), so
+# every book must keep duplicate_nav/duplicate_h1 at 0. The baseline fixes the
+# exact counts; do not add keys without a spec.
+KNOWN_ISSUES: dict[str, str] = {}
 
 runner = CliRunner()
 
@@ -154,9 +153,7 @@ def _duplicate_pair(
 
 
 def test_known_issues_map_is_closed() -> None:
-    assert KNOWN_ISSUES == {
-        "¡sentouin, hakenshimasu! vol 01": "títulos renderizados como imagen (spec 14)"
-    }
+    assert KNOWN_ISSUES == {}
 
 
 def test_duplicates_outside_the_exemption_still_fail(tmp_path: Path) -> None:
