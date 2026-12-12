@@ -391,6 +391,34 @@ def measure_epub(
     )
 
 
+def merge_epub_metrics(parts: list[EpubMetrics]) -> EpubMetrics:
+    """Aggregate the metrics of the parts of one book (spec 0.3.0/17).
+
+    Counters and byte sizes add up, `titles` keep the part order and boolean flags
+    (only `cover_referenced`) use OR.
+    """
+    if not parts:
+        raise ValueError("merge_epub_metrics needs at least one part")
+    return EpubMetrics(
+        spine=sum(part.spine for part in parts),
+        nav=sum(part.nav for part in parts),
+        titles=tuple(title for part in parts for title in part.titles),
+        duplicate_nav=sum(part.duplicate_nav for part in parts),
+        duplicate_h1=sum(part.duplicate_h1 for part in parts),
+        tables=sum(part.tables for part in parts),
+        images=sum(part.images for part in parts),
+        image_bytes=sum(part.image_bytes for part in parts),
+        orphan_images=sum(part.orphan_images for part in parts),
+        empty_frames=sum(part.empty_frames for part in parts),
+        header_strips=sum(part.header_strips for part in parts),
+        strips=sum(part.strips for part in parts),
+        paragraphs=sum(part.paragraphs for part in parts),
+        long_paragraphs=sum(part.long_paragraphs for part in parts),
+        chars=sum(part.chars for part in parts),
+        cover_referenced=any(part.cover_referenced for part in parts),
+    )
+
+
 def nav_links(path: str | Path) -> list[str]:
     """Return the basenames of the chapter files referenced by nav.xhtml."""
     epub_path = Path(path)

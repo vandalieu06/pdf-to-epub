@@ -195,6 +195,19 @@ def test_disambiguated_suffix_matches_the_outline() -> None:
     )
 
 
+def test_an_outline_title_ending_in_an_ordinal_matches_exactly() -> None:
+    report = validate_chapters(
+        [_chapter("Capítulo 12 (2)")],
+        [PdfChapterStart(page=12, title="Capítulo 12 (2)")],
+        mode="book",
+    )
+
+    assert not any(
+        issue.kind in {"missing_chapter", "outline_mismatch"}
+        for issue in report.issues
+    )
+
+
 def test_non_numeric_parentheses_are_not_stripped() -> None:
     report = validate_chapters(
         [_chapter("Parte 1 (especial)")],

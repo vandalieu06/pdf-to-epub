@@ -16,7 +16,7 @@ from fastapi import UploadFile
 from ..core.config import ConversionOptions
 from ..core.errors import PipelineError
 from ..core.models import ConversionReport
-from ..core.pipeline import run
+from ..core.pipeline import run_split
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +43,8 @@ class UploadSettings:
     overwrite: bool = False
     strict_chapters: bool = False
     allow_ignored_pages: bool = False
+    split_chapters: int = 100
+    auto_cover: bool = True
 
 
 @dataclass(slots=True)
@@ -304,15 +306,25 @@ class JobManager:
             image_quality=job.settings.image_quality,
             strict_chapters=job.settings.strict_chapters,
             allow_ignored_pages=job.settings.allow_ignored_pages,
+            split_chapters=job.settings.split_chapters,
+            auto_cover=job.settings.auto_cover,
         )
         logger.info("start job=%s file=%s", job.id, job.filename)
 
         try:
-            report = await asyncio.to_thread(run, options)
+            reports = await asyncio.to_thread(run_split, options)
             job.status = "done"
-            job.detail = self._format_report(report)
-            job.elapsed_s = report.elapsed_s
-            self._keep_intermediates(job, report)
+            job.elapsed_s = sum(report.elapsed_s for report in reports)
+            first = reports[0]
+            if len(reports) > 1 and job.output_path is not None:
+                reserved = job.output_path
+                if reserved.exists() and reserved.stat().st_size == 0:
+                    reserved.unlink(missing_ok=True)
+            job.output_path = first.output_epub
+            if first.output_epub is not None:
+                job.output_name = first.output_epub.name
+            job.detail = self._format_reports(reports)
+            self._keep_intermediates(job, reports)
             logger.info(
                 "done job=%s file=%s output=%s detail=%s",
                 job.id,
@@ -337,6 +349,26 @@ class JobManager:
                 self._discard_output(job)
             shutil.rmtree(job.source.parent, ignore_errors=True)
 
+    def _format_reports(self, reports: list[ConversionReport]) -> str:
+        if len(reports) == 1:
+            return self._format_report(reports[0])
+        paths = " · ".join(str(report.output_epub) for report in reports)
+        parts = [
+            f"{len(reports)} parts",
+            self._count(
+                sum(report.chapters for report in reports),
+                "capítulo",
+                "capítulos",
+            ),
+            self._count(
+                sum(report.images_embedded for report in reports),
+                "imagen",
+                "imágenes",
+            ),
+            paths,
+        ]
+        return ", ".join(parts)
+
     def _format_report(self, report: ConversionReport) -> str:
         elapsed = max(0.1, report.elapsed_s)
         elapsed_text = f"{elapsed:.1f} s" if elapsed < 10 else f"{elapsed:.0f} s"
@@ -355,14 +387,20 @@ class JobManager:
     def _count(value: int, singular: str, plural: str) -> str:
         return f"{value} {singular if value == 1 else plural}"
 
-    def _keep_intermediates(self, job: Job, report: ConversionReport) -> None:
+    def _keep_intermediates(
+        self, job: Job, reports: list[ConversionReport]
+    ) -> None:
         if not job.settings.keep_intermediate:
             return
         target = self._intermediate_root / job.id
         target.mkdir(parents=True, exist_ok=True)
-        for path in (report.clean_pdf_path, report.docx_path):
-            if path is not None and path.exists():
-                shutil.move(str(path), target / path.name)
+        for report in reports:
+            prefix = (
+                f"part{report.part_index:02d}-" if report.part_total > 1 else ""
+            )
+            for path in (report.clean_pdf_path, report.docx_path):
+                if path is not None and path.exists():
+                    shutil.move(str(path), target / f"{prefix}{path.name}")
 
     def _discard_job(self, job: Job) -> None:
         self._discard_output(job)

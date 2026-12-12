@@ -178,6 +178,9 @@ class ConversionReport:
     fallback_used: int = 0
     fallback_recovered: int = 0
     fallback_skipped: int = 0
+    part_index: int = 0
+    part_total: int = 0
+    part_range: str = ""
     renamed_duplicates: int = 0
     validation_errors: int = 0
     validation_warnings: int = 0

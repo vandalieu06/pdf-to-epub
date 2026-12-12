@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import re
 import time
 from collections.abc import Callable
 from pathlib import Path
 
 from docx import Document
 
+from .chunk import plan_chunks, slice_pdf
 from .config import ConversionOptions
 from .cover import CoverImage, external_cover, resolve_cover
 from .docx.clean import clean_document
@@ -236,7 +238,7 @@ def run(
             )
         # The cover is decided before splitting so only the chosen asset leaves the body.
         cover = external_cover(options.cover)
-        if cover is None:
+        if cover is None and options.auto_cover:
             cover = resolve_cover(
                 assets=extraction.assets,
                 pdf_images=pdf_images,
@@ -327,3 +329,94 @@ def run(
         )
 
     return report
+
+
+def run_split(
+    options: ConversionOptions,
+    *,
+    progress: ProgressCallback | None = None,
+) -> list[ConversionReport]:
+    """Convert the input PDF in independent parts when it exceeds the split limit.
+
+    A single part (or `split_chapters=0`) runs the normal pipeline unchanged. For
+    several parts, each chunk is a normal `run` over a temporary PDF slice and writes
+    `<base>.partNN.epub`; only part 1 resolves the automatic cover.
+    """
+    input_pdf = options.input_pdf
+    if not input_pdf.exists() or not input_pdf.is_file():
+        raise ValidationError(f"input PDF not found: {input_pdf}")
+    if input_pdf.suffix.lower() != ".pdf":
+        raise ValidationError(f"input is not a PDF: {input_pdf}")
+    try:
+        chunks = plan_chunks(
+            input_pdf, max_chapters=options.split_chapters
+        )
+    except Exception as exc:  # noqa: BLE001
+        raise PdfStageError(f"cannot plan PDF chunks: {exc}") from exc
+    if len(chunks) <= 1:
+        return [run(options, progress=progress)]
+
+    try:
+        metadata = read_metadata(options.input_pdf)
+    except Exception as exc:  # noqa: BLE001
+        raise PdfStageError(
+            f"cannot read PDF metadata from {options.input_pdf}: {exc}"
+        ) from exc
+    base_title = options.title or metadata.title or options.input_pdf.stem
+    base_output = options.resolved_output()
+    if base_output.exists():
+        if not options.force:
+            raise ValidationError(
+                f"output already exists: {base_output} (use --force to overwrite)"
+            )
+        base_output.unlink()
+    base_output.with_name(base_output.name + ".tmp").unlink(missing_ok=True)
+    if options.force and base_output.parent.exists():
+        stale_pattern = re.compile(
+            rf"^{re.escape(base_output.stem)}\.part\d{{2}}\.epub$"
+        )
+        for stale in base_output.parent.iterdir():
+            if not stale.is_file() or not stale_pattern.match(stale.name):
+                continue
+            stale.unlink(missing_ok=True)
+            stale.with_name(stale.name + ".tmp").unlink(missing_ok=True)
+    base_workdir = options.resolved_workdir()
+    reports: list[ConversionReport] = []
+    total = len(chunks)
+    for chunk in chunks:
+        part_output = base_output.with_name(
+            f"{base_output.stem}.part{chunk.index:02d}.epub"
+        )
+        part_workdir = base_workdir / f"part{chunk.index:02d}"
+        part_workdir.mkdir(parents=True, exist_ok=True)
+        sliced = slice_pdf(options.input_pdf, chunk, part_workdir)
+        part_options = options.model_copy(
+            update={
+                "input_pdf": sliced,
+                "output_epub": part_output,
+                "workdir": part_workdir,
+                "split_chapters": 0,
+                "auto_cover": chunk.index == 1,
+                "title": f"{base_title} — Parte {chunk.index}",
+            }
+        )
+        if progress:
+            progress(
+                f"Converting part {chunk.index}/{total}: {part_output.name}"
+            )
+        try:
+            report = run(part_options, progress=progress)
+        except Exception:
+            sliced.unlink(missing_ok=True)
+            raise
+        sliced.unlink(missing_ok=True)
+        report.part_index = chunk.index
+        report.part_total = total
+        report.part_range = (
+            f"chapters {chunk.first_chapter}–{chunk.last_chapter}, "
+            f"pages {chunk.first_page}–{chunk.last_page}"
+        )
+        reports.append(report)
+        if progress:
+            progress(f"part {chunk.index}/{total} written: {part_output}")
+    return reports

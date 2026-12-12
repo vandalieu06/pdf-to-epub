@@ -67,7 +67,7 @@ def test_job_error_is_logged(tmp_path, monkeypatch, clean_logging) -> None:
     def failing_run(options, *, progress=None):
         raise PdfStageError("pdf roto")
 
-    monkeypatch.setattr(jobs_module, "run", failing_run)
+    monkeypatch.setattr(jobs_module, "run_split", failing_run)
     source = tmp_path / "libro.pdf"
     source.write_bytes(b"%PDF-1.4")
     manager = JobManager(tmp_path / "out", workers=1)

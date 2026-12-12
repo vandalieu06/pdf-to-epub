@@ -12,11 +12,21 @@ from docx import Document
 from docx.enum.section import WD_SECTION
 from ebooklib import epub
 
+from pdf_to_epub.core.chunk import ChunkRange
 from pdf_to_epub.core.config import ConversionOptions
-from pdf_to_epub.core.errors import ChapterValidationError, ValidationError
-from pdf_to_epub.core.models import Chapter, DocxCleanReport, PdfChapterStart
+from pdf_to_epub.core.errors import (
+    ChapterValidationError,
+    DocxStageError,
+    ValidationError,
+)
+from pdf_to_epub.core.models import (
+    Chapter,
+    ConversionReport,
+    DocxCleanReport,
+    PdfChapterStart,
+)
 from pdf_to_epub.core.pdf.images import PdfImage
-from pdf_to_epub.core.pipeline import run
+from pdf_to_epub.core.pipeline import run, run_split
 from tests.conftest import (
     make_frame_table_docx,
     make_framed_png,
@@ -655,3 +665,250 @@ def test_strict_chapters_raises_validation_error(
 
     with pytest.raises(ChapterValidationError):
         run(options)
+
+
+def _chunks(count: int) -> list[ChunkRange]:
+    return [
+        ChunkRange(
+            index=index,
+            first_page=index,
+            last_page=index,
+            first_chapter=index,
+            last_chapter=index,
+            chapter_count=1,
+        )
+        for index in range(1, count + 1)
+    ]
+
+
+def _fake_slice(pdf: Path, chunk: ChunkRange, workdir: Path) -> Path:
+    target = workdir / f"part{chunk.index:02d}.pdf"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(b"%PDF-1.4")
+    return target
+
+
+def test_run_split_calls_run_per_part(
+    tmp_path: Path, repeated_pdf: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    chunks = _chunks(3)
+    captured: list[ConversionOptions] = []
+
+    def fake_run(options, *, progress=None):  # type: ignore[no-untyped-def]
+        captured.append(options)
+        return ConversionReport(
+            input_pdf=options.input_pdf,
+            output_epub=options.output_epub,
+            chapters=2,
+            elapsed_s=1.0,
+        )
+
+    monkeypatch.setattr(
+        "pdf_to_epub.core.pipeline.plan_chunks", lambda *args, **kwargs: chunks
+    )
+    monkeypatch.setattr(
+        "pdf_to_epub.core.pipeline.slice_pdf", _fake_slice
+    )
+    monkeypatch.setattr("pdf_to_epub.core.pipeline.run", fake_run)
+    options = ConversionOptions(
+        input_pdf=repeated_pdf,
+        output_epub=tmp_path / "book.epub",
+        workdir=tmp_path / "work",
+        title="Libro",
+        split_chapters=2,
+    )
+
+    reports = run_split(options)
+
+    assert len(captured) == 3
+    assert [option.output_epub.name for option in captured] == [
+        "book.part01.epub",
+        "book.part02.epub",
+        "book.part03.epub",
+    ]
+    assert [option.title for option in captured] == [
+        "Libro — Parte 1",
+        "Libro — Parte 2",
+        "Libro — Parte 3",
+    ]
+    assert [option.auto_cover for option in captured] == [True, False, False]
+    assert all(option.split_chapters == 0 for option in captured)
+    assert [report.part_index for report in reports] == [1, 2, 3]
+    assert all(report.part_total == 3 for report in reports)
+    assert reports[0].part_range == "chapters 1–1, pages 1–1"
+
+
+def test_run_split_fails_without_force_when_the_base_exists(
+    tmp_path: Path, repeated_pdf: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    base = tmp_path / "book.epub"
+    base.write_bytes(b"old")
+    called: list[ConversionOptions] = []
+
+    monkeypatch.setattr(
+        "pdf_to_epub.core.pipeline.plan_chunks",
+        lambda *args, **kwargs: _chunks(2),
+    )
+    monkeypatch.setattr(
+        "pdf_to_epub.core.pipeline.slice_pdf", _fake_slice
+    )
+    monkeypatch.setattr(
+        "pdf_to_epub.core.pipeline.run",
+        lambda options, **kwargs: called.append(options),
+    )
+    options = ConversionOptions(
+        input_pdf=repeated_pdf,
+        output_epub=base,
+        workdir=tmp_path / "work",
+        split_chapters=2,
+    )
+
+    with pytest.raises(ValidationError, match="output already exists"):
+        run_split(options)
+
+    assert called == []
+    assert base.read_bytes() == b"old"
+
+
+def test_run_split_force_removes_the_base_and_stale_parts(
+    tmp_path: Path, repeated_pdf: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    base = tmp_path / "book.epub"
+    base.write_bytes(b"old")
+    base_tmp = base.with_name(base.name + ".tmp")
+    base_tmp.write_bytes(b"tmp")
+    stale = base.with_name("book.part05.epub")
+    stale.write_bytes(b"old")
+    stale_tmp = stale.with_name(stale.name + ".tmp")
+    stale_tmp.write_bytes(b"tmp")
+    captured: list[ConversionOptions] = []
+
+    monkeypatch.setattr(
+        "pdf_to_epub.core.pipeline.plan_chunks",
+        lambda *args, **kwargs: _chunks(2),
+    )
+    monkeypatch.setattr(
+        "pdf_to_epub.core.pipeline.slice_pdf", _fake_slice
+    )
+
+    def fake_run(options, *, progress=None):  # type: ignore[no-untyped-def]
+        captured.append(options)
+        return ConversionReport(input_pdf=options.input_pdf)
+
+    monkeypatch.setattr("pdf_to_epub.core.pipeline.run", fake_run)
+    options = ConversionOptions(
+        input_pdf=repeated_pdf,
+        output_epub=base,
+        workdir=tmp_path / "work",
+        split_chapters=2,
+        force=True,
+    )
+
+    reports = run_split(options)
+
+    assert len(reports) == 2
+    assert len(captured) == 2
+    assert not base.exists()
+    assert not base_tmp.exists()
+    assert not stale.exists()
+    assert not stale_tmp.exists()
+
+
+def test_run_split_force_removes_stale_parts_with_brackets_in_the_stem(
+    tmp_path: Path, repeated_pdf: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    base = tmp_path / "Myst [SkyNovels].epub"
+    base.write_bytes(b"old")
+    stale = tmp_path / "Myst [SkyNovels].part05.epub"
+    stale.write_bytes(b"old")
+    stale_tmp = stale.with_name(stale.name + ".tmp")
+    stale_tmp.write_bytes(b"tmp")
+
+    monkeypatch.setattr(
+        "pdf_to_epub.core.pipeline.plan_chunks",
+        lambda *args, **kwargs: _chunks(2),
+    )
+    monkeypatch.setattr(
+        "pdf_to_epub.core.pipeline.slice_pdf", _fake_slice
+    )
+    monkeypatch.setattr(
+        "pdf_to_epub.core.pipeline.run",
+        lambda options, **kwargs: ConversionReport(input_pdf=options.input_pdf),
+    )
+    options = ConversionOptions(
+        input_pdf=repeated_pdf,
+        output_epub=base,
+        workdir=tmp_path / "work",
+        split_chapters=2,
+        force=True,
+    )
+
+    run_split(options)
+
+    assert not base.exists()
+    assert not stale.exists()
+    assert not stale_tmp.exists()
+
+
+def test_run_split_with_one_chunk_calls_run_unchanged(
+    tmp_path: Path, repeated_pdf: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    captured: list[ConversionOptions] = []
+
+    def fake_run(options, *, progress=None):  # type: ignore[no-untyped-def]
+        captured.append(options)
+        return ConversionReport(input_pdf=options.input_pdf)
+
+    monkeypatch.setattr(
+        "pdf_to_epub.core.pipeline.plan_chunks",
+        lambda *args, **kwargs: [_chunks(1)[0]],
+    )
+    monkeypatch.setattr("pdf_to_epub.core.pipeline.run", fake_run)
+    options = ConversionOptions(
+        input_pdf=repeated_pdf,
+        output_epub=tmp_path / "book.epub",
+        split_chapters=0,
+    )
+
+    reports = run_split(options)
+
+    assert len(reports) == 1
+    assert captured == [options]
+
+
+def test_run_split_failure_keeps_previous_parts(
+    tmp_path: Path, repeated_pdf: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = 0
+    messages: list[str] = []
+
+    def fake_run(options, *, progress=None):  # type: ignore[no-untyped-def]
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise DocxStageError("part 2 broke")
+        return ConversionReport(
+            input_pdf=options.input_pdf, output_epub=options.output_epub
+        )
+
+    monkeypatch.setattr(
+        "pdf_to_epub.core.pipeline.plan_chunks",
+        lambda *args, **kwargs: _chunks(3),
+    )
+    monkeypatch.setattr(
+        "pdf_to_epub.core.pipeline.slice_pdf", _fake_slice
+    )
+    monkeypatch.setattr("pdf_to_epub.core.pipeline.run", fake_run)
+    options = ConversionOptions(
+        input_pdf=repeated_pdf,
+        output_epub=tmp_path / "book.epub",
+        workdir=tmp_path / "work",
+        split_chapters=2,
+    )
+
+    with pytest.raises(DocxStageError):
+        run_split(options, progress=messages.append)
+
+    assert calls == 2
+    assert any("part 1/3 written" in message for message in messages)
+    assert not any("part 2/3 written" in message for message in messages)

@@ -29,10 +29,10 @@ def _report(options, *, chapters: int = 2, images: int = 1) -> ConversionReport:
     )
 
 
-def _fake_run(options, *, progress=None) -> ConversionReport:
+def _fake_run(options, *, progress=None) -> list[ConversionReport]:
     assert options.output_epub is not None
     options.output_epub.write_bytes(b"epub")
-    return _report(options)
+    return [_report(options)]
 
 
 async def _wait_for(predicate, timeout: float = 3.0) -> None:
@@ -45,7 +45,7 @@ async def _wait_for(predicate, timeout: float = 3.0) -> None:
 
 
 def test_job_lifecycle(tmp_path, monkeypatch) -> None:
-    monkeypatch.setattr(jobs_module, "run", _fake_run)
+    monkeypatch.setattr(jobs_module, "run_split", _fake_run)
     source = tmp_path / "libro.pdf"
     source.write_bytes(b"%PDF-1.4")
 
@@ -70,11 +70,62 @@ def test_job_lifecycle(tmp_path, monkeypatch) -> None:
     asyncio.run(scenario())
 
 
+def test_job_uses_run_split_and_exposes_parts(tmp_path, monkeypatch) -> None:
+    def fake_split(options, *, progress=None) -> list[ConversionReport]:
+        base = options.output_epub
+        assert base is not None
+        reports: list[ConversionReport] = []
+        for index in (1, 2):
+            part = base.with_name(f"libro.part{index:02d}.epub")
+            part.write_bytes(f"part{index}".encode())
+            report = ConversionReport(
+                input_pdf=options.input_pdf,
+                output_epub=part,
+                chapters=2,
+                elapsed_s=0.2,
+            )
+            report.part_index = index
+            report.part_total = 2
+            report.part_range = f"chapters {index}–{index}, pages {index}–{index}"
+            reports.append(report)
+        return reports
+
+    monkeypatch.setattr(jobs_module, "run_split", fake_split)
+    source = tmp_path / "libro.pdf"
+    source.write_bytes(b"%PDF-1.4")
+    manager = JobManager(tmp_path / "out", workers=1)
+
+    async def scenario() -> None:
+        await manager.start()
+        try:
+            job = await manager.submit_path(
+                "libro.pdf", source, _settings(tmp_path)
+            )
+            await _wait_for(lambda: manager.jobs[job.id].status == "done")
+            current = manager.jobs[job.id]
+            assert not hasattr(jobs_module, "run")
+            assert current.output_path == tmp_path / "out" / "libro.part01.epub"
+            assert current.output_name == "libro.part01.epub"
+            assert "2 parts" in current.detail
+            assert "libro.part01.epub" in current.detail
+            assert "libro.part02.epub" in current.detail
+            assert not (tmp_path / "out" / "libro.epub").exists()
+            assert (tmp_path / "out" / "libro.part01.epub").exists()
+            assert (tmp_path / "out" / "libro.part02.epub").exists()
+            snapshot = manager.snapshot()[0]
+            assert "2 parts" in str(snapshot["detail"])
+            assert str(snapshot["output_path"]).endswith("libro.part01.epub")
+        finally:
+            await manager.stop()
+
+    asyncio.run(scenario())
+
+
 def test_error_removes_reserved_output(tmp_path, monkeypatch) -> None:
     def failing_run(options, *, progress=None):
         raise PdfStageError("pdf roto")
 
-    monkeypatch.setattr(jobs_module, "run", failing_run)
+    monkeypatch.setattr(jobs_module, "run_split", failing_run)
     source = tmp_path / "roto.pdf"
     source.write_bytes(b"%PDF-1.4")
 
@@ -105,16 +156,18 @@ def test_keep_intermediates_moves_files(tmp_path, monkeypatch) -> None:
         clean = options.workdir / "libro.clean.pdf"
         docx.write_bytes(b"docx")
         clean.write_bytes(b"pdf")
-        return ConversionReport(
-            input_pdf=options.input_pdf,
-            output_epub=options.output_epub,
-            docx_path=docx,
-            clean_pdf_path=clean,
-            chapters=1,
-            elapsed_s=0.1,
-        )
+        return [
+            ConversionReport(
+                input_pdf=options.input_pdf,
+                output_epub=options.output_epub,
+                docx_path=docx,
+                clean_pdf_path=clean,
+                chapters=1,
+                elapsed_s=0.1,
+            )
+        ]
 
-    monkeypatch.setattr(jobs_module, "run", run_with_intermediates)
+    monkeypatch.setattr(jobs_module, "run_split", run_with_intermediates)
     source = tmp_path / "libro.pdf"
     source.write_bytes(b"%PDF-1.4")
 
@@ -140,7 +193,7 @@ def test_keep_intermediates_moves_files(tmp_path, monkeypatch) -> None:
 
 
 def test_output_name_collision_adds_suffix(tmp_path, monkeypatch) -> None:
-    monkeypatch.setattr(jobs_module, "run", _fake_run)
+    monkeypatch.setattr(jobs_module, "run_split", _fake_run)
     output = tmp_path / "out"
     output.mkdir()
     (output / "libro.epub").write_bytes(b"existing")
@@ -173,9 +226,9 @@ def test_cancel_pending_skips_queued_job(tmp_path, monkeypatch) -> None:
         started.set()
         release.wait(5)
         options.output_epub.write_bytes(b"epub")
-        return _report(options)
+        return [_report(options)]
 
-    monkeypatch.setattr(jobs_module, "run", blocking_run)
+    monkeypatch.setattr(jobs_module, "run_split", blocking_run)
     source = tmp_path / "libro.pdf"
     source.write_bytes(b"%PDF-1.4")
 
@@ -250,7 +303,7 @@ def test_snapshot_reports_pending_positions(tmp_path) -> None:
 
 @pytest.mark.parametrize("workers", [1, 2])
 def test_workers_do_not_reuse_output_names(tmp_path, monkeypatch, workers) -> None:
-    monkeypatch.setattr(jobs_module, "run", _fake_run)
+    monkeypatch.setattr(jobs_module, "run_split", _fake_run)
     source = tmp_path / "libro.pdf"
     source.write_bytes(b"%PDF-1.4")
     manager = JobManager(tmp_path / "out", workers=workers)

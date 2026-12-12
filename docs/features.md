@@ -6,6 +6,13 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
 
 - **CLI `pdf-to-epub convert`** con opciones de metadatos, portada, márgenes, imágenes y
   control de intermedios (ver `docs/uso.md`).
+- **Salida por partes para libros largos** (spec 17): por defecto, >100 capítulos se
+  convierten en EPUB independientes (`base.partNN.epub`) cortando solo en inicio de
+  capítulo y manteniendo juntos los capítulos que comparten página. Título `— Parte N`,
+  portada automática solo en la parte 1 (`--cover` externo en todas) e intermedios en
+  `workdir/partNN`. `--no-split`/`--split-chapters 0` fuerza una salida; el corpus agrega
+  `partNN.epub` como un solo libro. La web también parte por defecto y muestra `N parts` y
+  las rutas en el detalle del job (sin selector de partes en la UI).
 - **Corpus de regresión** (spec 15): `pdf-to-epub corpus` mide PDFs y EPUB ya generados
   (spine/nav, duplicados, imágenes, tablas, párrafos) y escribe un JSON determinista
   diffeable contra un baseline; test lento opt-in con `PDF_TO_EPUB_CORPUS=1`. Exención

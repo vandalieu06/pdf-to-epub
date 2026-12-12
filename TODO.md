@@ -12,7 +12,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   capítulos anidados, `09` portada automática, `10` tablas-marco 1×2, `11` filtro y
   recuperación de imágenes, `12` reflujo geométrico, `13` validación de capítulos, `14`
   títulos repetidos, `15` corpus de regresión, `16` anclaje por frontera para párrafos
-  reordenados. El **chunking** queda diferido a la spec `17`.
+  reordenados, `17` salida por partes para libros largos.
 - Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
   NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
   Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
@@ -21,7 +21,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   −0,66 %, Trench 0 %; `--no-geometry-reflow` 707, `--no-reflow` 2.346; corpus slow 56
   pares / 0 diffs.
 - Resultado 15: CLI `corpus` + test lento opt-in; baseline actual **56 pares / 0 missing /
-  15 extra** (204.958 B, sha256 `91361067…`, regenerado en la 14), **0 diffs** y
+  15 extra** (204.972 B, sha256 `67a5bbb6…`, regenerado en la 17), **0 diffs** y
   **0 invariantes**; Sentouin ya sin duplicados (35 títulos desambiguados en la 14).
 - Resultado 13 (validación): `core/validate.py` valida cobertura de outline, numeración,
   títulos, stubs/vacíos, nav y `ignored_pages` antes de escribir el EPUB. Divine **400
@@ -47,8 +47,17 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   nuevos (`fallback_recovered=0`; Trench ejecuta 33 y recupera 0); `--no-geometry-reflow`
   **707** exactos y `--no-reflow` **2.898/25**. Matriz 9 jobs en 149,7 s; corpus/slow 0
   diffs y 0 invariantes.
+- Resultado 17 (salida por partes): **split por defecto a 100 capítulos** (cambio de
+  comportamiento); `--no-split`/`--split-chapters 0` fuerza una salida. Divine **4 partes**
+  (101/100/100/100 entradas, nav 401, texto ±0,0 %, portada solo part01) y Myst **2**
+  (100+1, nav 101, 0 missing, texto ±0,0 %); controles y `--no-split` intactos. Nombres
+  `base.partNN.epub`, título `— Parte N`, intermedios en `workdir/partNN`, `run_split`
+  borra base y `partNN` viejos con `--force`; fallo de parte corta y lista las previas. La
+  web usa `run_split` (primera ruta + `N parts`/rutas en el detalle, sin UI de selección) y
+  el corpus agrega `partNN` con precedencia sobre la base. Baseline 204.972 B sha
+  `67a5bbb6…`, slow 0 diffs/0 invariantes.
 - Último commit: ver `git log --oneline -5` (cada spec va en un commit).
-- Verificación: `uv run pytest` (**350 passed, 1 skipped**) y `uv run ruff check .` (limpio).
+- Verificación: `uv run pytest` (**371 passed, 1 skipped**) y `uv run ruff check .` (limpio).
 - Documentación autoritativa: `docs/arquitectura.md`, `docs/uso.md`, `docs/features.md`.
 - Portadas: desde la spec 09 la portada se elige con señales del PDF (páginas 1–3, área,
   aspecto, resolución, uniformidad, ocurrencia y texto). La matriz 09 regeneró en `output/`
@@ -370,29 +379,48 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   debe activarse en controles: con `fallback_recovered=0` el resultado es idéntico.
 - **Depende de**: 12 (`protected`, regla B y ventana) y 11 (`page_groups`).
 
-### 17 — Chunking y fusión de libros largos (pendiente)
+### 17 — Salida por partes para libros largos (completada)
 
-- **Objetivo**: para >1.200 páginas o >250 capítulos, trocear por rangos, convertir cada
-  parte y fusionar EPUB/nav conservando imágenes, OPF, numeración y TOC. La spec 13 ya deja
-  la validación por parte y los contadores (`validation_errors/warnings`, `missing_chapters`,
-  `stub_chapters`, `chapter_number_gaps`).
-- **Casos**: Divine (1.551 p, 400 capítulos) es el primero; cualquier libro que supere los
-  umbrales.
-- **Depende de**: 13 (validación) y 15 (corpus para medir la fusión). Es un cambio distinto
-  del validador: renumerar y recomponer el OPF/nav tiene su propio riesgo.
+- **Objetivo**: que un libro largo salga en EPUB independientes manejables (≤100 capítulos
+  por defecto) sin fusionar EPUB ni refactorizar las etapas; cortar solo en inicio de
+  capítulo y mantener juntos los que comparten página.
+- **Implementación**: `core/chunk.py` (`ChunkRange`, `plan_chunks`, `slice_pdf`), split por
+  defecto 100 en `ConversionOptions` (`--split-chapters`, `--no-split`),
+  `pipeline.run_split` (1 rango = `run` normal; varios = slice + `run` con
+  `output=base.partNN.epub`, `split_chapters=0`, título `— Parte N` y portada automática
+  solo en la parte 1), `auto_cover` en el pipeline, campos `part_index/part_total/part_range`
+  y resumen CLI por parte + agregado. `run_split` borra base y `partNN` viejos con
+  `--force`; la web usa `run_split` (primera ruta + `N parts`/rutas en el detalle). El
+  corpus agrega `partNN` con precedencia sobre la base (`merge_epub_metrics`).
+- **Resultado (run-02)**: Divine **4 partes** (101/100/100/100 entradas, nav 401, 22.584
+  párrafos, texto ±0,0 %, portada solo part01) y Myst **2** (100+1, nav 101, 0 missing, texto
+  ±0,0 %, 1 warning stub `Datos`); controles y `--no-split` idénticos; 3 fixes verificados
+  (validate exacto, corpus `.partNN` con puntos/corchetes, limpieza con `[`). Corpus
+  56/0/15, Divine 401/Myst 101, baseline 204.972 B sha `67a5bbb6…`, slow 0 diffs/0
+  invariantes. Reporte: `reports/spec-17/run-02.md`.
+- **Aprendizaje**: el split por defecto es un **cambio de comportamiento**; `--no-split`
+  debe seguir siendo idéntico al flujo anterior. Las partes son independientes (no hay EPUB
+  fusionado): el coste es el mismo, el beneficio es memoria/reintento. Los capítulos que
+  comparten página se agrupan y los starts de front matter (Sinopsis) no consumen el
+  presupuesto de 100. La base vieja y los `partNN` obsoletos deben limpiarse con `--force`
+  o fallar sin él; el corpus debe preferir `partNN` y reconocer nombres con puntos/corchetes.
+  La web comparte `run_split` sin UI de selección.
+- **Pendiente**: revisión visual de las fronteras entre partes y del EPUB `--no-split`;
+  selector/descarga de partes en la web (fuera de alcance).
+- **Depende de**: 13 (validación por parte) y 15 (corpus).
 
 ## Problemas residuales por libro (estado tras 16)
 
 | Libro | Estado | Pendiente |
 |---|---|---|
-| Myst | 102/101, sin duplicados; `Capítulo 55: Sociedad Cielo y Tierra` | Nada; usar como control |
+| Myst | **2 partes** (nav 101, 100+1), sin duplicados; `Capítulo 55: Sociedad Cielo y Tierra` | Nada; usar como control |
 | My Daughter | 19/18; índice partido en párrafos, sin blob | Nada; L2 de relatos fuera de alcance |
 | My quiet blacksmith | 10/9, sin duplicados | Nada; portada/TOC según 09 |
 | Tres Cuerpos | 7/6 (front matter + Elenco, 3 partes, Autor, Notas) | Jerarquía L2/TOC anidado |
 | Volumen World Project | 9/8, incluye `Personajes` y `Cortesía` | Nada |
 | Incubus | 48/47, TOC completo, sin duplicados | Numeración corrupta del PDF; no tocar |
 | Descent C001–100 / C101–200 / C201–244 | 103/102, 102/101, 46/45; títulos `C1 -` | Nada |
-| Divine | 402/401; 400 títulos `Capítulo N: …` + `Sinopsis`; validación 400/0 missing/0 gaps | Escala/chunking (17) |
+| Divine | **4 partes** (nav 401, 101/100/100/100); validación 400/0 missing/0 gaps; texto ±0,0 % | Revisión visual de fronteras entre partes |
 | Trench Crusade | 43/43; sin duplicados ni fragmentos del siguiente | Portada renderizada de p1 (09); la ilustración de p9 sigue en el cuerpo; `Capitán Yüzba ş i` cosmético |
 | Isekai Nonbiri 414–741 | 5/2/2/3 imágenes; nav 62/61, 53/52, 108/107, 113/112; 0 marcos; 72 tablas de datos intactas en 525–630 | Nada |
 | No Game No Life | NGNL01 17 imágenes, spine 7/7 (nav 7); NGNL08 14 imágenes, 7/6 (todas reales); outline agrupado resuelto | Jerarquía L2 “Parte N” (TOC anidado) |

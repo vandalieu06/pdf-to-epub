@@ -121,6 +121,39 @@ añade `N paragraphs recovered from reordered blocks` cuando recupera alguno.
 El índice original del PDF (puntos guía + número de página) también se separa en una
 entrada por línea antes del reflujo; `--no-format-toc` lo desactiva.
 
+## Libros largos: salida por partes
+
+Por defecto, un PDF con **más de 100 capítulos** se convierte en varios EPUB independientes
+(partes) para que cada fichero sea manejable. Solo se corta en **inicio de capítulo**; los
+capítulos que comparten página se quedan juntos y ninguna parte pierde ni repite páginas.
+Los libros de ≤100 capítulos siguen saliendo como un único EPUB con el nombre de siempre.
+
+```bash
+# Divine (400 capítulos) sin flags → big.part01.epub … big.part04.epub
+uv run pdf-to-epub convert "Divine.pdf"
+
+# Forzar un único EPUB
+uv run pdf-to-epub convert "Divine.pdf" --no-split
+
+# Cambiar el límite (p. ej. 50 capítulos por parte)
+uv run pdf-to-epub convert "Divine.pdf" --split-chapters 50
+```
+
+- Sin `-o` las partes quedan junto al PDF; con `-o base.epub` se llaman
+  `base.part01.epub`, `base.part02.epub`… (dos dígitos para orden lexicográfico).
+- Cada parte se titula `<título> — Parte N` para distinguirlas en el lector. La portada
+  automática solo se busca en la **parte 1**; las siguientes no renderizan una portada
+  falsa. `--cover` externo se aplica a todas.
+- Con `--keep-intermediate`, los `.clean.pdf`/`.docx` de cada parte quedan en
+  `workdir/partNN/`.
+- Si una parte falla, el proceso termina con error y las anteriores quedan en disco; el
+  mensaje de progreso lista las ya escritas.
+- El resumen muestra `part N/M (chapters a–b, pages x–y)` por parte y un agregado final
+  (`N parts · X chapters · 0 missing in each`).
+- En el corpus de regresión, los ficheros `partNN.epub` se miden y agregan como si fueran
+  un solo libro y **tienen prioridad** sobre un `<stem>.epub` viejo (la base no se cuenta
+  como `extra`); si solo hay `<stem>.epub`, se mide como siempre.
+
 ## Capítulos con títulos repetidos
 
 Si dos capítulos distintos comparten el mismo título (ignorando mayúsculas y acentos), en
@@ -185,6 +218,8 @@ una fila y dos columnas con datos en ambas celdas y todas las de varias filas.
 | `--strict-chapters` | Falla con exit 7 si la validación de capítulos detecta errores | solo avisa |
 | `--allow-ignored-pages` | Degrada las páginas ignoradas por pdf2docx a warning | error |
 | `--split-mode auto\|book\|webnovel` | Estrategia de capítulos: `book` para light novels (recupera títulos en imagen), `webnovel` para muchas entregas (descarta TOC/vacíos) | `auto` |
+| `--split-chapters INT` | Máximo de capítulos por EPUB (0 = una sola salida) | `100` |
+| `--no-split` | Fuerza una sola salida (equivale a `--split-chapters 0`) | parte por defecto |
 | `--header-margin FLOAT\|auto` | Banda superior como fracción de la altura (`auto` = banda por defecto, 0.08) | `auto` (0.08) |
 | `--footer-margin FLOAT\|auto` | Banda inferior como fracción (`auto` = banda por defecto, 0.08) | `auto` (0.08) |
 | `--min-header-ratio FLOAT` | Fracción de páginas para considerar una línea repetida | `0.5` |
@@ -305,8 +340,13 @@ y no borra la fila activa.
 
 - Sin `Sobrescribir EPUB existentes`, un `novela.epub` existente no se pisa: se crea
   `novela (1).epub`, `novela (2).epub`, etc.
+- La web también aplica el split por defecto: un libro de >100 capítulos genera
+  `partNN.epub`; el job muestra `N parts` y la primera ruta en el estado, y lista todas las
+  partes en el detalle (el JSON de `/api/jobs` incluye esa ruta y el detalle). La UI no tiene
+  selector ni descarga de partes.
 - Con `Conservar intermedios`, el `.docx` y el `.clean.pdf` quedan en
-  `output/.intermediates/<id-del-job>/`. El staging temporal se borra siempre.
+  `output/.intermediates/<id-del-job>/` (con prefijo `partNN-` si hay varias partes). El
+  staging temporal se borra siempre.
 - La ruta de salida se valida en el servidor. Si no existe o no es escribible, el lote no se
   crea y la web muestra el error.
 

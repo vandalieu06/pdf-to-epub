@@ -550,6 +550,41 @@ resto de invariantes y el baseline siguen aplicando, y un test fija las claves d
 que no se amplíe sin spec. El baseline fija el valor exacto de esos duplicados (35), así que
 un empeoramiento sí falla.
 
+## Salida por partes para libros largos (spec 0.3.0/17)
+
+Los libros que superan el límite de capítulos se convierten en **EPUB independientes**,
+cortando solo en inicio de capítulo. No hay EPUB fusionado ni refactor de las etapas: cada
+parte es el pipeline normal sobre una rebanada del PDF.
+
+- `core/chunk.py` (`plan_chunks`, `slice_pdf`): `read_pdf_chapters` da los inicios; los
+  capítulos que comparten página se agrupan y nunca se separan. Se acumulan grupos hasta
+  `max_chapters` (100 por defecto) o `max_pages` (si >0). El primer rango empieza en la
+  página 1 (incluye front matter) y el último termina en `page_count`; sin solapes ni
+  huecos. Sin capítulos o dentro del límite → **un solo rango**. `slice_pdf` usa
+  `doc.select` y escribe `workdir/<name>.partNN.pdf` conservando metadatos.
+- `pipeline.run_split(options)`: con un rango llama a `run(options)` sin cambios (mismo
+  nombre y comportamiento). Con varios, por cada rango crea la rebanada temporal y llama a
+  `run` con un `ConversionOptions.model_copy`: `output_epub=<base>.partNN.epub`,
+  `split_chapters=0` (evita recursión), `workdir/partNN`, `title='<título> — Parte N'` y
+  `auto_cover` solo en la parte 1. `--cover` externo se respeta en todas porque el pipeline
+  solo omite la portada **automática** (`options.auto_cover`). La rebanada se borra al
+  terminar; con `--keep-intermediate` quedan `.clean.pdf`/`.docx` en `workdir/partNN/`.
+  Si una parte falla, la excepción sube, las anteriores quedan en disco y el progreso las
+  lista.
+- `ConversionReport` añade `part_index`, `part_total` y `part_range`; el CLI imprime
+  `part N/M (chapters a–b, pages x–y)` y un agregado final
+  `N parts · X chapters · 0 missing in each`.
+- **Corpus** (`core/corpus.py` + `core/metrics.merge_epub_metrics`): si no hay
+  `<stem>.epub` pero sí `<stem>.partNN.epub`, se mide cada parte y se agregan contadores y
+  bytes, se concatenan `titles` y los booleanos usan OR. Si existen partes, **mandan sobre
+  un `<stem>.epub` viejo** (la base no se cuenta ni como `extra`); si solo hay `<stem>.epub`,
+  se mide como siempre. Así Divine/Myst siguen en el slow test sin `missing`/`extra` falsos.
+- La validación de la spec 13 corre **por parte** con su propio outline; el plan garantiza
+  que el rango de capítulos es contiguo y completo. La web llama también a `run_split` con
+  `split_chapters=100` y `auto_cover`; el job guarda la primera ruta en `output_path` y
+  lista todas las partes en el detalle (`N parts · … · rutas`). El JSON de `/api/jobs`
+  expone esa primera ruta y el detalle; la UI sigue sin selector ni descarga de partes.
+
 ## Decisiones
 
 - **Python 3.12/3.13** (`>=3.12,<3.14`). Se excluye 3.14 por el conflicto histórico entre

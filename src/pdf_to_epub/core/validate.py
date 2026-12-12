@@ -82,25 +82,35 @@ def _has_media(chapter: object) -> bool:
     return "<img" in html or "<table" in html
 
 
-def _title_matches(outline_title: str, chapter_title: str) -> bool:
-    """Match an outline title against a chapter, allowing a composed subtitle.
-
-    A disambiguation ordinal (`Parte 1 (2)`) is not part of the title: it is
-    removed before comparing, while legitimate non-numeric parentheses stay.
-    """
+def _titles_equal(outline_title: str, chapter_title: str) -> bool:
+    """Compare full titles, allowing a composed subtitle after a boundary."""
     outline_key = squash_text(outline_title)
-    base_title = _ORDINAL_SUFFIX_RE.sub("", chapter_title)
-    chapter_key = squash_text(base_title)
+    chapter_key = squash_text(chapter_title)
     if not outline_key or not chapter_key:
         return False
     if outline_key == chapter_key:
         return True
     outline = normalize_text(outline_title).casefold()
-    chapter = normalize_text(base_title).casefold()
+    chapter = normalize_text(chapter_title).casefold()
     if not chapter.startswith(outline):
         return False
     rest = chapter[len(outline) :]
     return bool(rest) and rest[0] in _TITLE_BOUNDARIES
+
+
+def _title_matches(outline_title: str, chapter_title: str) -> bool:
+    """Match an outline title against a chapter, allowing a composed subtitle.
+
+    The exact title wins first (an outline entry may legitimately end in
+    `(2)`); only if it fails is the disambiguation ordinal (`Parte 1 (2)`)
+    removed from the chapter title before comparing.
+    """
+    if _titles_equal(outline_title, chapter_title):
+        return True
+    base_title = _ORDINAL_SUFFIX_RE.sub("", chapter_title)
+    if base_title == chapter_title:
+        return False
+    return _titles_equal(outline_title, base_title)
 
 
 def _check_outline(
