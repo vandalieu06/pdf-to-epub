@@ -199,6 +199,22 @@ def test_summary_reports_geometry_reflow(tmp_path: Path, monkeypatch) -> None:  
     assert "42 paragraphs rebuilt from PDF geometry" in " ".join(result.stdout.split())
 
 
+def test_summary_reports_fallback_recovered(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    pdf = tmp_path / "in.pdf"
+    pdf.write_bytes(b"%PDF-1.4")
+
+    def fake_run(options, *, progress=None):  # type: ignore[no-untyped-def]
+        report = _fake_report(options.input_pdf, tmp_path / "out.epub")
+        report.fallback_recovered = 7
+        return report
+
+    monkeypatch.setattr("pdf_to_epub.cli.run", fake_run)
+    result = runner.invoke(app, ["convert", str(pdf)])
+    assert result.exit_code == 0
+    summary = " ".join(result.stdout.split())
+    assert "7 paragraphs recovered from reordered blocks" in summary
+
+
 def test_warns_about_ignored_pages(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     pdf = tmp_path / "in.pdf"
     pdf.write_bytes(b"%PDF-1.4")

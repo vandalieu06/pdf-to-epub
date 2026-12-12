@@ -220,6 +220,10 @@ def convert(
         parts.append(
             f"{report.geometry_splits} paragraphs rebuilt from PDF geometry"
         )
+    if report.fallback_recovered:
+        parts.append(
+            f"{report.fallback_recovered} paragraphs recovered from reordered blocks"
+        )
     parts.append(f"{report.elapsed_s:.1f}s")
     console.print(" · ".join(parts))
 

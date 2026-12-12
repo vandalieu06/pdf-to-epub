@@ -7,6 +7,14 @@ words of a long body paragraph onto the PDF line flow of its page (spec 11
 ``page_groups``) and splits it at the valid line boundaries, cloning runs so
 bold/italic and paragraph properties survive.
 
+When pdf2docx concatenates blocks out of reading order, the sequential map fails even
+though the text is complete. For those paragraphs only, a boundary-anchoring fallback
+(spec 16) walks the rule-B boundaries of the window, finds the last six words of the
+current line inside the paragraph and cuts after them; multiple occurrences are
+disambiguated with the first words of the next line, and only the ambiguous boundary is
+dropped. One valid boundary recovers the paragraph. The fallback never reorders text and
+validates that no characters are lost.
+
 It runs on the DOCX before the textual reflow, and never touches headings, images,
 tables or TOC paragraphs.
 """
@@ -56,6 +64,8 @@ _TOKEN_RE = re.compile(r"\S+")
 MIN_MATCH_RATIO = 0.8
 MATCH_WINDOW = 8
 MIN_FUZZY_LENGTH = 4
+FALLBACK_LINE_WORDS = 6
+FALLBACK_MIN_WORDS_BESIDE = 2
 
 
 @dataclass(slots=True)
@@ -103,6 +113,9 @@ class GeometryReport:
     split_paragraphs: int = 0
     created_paragraphs: int = 0
     skipped_unmapped: int = 0
+    fallback_used: int = 0
+    fallback_recovered: int = 0
+    fallback_skipped: int = 0
     pages_used: int = 0
     protected: list[Any] = field(default_factory=list)
 
@@ -227,6 +240,218 @@ def _find_paragraph(
     return None
 
 
+@dataclass(slots=True)
+class _CanonicalText:
+    """Paragraph text in squashed-token form, with offsets back to the original."""
+
+    tokens: list[tuple[int, int, str]]
+    keys: list[str]
+    starts: list[int]
+    start_to_token: dict[int, int]
+    text: str
+
+
+def _canonical_text(text: str) -> _CanonicalText:
+    tokens: list[tuple[int, int, str]] = []
+    for match in _TOKEN_RE.finditer(text):
+        key = squash_text(match.group())
+        if key:
+            tokens.append((match.start(), match.end(), key))
+    keys = [key for _start, _end, key in tokens]
+    starts: list[int] = []
+    position = 0
+    for key in keys:
+        starts.append(position)
+        position += len(key) + 1
+    return _CanonicalText(
+        tokens=tokens,
+        keys=keys,
+        starts=starts,
+        start_to_token={start: index for index, start in enumerate(starts)},
+        text=" ".join(keys),
+    )
+
+
+def _line_keys(line: PdfLine) -> list[str]:
+    keys: list[str] = []
+    for word in line.words:
+        key = squash_text(word.text)
+        if key:
+            keys.append(key)
+    return keys
+
+
+def _exact_occurrences(
+    canonical: _CanonicalText, keys: list[str]
+) -> list[tuple[int, int]]:
+    """All token-aligned occurrences of the squashed phrase, in text order."""
+    if not keys or len(keys) > len(canonical.tokens):
+        return []
+    phrase = " ".join(keys)
+    occurrences: list[tuple[int, int]] = []
+    cursor = 0
+    while True:
+        position = canonical.text.find(phrase, cursor)
+        if position < 0:
+            break
+        end = position + len(phrase)
+        token_index = canonical.start_to_token.get(position)
+        if token_index is not None and (
+            end == len(canonical.text) or canonical.text[end] == " "
+        ):
+            occurrences.append((token_index, token_index + len(keys)))
+        cursor = position + 1
+    return occurrences
+
+
+def _fuzzy_occurrences(
+    canonical: _CanonicalText, keys: list[str]
+) -> list[tuple[int, int]]:
+    """All spans matching with at most one word of edit distance."""
+    size = len(keys)
+    if not size or size > len(canonical.tokens):
+        return []
+    occurrences: list[tuple[int, int]] = []
+    for start in range(len(canonical.tokens) - size + 1):
+        mismatches = 0
+        for expected, actual in zip(
+            keys, canonical.keys[start : start + size], strict=True
+        ):
+            if expected == actual:
+                continue
+            if mismatches == 0 and _words_match(expected, actual):
+                mismatches = 1
+                continue
+            break
+        else:
+            occurrences.append((start, start + size))
+    return occurrences
+
+
+def _occurrences(
+    canonical: _CanonicalText, keys: list[str]
+) -> list[tuple[int, int]]:
+    exact = _exact_occurrences(canonical, keys)
+    if exact:
+        return exact
+    return _fuzzy_occurrences(canonical, keys)
+
+
+def _rule_b_cut(
+    current: PdfLine, following: PdfLine, right_by_page: dict[int, float]
+) -> bool:
+    """Rule B boundary (ragged right) and vetoes, shared by both mapping paths."""
+    current_text = current.text.rstrip()
+    following_text = following.text.lstrip()
+    if not current_text or not following_text or not following.words:
+        return False
+    if current_text.endswith("-") and following_text[:1].islower():
+        return False
+    first = following.words[0]
+    first_width = max(0.0, first.x1 - first.x0)
+    right_edge = right_by_page.get(current.page, 0.0)
+    gap = right_edge - current.x1
+    if gap < first_width:
+        return False
+    if (
+        following_text[0].islower()
+        and current_text[-1] not in TERMINALS
+        and following_text[0] not in LINESTARTS
+    ):
+        return False
+    return True
+
+
+def _boundary_offset(
+    canonical: _CanonicalText, tail_keys: list[str], head_keys: list[str]
+) -> int | None:
+    """Anchor one rule-B boundary by the last words of the current line.
+
+    A unique occurrence is enough. With several, the first words of the next
+    line must appear after exactly one of them; otherwise the boundary is
+    ambiguous and is skipped (the rest of the paragraph can still cut).
+    """
+    occurrences = _occurrences(canonical, tail_keys)
+    if not occurrences:
+        return None
+    if len(occurrences) > 1:
+        heads = _occurrences(canonical, head_keys) if head_keys else []
+        occurrences = [
+            tail
+            for tail in occurrences
+            if any(head[0] >= tail[1] for head in heads)
+        ]
+        if len(occurrences) != 1:
+            return None
+    tail = occurrences[0]
+    return canonical.tokens[tail[1] - 1][1]
+
+
+def _valid_cut_offsets(
+    offsets: list[int], canonical: _CanonicalText, text: str
+) -> list[int]:
+    """Keep cuts with >=2 words on both sides whose segments lose no text."""
+    offsets = sorted({offset for offset in offsets if 0 < offset < len(text)})
+    if not offsets:
+        return []
+    spans = [(start, end) for start, end, _key in canonical.tokens]
+    if not spans:
+        return []
+    kept: list[int] = []
+    for offset in offsets:
+        before = sum(1 for start, end in spans if end <= offset)
+        after = sum(1 for start, end in spans if start >= offset)
+        if before < FALLBACK_MIN_WORDS_BESIDE or after < FALLBACK_MIN_WORDS_BESIDE:
+            continue
+        kept.append(offset)
+    if not kept:
+        return []
+    bounds = [0, *kept, len(text)]
+    for left, right in zip(bounds, bounds[1:], strict=False):
+        words = sum(1 for start, end in spans if start >= left and end <= right)
+        if words < FALLBACK_MIN_WORDS_BESIDE:
+            return []
+    pieces = [
+        squash_text(text[left:right])
+        for left, right in zip(bounds, bounds[1:], strict=False)
+    ]
+    if "".join(pieces) != squash_text(text):
+        return []
+    return kept
+
+
+def _fallback_cut_offsets(
+    window_lines: list[PdfLine],
+    paragraph_text: str,
+    right_by_page: dict[int, float],
+) -> tuple[bool, list[int]]:
+    """Anchor the rule-B boundaries when the sequential map fails.
+
+    Each physical boundary (line i -> i+1) is resolved independently by the last
+    six words of line i; a paragraph recovers when at least one boundary yields
+    a valid cut, even if it covers only part of the page/window. Returns
+    ``(located, cuts)``.
+    """
+    canonical = _canonical_text(paragraph_text)
+    if len(canonical.tokens) < FALLBACK_MIN_WORDS_BESIDE * 2:
+        return False, []
+    cuts: list[int] = []
+    for index in range(len(window_lines) - 1):
+        current = window_lines[index]
+        following = window_lines[index + 1]
+        if not _rule_b_cut(current, following, right_by_page):
+            continue
+        tail = _line_keys(current)[-FALLBACK_LINE_WORDS:]
+        if not tail:
+            continue
+        head = _line_keys(following)[:FALLBACK_LINE_WORDS]
+        offset = _boundary_offset(canonical, tail, head)
+        if offset is not None:
+            cuts.append(offset)
+    valid = _valid_cut_offsets(cuts, canonical, paragraph_text)
+    return bool(valid), valid
+
+
 def _right_edge(lines: list[PdfLine]) -> float:
     """p95 of the right x of the page's body lines (fallback: max)."""
     values = sorted(line.x1 for line in lines)
@@ -256,23 +481,7 @@ def _cut_offsets(
             continue
         current = lines[index]
         following = lines[index + 1]
-        current_text = current.text.rstrip()
-        following_text = following.text.lstrip()
-        if not current_text or not following_text or not following.words:
-            continue
-        if current_text.endswith("-") and following_text[:1].islower():
-            continue
-        first = following.words[0]
-        first_width = max(0.0, first.x1 - first.x0)
-        right_edge = right_by_page.get(current.page, 0.0)
-        gap = right_edge - current.x1
-        if gap < first_width:
-            continue
-        if (
-            following_text[0].islower()
-            and current_text[-1] not in TERMINALS
-            and following_text[0] not in LINESTARTS
-        ):
+        if not _rule_b_cut(current, following, right_by_page):
             continue
         cut_index = match.flow_to_paragraph[boundary]
         if 0 < cut_index < len(tokens):
@@ -477,7 +686,25 @@ def geometry_reflow(
             if match is None and search_start != cursor:
                 match = _find_paragraph(flow, paragraph_keys, cursor)
             if match is None:
-                report.skipped_unmapped += 1
+                report.fallback_used += 1
+                located, fallback_cuts = _fallback_cut_offsets(
+                    window_lines, paragraph.text, right_by_page
+                )
+                if not located or not fallback_cuts:
+                    report.fallback_skipped += 1
+                    if not located:
+                        report.skipped_unmapped += 1
+                    continue
+                new_elements = _split_paragraph(paragraph, fallback_cuts)
+                if not new_elements:
+                    report.fallback_skipped += 1
+                    report.skipped_unmapped += 1
+                    continue
+                report.fallback_recovered += 1
+                report.protected.extend(new_elements)
+                report.split_paragraphs += 1
+                report.created_paragraphs += len(new_elements)
+                split_on_page += 1
                 continue
             cursor = match.end
             cuts = _cut_offsets(

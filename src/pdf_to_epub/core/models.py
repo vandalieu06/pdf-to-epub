@@ -127,6 +127,9 @@ class DocxCleanReport:
     merged_paragraphs: int = 0
     geometry_splits: int = 0
     geometry_skipped: int = 0
+    fallback_used: int = 0
+    fallback_recovered: int = 0
+    fallback_skipped: int = 0
 
 
 @dataclass(slots=True)
@@ -170,4 +173,7 @@ class ConversionReport:
     merged_paragraphs: int = 0
     geometry_splits: int = 0
     geometry_skipped: int = 0
+    fallback_used: int = 0
+    fallback_recovered: int = 0
+    fallback_skipped: int = 0
     elapsed_s: float = 0.0

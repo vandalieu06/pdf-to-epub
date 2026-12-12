@@ -109,6 +109,14 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   ni TOC. Solo actúa en cuerpos >250 chars y se puede desactivar con
   `--no-geometry-reflow`. Contadores `geometry_splits`/`geometry_skipped` en el reporte y el
   resumen.
+- **Recuperación de párrafos reordenados** (spec 16): si pdf2docx concatenó bloques fuera
+  de orden y el mapeo secuencial falla, un fallback ancla cada frontera de la regla B con
+  las últimas 6 palabras de la línea anterior; una ocurrencia única corta, varias se
+  desambiguan con las primeras 6 de la línea siguiente y, si sigue ambigua, se descarta solo
+  esa frontera. Basta una frontera válida (no exige cobertura de página), valida ≥2 palabras
+  a cada lado y la integridad del texto; no reordena bloques ni toca los párrafos ya
+  mapeados. Contadores `fallback_used`/`fallback_recovered`/`fallback_skipped` y
+  `N paragraphs recovered from reordered blocks` en el resumen.
 - **Manejo de errores** con códigos de salida documentados (1-6).
 
 ## Limitaciones

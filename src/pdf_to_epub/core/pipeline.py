@@ -246,6 +246,9 @@ def run(
     report.merged_paragraphs = clean_report.merged_paragraphs
     report.geometry_splits = clean_report.geometry_splits
     report.geometry_skipped = clean_report.geometry_skipped
+    report.fallback_used = clean_report.fallback_used
+    report.fallback_recovered = clean_report.fallback_recovered
+    report.fallback_skipped = clean_report.fallback_skipped
     report.images_extracted = extraction.found
     report.images_dropped = extraction.dropped
     report.images_embedded = len(extraction.assets)

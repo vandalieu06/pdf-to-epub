@@ -214,7 +214,13 @@ def test_clean_runs_geometry_after_toc_and_before_reflow(
 
     def fake_geometry(document, pdf_path):  # type: ignore[no-untyped-def]
         calls.append("geometry")
-        return GeometryReport(created_paragraphs=3, skipped_unmapped=1)
+        return GeometryReport(
+            created_paragraphs=3,
+            skipped_unmapped=1,
+            fallback_used=2,
+            fallback_recovered=1,
+            fallback_skipped=1,
+        )
 
     def fake_reflow(document, protected=None):  # type: ignore[no-untyped-def]
         calls.append("reflow")
@@ -238,6 +244,9 @@ def test_clean_runs_geometry_after_toc_and_before_reflow(
     assert calls == ["tables", "toc", "geometry", "reflow"]
     assert report.geometry_splits == 3
     assert report.geometry_skipped == 1
+    assert report.fallback_used == 2
+    assert report.fallback_recovered == 1
+    assert report.fallback_skipped == 1
 
 
 def test_clean_without_pdf_path_skips_geometry(
@@ -261,6 +270,7 @@ def test_clean_without_pdf_path_skips_geometry(
 
     assert called == []
     assert report.geometry_splits == 0
+    assert report.fallback_used == 0
 
 
 def test_clean_can_disable_geometry(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
@@ -284,3 +294,6 @@ def test_clean_can_disable_geometry(tmp_path: Path, monkeypatch) -> None:  # typ
 
     assert called == []
     assert report.geometry_splits == 0
+    assert report.fallback_used == 0
+    assert report.fallback_recovered == 0
+    assert report.fallback_skipped == 0

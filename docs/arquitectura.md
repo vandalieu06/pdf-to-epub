@@ -344,7 +344,7 @@ No se promueven `Parte N`, `1. …`, títulos de relatos ni L2 colgando de
 `Parte`/`Arco`/`Volumen`/portada: el outline sigue siendo L1 plano, sin TOC anidado real.
 Un título genérico con dos puntos finales (`Capítulo 826:`) se normaliza a `Capítulo 826`.
 
-## Reflujo geométrico (spec 0.3.0/12)
+## Reflujo geométrico (specs 0.3.0/12 y 16)
 
 `core/pdf/lines.py` (`extract_lines`) lee el PDF con `page.get_text("words")`, agrupa por
 `(block_no, line_no)`, descarta las bandas de margen (8 % superior/inferior), ordena por
@@ -374,18 +374,36 @@ entran en el mapa.
    `pPr`; el primer segmento conserva el `w:p` original y el `w:sectPr` (si lo había) pasa al
    último, para no mover la página. Los offsets se deduplican, los segmentos sin texto ni
    objeto se descartan y los `w:p` nuevos se insertan en el árbol. Devuelve
-   `GeometryReport(split_paragraphs, created_paragraphs, skipped_unmapped, pages_used,
-   protected)`; `created_paragraphs` cuenta solo los párrafos realmente añadidos (no los
-   candidatos), y `protected` son esos `w:p`.
+   `GeometryReport(split_paragraphs, created_paragraphs, skipped_unmapped, fallback_used,
+   fallback_recovered, fallback_skipped, pages_used, protected)`; `created_paragraphs` cuenta
+   solo los párrafos realmente añadidos (no los candidatos), y `protected` son esos `w:p`.
+6. **Fallback de anclaje por frontera (spec 16)**: cuando pdf2docx concatena bloques en
+   otro orden, el mapeo secuencial falla aunque el texto esté completo. Solo para esos
+   párrafos (>250 chars, ya fallido el paso 3) se recorren las **fronteras de la regla B**
+   de la ventana N-1..N+1 y, para cada una (`línea i → i+1`), se toman las **últimas 6
+   palabras de la línea i** (`squash_text`) y se buscan con `str.find` en una forma canónica
+   del párrafo (palabras normalizadas separadas por un espacio, con offset de vuelta al
+   texto original); si el exacto falla se tolera **una errata de edición ≤1**. Una
+   ocurrencia única basta para cortar tras ella. Si hay varias, se desambigua con las
+   **primeras 6 palabras de la línea i+1**, que deben aparecer después; si sigue ambigua se
+   descarta **solo esa frontera**, no el párrafo. Basta **una frontera válida** para
+   recuperar el párrafo: no se exige cobertura global de la página (el párrafo puede cubrir
+   solo una parte y el orden de bloques puede estar rotado). Los cortes se deduplican y
+   ordenan; cada uno debe dejar **≥2 palabras a cada lado**, no caer en inicio/fin y
+   conservar el texto concatenado. El fallback **no reordena bloques**: si el bloque está
+   rotado, el orden dentro del párrafo se mantiene. Las líneas ya mapeadas por el paso 3 no
+   pasan por aquí (`fallback_used` solo cuenta los fallidos). Contadores `fallback_used`,
+   `fallback_recovered` y `fallback_skipped`; el resumen añade
+   `N paragraphs recovered from reordered blocks` solo si `fallback_recovered > 0`.
 
 `clean_document(..., pdf_path, geometry_reflow=True)` lo ejecuta **después** de tablas y TOC
 y **antes** de `reflow_document`; `pipeline` le pasa el `.clean.pdf`. `geometry_reflow`
 devuelve en `report.protected` los `w:p` que ha creado y `reflow_document(protected=...)` no
 fusiona un párrafo si él o su vecino están protegidos, así el reflujo textual no deshace los
 cortes geométricos. `--no-reflow` desactiva solo el reflujo textual; `--no-geometry-reflow`
-desactiva este paso. Los contadores `geometry_splits`/`geometry_skipped` llegan a
-`ConversionReport` y al resumen (`N paragraphs rebuilt from PDF geometry` solo si >0). No
-toca capítulos, imágenes, tablas ni TOC; `extract_docx_chapters` y `split_chapters` ven los
+desactiva este paso (incluido el fallback). Los contadores `geometry_splits`/
+`geometry_skipped` y los de fallback llegan a `ConversionReport` y al resumen. No toca
+capítulos, imágenes, tablas ni TOC; `extract_docx_chapters` y `split_chapters` ven los
 párrafos nuevos por el mismo camino.
 
 ## Reflujo de párrafos

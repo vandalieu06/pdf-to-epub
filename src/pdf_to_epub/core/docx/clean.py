@@ -209,6 +209,9 @@ def clean_document(
         geometry_report = _geometry_reflow(document, pdf_path)
         report.geometry_splits = geometry_report.created_paragraphs
         report.geometry_skipped = geometry_report.skipped_unmapped
+        report.fallback_used = geometry_report.fallback_used
+        report.fallback_recovered = geometry_report.fallback_recovered
+        report.fallback_skipped = geometry_report.fallback_skipped
         protected = set(geometry_report.protected)
     else:
         protected = set()

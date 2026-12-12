@@ -554,7 +554,13 @@ def test_geometry_reflow_uses_the_clean_pdf_and_reports_counters(
 
     def fake_clean(docx_path, **kwargs):  # type: ignore[no-untyped-def]
         captured.update(kwargs)
-        return DocxCleanReport(geometry_splits=2, geometry_skipped=1)
+        return DocxCleanReport(
+            geometry_splits=2,
+            geometry_skipped=1,
+            fallback_used=3,
+            fallback_recovered=2,
+            fallback_skipped=1,
+        )
 
     monkeypatch.setattr("pdf_to_epub.core.pipeline.to_docx", _fake_to_docx(source))
     monkeypatch.setattr("pdf_to_epub.core.pipeline.clean_document", fake_clean)
@@ -571,3 +577,6 @@ def test_geometry_reflow_uses_the_clean_pdf_and_reports_counters(
     assert str(captured["pdf_path"]).endswith(".clean.pdf")
     assert report.geometry_splits == 2
     assert report.geometry_skipped == 1
+    assert report.fallback_used == 3
+    assert report.fallback_recovered == 2
+    assert report.fallback_skipped == 1

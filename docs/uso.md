@@ -108,6 +108,16 @@ tablas ni el índice. Los contadores aparecen en el resumen como
 `N paragraphs rebuilt from PDF geometry`. `--no-geometry-reflow` lo desactiva; `--no-reflow`
 solo desactiva el reflujo textual.
 
+Si pdf2docx pegó bloques **en otro orden** y el párrafo no se puede mapear en secuencia, se
+intenta un anclaje por frontera: para cada corte que marca la geometría del PDF se localizan
+las últimas palabras de la línea anterior dentro del párrafo (con tolerancia a una errata);
+si aparecen una sola vez, se corta tras ellas; si aparecen varias, se desambigua con las
+primeras palabras de la línea siguiente y, si sigue ambiguo, se descarta solo esa frontera.
+Basta una frontera válida para recuperar el párrafo, aunque cubra solo parte de la página.
+Si el texto no queda íntegro o un corte deja menos de dos palabras a un lado, no se aplica.
+No reordena nada: si el bloque está rotado, el orden del párrafo se mantiene. El resumen
+añade `N paragraphs recovered from reordered blocks` cuando recupera alguno.
+
 El índice original del PDF (puntos guía + número de página) también se separa en una
 entrada por línea antes del reflujo; `--no-format-toc` lo desactiva.
 

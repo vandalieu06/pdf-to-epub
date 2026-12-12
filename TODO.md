@@ -10,7 +10,8 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   `04` TOC original legible, `05` outline primero y mapeo de páginas, `06` headings por
   tipografía, `07` patrones de título, normalización y front matter, `08` jerarquía L2 de
   capítulos anidados, `09` portada automática, `10` tablas-marco 1×2, `11` filtro y
-  recuperación de imágenes, `12` reflujo geométrico, `15` corpus de regresión.
+  recuperación de imágenes, `12` reflujo geométrico, `15` corpus de regresión, `16` anclaje
+  por frontera para párrafos reordenados.
 - Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
   NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
   Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
@@ -19,10 +20,17 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   −0,66 %, Trench 0 %; `--no-geometry-reflow` 707, `--no-reflow` 2.346; corpus slow 56
   pares / 0 diffs.
 - Resultado 15: CLI `corpus` + test lento opt-in; baseline actual **56 pares / 0 missing /
-  13 extra** (204.749 B, sha256 `0dbceb43…`, regenerado por la 12), **0 diffs** y
+  15 extra** (204.820 B, sha256 `de2fc489…`, regenerado por la 16), **0 diffs** y
   **0 invariantes**; Sentouin exento solo en duplicados (35, pendiente de la spec 14).
+- Resultado 16 (anclaje por frontera): Tales 01 **2.561 → 3.015** párrafos (**35 → 16**
+  largos, chars −0,16 %, nav 8); **38/63** párrafos recuperados (`fallback_recovered`), +552
+  cortes y 25 skipped. Replay **151 párrafos / 2.105 cortes** exactos y texto squash idéntico
+  (222.098 chars). Controles Myst/Isekai/My Daughter/Haburare/Trench **0 %** y 0 largos
+  nuevos (`fallback_recovered=0`; Trench ejecuta 33 y recupera 0); `--no-geometry-reflow`
+  **707** exactos y `--no-reflow` **2.898/25**. Matriz 9 jobs en 149,7 s; corpus/slow 0
+  diffs y 0 invariantes.
 - Último commit: ver `git log --oneline -5` (cada spec va en un commit).
-- Verificación: `uv run pytest` (**312 passed, 1 skipped**) y `uv run ruff check .` (limpio).
+- Verificación: `uv run pytest` (**319 passed, 1 skipped**) y `uv run ruff check .` (limpio).
 - Documentación autoritativa: `docs/arquitectura.md`, `docs/uso.md`, `docs/features.md`.
 - Portadas: desde la spec 09 la portada se elige con señales del PDF (páginas 1–3, área,
   aspecto, resolución, uniformidad, ocurrencia y texto). La matriz 09 regeneró en `output/`
@@ -269,7 +277,39 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   duplicados de EPUB del corpus van a `extra`, no se miden.
 - **Depende de**: todas. Útil antes de tocar `split`/`headings` de nuevo.
 
-## Problemas residuales por libro (estado tras 11)
+### 16 — Anclaje por frontera para párrafos reordenados (completada)
+
+- **Objetivo**: recuperar los párrafos que pdf2docx concatena en otro orden y que la spec 12
+  deja sin cortar, sin tocar los 151 ya mapeados ni los controles.
+- **Implementación**: `core/docx/geometry.py` mantiene el mapeo secuencial intacto y, solo
+  cuando falla, recorre las fronteras de la regla B de la ventana N-1..N+1. Para cada
+  frontera localiza las **últimas 6 palabras** de la línea `i` (squash, errata ≤1); una
+  ocurrencia única corta tras ella, varias se desambiguan con las **primeras 6 de la línea
+  `i+1`** (deben aparecer después) y, si sigue ambigua, se descarta **solo esa frontera**.
+  Basta una frontera válida; se deduplican/ordenan, se exigen **≥2 palabras a cada lado**,
+  no inicio/fin y texto concatenado idéntico. No reordena bloques. Contadores
+  `fallback_used`/`fallback_recovered`/`fallback_skipped` en `GeometryReport`,
+  `DocxCleanReport`, `ConversionReport` y frase CLI
+  `N paragraphs recovered from reordered blocks` solo si >0.
+- **Resultado (run-02)**: Tales 01 **2.561 → 3.015** párrafos, **35 → 16** largos, chars
+  −0,16 %, nav 8; **38/63 recuperados** (+552 cortes), 25 skipped. `--no-geometry-reflow`
+  **707** (fallback no se ejecuta) y `--no-reflow` **2.898/25**. Controles Myst/Isekai/My
+  Daughter/Haburare/Trench **0 %**, 0 largos nuevos y `fallback_recovered=0` (Trench ejecuta
+  33 y recupera 0). Replay **151/2.105 exactos** y squash idéntico (222.098 chars); paridad
+  de capítulos 8/8; corpus baseline 204.820 B (`de2fc489…`), slow 0 diffs/0 invariantes.
+  Matriz: 9 jobs en 149,7 s, CPU pico 50,5 %. Reporte: `reports/spec-16/run-02.md`.
+- **Residual**: los 25 skipped tienen cortes localizados pero `_valid_cut_offsets` rechaza
+  el párrafo entero porque algún segmento quedaría con <2 palabras (`segment_too_short`);
+  un diagnóstico offline estima **21/25 recuperables** descartando solo la frontera culpable
+  (cambio de alcance, no implementado). Revisión visual de los 38 recuperados pendiente.
+- **Aprendizaje**: anclar **fronteras**, no cobertura de página: el gate del 80 % castigaba
+  párrafos que cubren solo parte de la página (35 casos) y el no-solapamiento otros 11. El
+  corte parcial es válido (basta 1 frontera); la desambiguación por la línea siguiente evita
+  cortes falsos en frases repetidas y, si falla, solo se pierde esa frontera. El fallback no
+  debe activarse en controles: con `fallback_recovered=0` el resultado es idéntico.
+- **Depende de**: 12 (`protected`, regla B y ventana) y 11 (`page_groups`).
+
+## Problemas residuales por libro (estado tras 16)
 
 | Libro | Estado | Pendiente |
 |---|---|---|
@@ -284,7 +324,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 | Trench Crusade | 43/43; sin duplicados ni fragmentos del siguiente | Portada renderizada de p1 (09); la ilustración de p9 sigue en el cuerpo; `Capitán Yüzba ş i` cosmético |
 | Isekai Nonbiri 414–741 | 5/2/2/3 imágenes; nav 62/61, 53/52, 108/107, 113/112; 0 marcos; 72 tablas de datos intactas en 525–630 | Nada |
 | No Game No Life | NGNL01 17 imágenes, spine 7/7 (nav 7); NGNL08 14 imágenes, 7/6 (todas reales); outline agrupado resuelto | Jerarquía L2 “Parte N” (TOC anidado) |
-| Tales of Harem 01 | **2.561 párrafos / 35 largos** (707/106 antes); chars −0,65 %; nav 8 | **63 largos sin mapear** por texto duplicado/corrupto de pdf2docx (spec de duplicados) |
+| Tales of Harem 01 | **3.015 párrafos / 16 largos** (2.561/35 tras la 12); chars −0,16 %; nav 8; 38/63 reordenados recuperados | 25 skipped por `segment_too_short` (21 recuperables descartando solo la frontera culpable); revisión visual |
 | Tales of Harem 03 | Portada p1 1270×1800; **16 imágenes** (15/15 full-page recuperadas); spine 9/8 (front matter implícito con la ilustración de p4) | Nada |
 | Harem Bandit | 1 capítulo; 22 imágenes (0 franjas); 160 tablas 1×1/1×2 | 14 (títulos-imagen/folios); tablas en spec aparte |
 | Sentouin | 54/53; `Volumen 01` fuera del nav; `duplicate_nav`/`duplicate_h1` 35 (exentos solo de duplicados en el test 15, baseline fija el 35) | 14 (títulos-imagen `PARTE N`) |
