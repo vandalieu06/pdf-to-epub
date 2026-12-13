@@ -90,6 +90,12 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   capitaliza, corrige `Capitulo/Prologo/Epilogo` y añade el `:` que falta tras el número.
   El outline descarta el título del libro, portada/créditos/ilustraciones y volúmenes
   sueltos, y expande entradas que agrupan varios capítulos (`Cap 3, 4 y Epilogo`).
+- **Etiquetas de sección sin falsos positivos** (spec 20): distingue una etiqueta sola
+  (`Personajes`, `Extra 1`, `Sinopsis`, `Extra: Kimberley…`) de una frase que empieza por
+  etiqueta (`Personajes principales…`). La etiqueta sola se acepta con negrita, tamaño,
+  página con poco texto o sin cuerpo encima; la frase solo si es un título claro (negrita o
+  tamaño, 20 % superior y sin cuerpo encima). Assassin 22→21 y Tales 01 8→7 sin perder
+  `Personajes`/`Cortesía` de World Project, `Extra` de Arco 5 ni `Sinopsis` de Descent.
 - **Front matter fuera del nav**: la portadilla, el índice y los créditos siguen en el
   spine, pero no aparecen como primera entrada del TOC.
 - **Limpieza de títulos**: quita fragmentos repetidos al inicio del capítulo y fragmentos

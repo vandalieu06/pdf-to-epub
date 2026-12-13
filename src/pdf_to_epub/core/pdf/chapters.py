@@ -59,6 +59,11 @@ _REPEAT_MIN = 3
 _MIN_PAGE_BODY_CHARS = 120
 _PATTERN_SIZE_RATIO = 1.10
 _MAX_LABEL_CHARS = 70
+_LABEL_PHRASE_TOP_BAND = 0.20
+_LABEL_PHRASE_MAX_PRIOR_BODY = 50
+_BODY_SIZE_RATIO = 1.2
+_BAND_TOP_RATIO = 0.05
+_BAND_BOTTOM_RATIO = 0.95
 _MAX_GROUP_LINES = 3
 _GROUP_SIZE_DELTA = 1.0
 _GROUP_SIZE_DELTA_TALL = 5.0
@@ -74,6 +79,8 @@ _LABEL_RE = re.compile(
     r"|agradecimientos|afterword|foreword|extra\b)\b",
     re.IGNORECASE,
 )
+_LABEL_SEPARATOR_RE = re.compile(r"^\s*[:|·–—.]")
+_LABEL_ORDINAL_RE = re.compile(r"^\s*\d{1,3}(?=$|\s|[:|·–—.])")
 _PATTERN_RE = re.compile(
     r"^[\s«“\"'‘¿¡(\[]*"
     r"(?:c\s*\d+\s*[-–—:.]\s+\S"
@@ -326,8 +333,25 @@ def _page_body_chars(lines: list[_Line], body: float, page_height: float) -> int
     return sum(
         len(line.text)
         for line in lines
-        if line.size < body * 1.2
-        and 0.05 * page_height < line.y0 < 0.95 * page_height
+        if line.size < body * _BODY_SIZE_RATIO
+        and _BAND_TOP_RATIO * page_height < line.y0 < _BAND_BOTTOM_RATIO * page_height
+    )
+
+
+def _prior_body_chars(
+    lines: list[_Line], line: _Line, body: float, page_height: float
+) -> int:
+    """Count body-sized text above `line` on the same page.
+
+    A section label that opens a page has no body above it; the first line of a
+    paragraph buried in a note has plenty (spec 20).
+    """
+    return sum(
+        len(other.text)
+        for other in lines
+        if other.y0 < line.y0
+        and other.size < body * _BODY_SIZE_RATIO
+        and _BAND_TOP_RATIO * page_height < other.y0 < _BAND_BOTTOM_RATIO * page_height
     )
 
 
@@ -412,13 +436,48 @@ def _read_typography(doc: pymupdf.Document) -> list[PdfChapterStart]:
     )
 
 
+def _label_kind(text: str) -> str | None:
+    """Classify a label line as `bare` (label or label + subtitle) or `phrase`.
+
+    `Personajes`, `Extra 1` and `Extra: Kimberley…` are section labels; a label
+    followed by a word without a separator (`Personajes principales…`) is the first
+    line of a body paragraph that happens to start with one (spec 20).
+    """
+    folded = fold_text(text)
+    match = _LABEL_RE.match(folded)
+    if match is None:
+        return None
+    rest = folded[match.end() :]
+    if not rest.strip():
+        return "bare"
+    if _LABEL_SEPARATOR_RE.match(rest) or _LABEL_ORDINAL_RE.match(rest):
+        return "bare"
+    return "phrase"
+
+
 def _pattern_gate(
-    line: _Line, text: str, body: float, page_chars: int
+    line: _Line,
+    text: str,
+    body: float,
+    page_chars: int,
+    page_height: float,
+    prior_body: int,
 ) -> bool:
     folded = fold_text(text)
-    label_match = _LABEL_RE.match(folded)
-    if label_match is not None and len(text) <= _MAX_LABEL_CHARS:
-        return True
+    heading = line.bold or line.size >= body * _PATTERN_SIZE_RATIO
+    label = _label_kind(line.text)
+    if label is not None and len(text) <= _MAX_LABEL_CHARS:
+        if label == "bare":
+            return (
+                heading
+                or page_chars < _MIN_PAGE_BODY_CHARS
+                or prior_body == 0
+            )
+        return (
+            heading
+            and line.y0 <= page_height * _LABEL_PHRASE_TOP_BAND
+            and prior_body < _LABEL_PHRASE_MAX_PRIOR_BODY
+        )
     stripped = text.strip()
     if stripped.startswith("[") and stripped.endswith("]"):
         return False
@@ -431,7 +490,7 @@ def _pattern_gate(
         return False
     if _TOC_HEADER_RE.match(folded) or is_page_number(text):
         return False
-    return line.bold or line.size >= body * _PATTERN_SIZE_RATIO or page_chars < _MIN_PAGE_BODY_CHARS
+    return heading or page_chars < _MIN_PAGE_BODY_CHARS
 
 
 def _read_patterns(doc: pymupdf.Document) -> list[PdfChapterStart]:
@@ -471,7 +530,10 @@ def _read_patterns(doc: pymupdf.Document) -> list[PdfChapterStart]:
                 continue
             if _OUTLINE_SKIP_RE.match(title):
                 continue
-            if not _pattern_gate(group[0], title, body, page_chars):
+            prior_body = _prior_body_chars(lines, group[0], body, page_height)
+            if not _pattern_gate(
+                group[0], title, body, page_chars, page_height, prior_body
+            ):
                 continue
             chapters.append(
                 PdfChapterStart(page=page_index, title=title, source="pattern")

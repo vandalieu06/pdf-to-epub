@@ -13,7 +13,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   recuperación de imágenes, `12` reflujo geométrico, `13` validación de capítulos, `14`
   títulos repetidos, `15` corpus de regresión, `16` anclaje por frontera para párrafos
   reordenados, `17` salida por partes para libros largos, `18` tablas envoltorio, `19`
-  headers repetidos en tablas 1×1.
+  headers repetidos en tablas 1×1, `20` etiquetas de sección sin falsos positivos.
 - Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
   NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
   Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
@@ -71,8 +71,16 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   NGNL 1, Myst 0, Tales 0. Corpus baseline 204.973 B sha `0fe77527…`, slow 0 diffs.
   `Personajes principales…` sigue fuera del nav (falso positivo de pattern en la nota del
   autor, deuda aparte).
+- Resultado 20 (etiquetas): Assassin **outline 22→21, nav 21, 0 missing** (3 tablas, 3.495
+  párrafos, 354.116 chars, 14 imágenes) y Tales 01 **nav 8→7** (281.979 chars, 3.015
+  párrafos; la frase queda en `Capítulo 4`). Etiquetas reales intactas: World Project nav 8
+  con `Personajes`/`Cortesía` (chars −6/+6 por reflow), Haburare nav 9, Arco 5 nav 29 con
+  `Extra: Kimberley` (tablas 450→2), DUAL 50. Corpus baseline 204.910 B sha `58e74b66…`,
+  slow 0 diffs; 415 tests + 1 skipped y ruff limpios. Deudas nuevas: World Project
+  `Personajes` vacío con `--strict-chapters` (`empty_chapter`) y `Cortesía` stub; Imouto
+  `Epílogo` duplicado; TOC anidado.
 - Último commit: ver `git log --oneline -5` (cada spec va en un commit).
-- Verificación: `uv run pytest` (**407 passed, 1 skipped**) y `uv run ruff check .` (limpio).
+- Verificación: `uv run pytest` (**415 passed, 1 skipped**) y `uv run ruff check .` (limpio).
 - Documentación autoritativa: `docs/arquitectura.md`, `docs/uso.md`, `docs/features.md`.
 - Portadas: desde la spec 09 la portada se elige con señales del PDF (páginas 1–3, área,
   aspecto, resolución, uniformidad, ocurrencia y texto). La matriz 09 regeneró en `output/`
@@ -481,7 +489,37 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   aparte de detección/validación.
 - **Depende de**: 10 (forma de tabla) y 18 (orden y 1×1 solo texto).
 
-## Problemas residuales por libro (estado tras 19)
+### 20 — Etiquetas de sección sin falsos positivos
+
+- **Objetivo**: que una frase que empieza por una etiqueta (`Personajes principales…`,
+  `Personajes como si…`) no se convierta en capítulo, sin perder las etiquetas reales del
+  corpus (World Project, Haburare, Arcos, Descent, DUAL…).
+- **Implementación**: `core/pdf/chapters.py` clasifica la línea candidata con `_label_kind`:
+  **etiqueta sola** (etiqueta, ordinal 1–3, fin de línea o separador `: | · – — .` +
+  subtítulo) o **etiqueta-frase** (etiqueta + palabra sin separador). La bare se acepta con
+  negrita, tamaño ≥1.10× el cuerpo, página con <120 chars de cuerpo o `prior_body == 0`; la
+  frase solo si además es heading-like, empieza en el 20 % superior y tiene `prior_body < 50`.
+  `_prior_body_chars` cuenta los chars de cuerpo (tamaño <1.2× cuerpo y fuera de bandas) por
+  encima de la línea en la misma página y `_pattern_gate` lo recibe. El atajo por longitud ya
+  no acepta por sí solo; outline, tipografía, TOC y `Capítulo N` no cambian.
+- **Resultado (run-01)**: Assassin **outline 22→21, nav 21, 0 missing** (3 tablas, 3.495
+  párrafos, 354.116 chars, 14 imágenes) y Tales 01 **nav 8→7** (281.979 chars, 3.015
+  párrafos; la frase queda en el cuerpo de `Capítulo 4`). Etiquetas reales intactas: World
+  Project nav 8 con `Personajes`/`Cortesía`, Haburare nav 9 (`Extra 1/2`, `Epílogo`), Arco 5
+  nav 29 con `Extra: Kimberley` (tablas 450→2) y DUAL 50. Corpus baseline 204.910 B sha
+  `58e74b66…`, slow 0 diffs.
+- **Aprendizaje**: el problema es morfológico, no de posición: bajar el corte a `y ≤ 20 %`
+  perdería `Sinopsis` de Descent/DUAL (24–27 %) y `Extra` de Arco 5 (33,5 %). `prior_body`
+  distingue una etiqueta que abre la página de la primera línea de un párrafo enterrado en
+  una nota, sin mapa de páginas. Poison (`extra por la cerveza…`, 47,8 %) queda fuera del top
+  35 % y no se detecta. Clasificar la **primera línea del grupo** evita rechazar una etiqueta
+  con el subtítulo en la línea siguiente.
+- **Pendiente**: World Project `Personajes` sale vacío con `--strict-chapters`
+  (`empty_chapter`) y `Cortesía` es stub (sin changes de detección); Imouto `Epílogo`
+  duplicado; TOC anidado.
+- **Depende de**: 07 (patrones y normalización) y 06 (tipografía).
+
+## Problemas residuales por libro (estado tras 20)
 
 | Libro | Estado | Pendiente |
 |---|---|---|
@@ -489,18 +527,18 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 | My Daughter | 19/18; índice partido en párrafos, sin blob | Nada; L2 de relatos fuera de alcance |
 | My quiet blacksmith | 10/9, sin duplicados | Nada; portada/TOC según 09 |
 | Tres Cuerpos | 7/6 (front matter + Elenco, 3 partes, Autor, Notas) | Jerarquía L2/TOC anidado |
-| Volumen World Project | 9/8, incluye `Personajes` y `Cortesía` | Nada |
+| Volumen World Project | nav 8 con `Personajes` y `Cortesía`; chars −6/+6 por reflow | `Personajes` vacío con `--strict-chapters` (`empty_chapter`) y `Cortesía` stub (detección, no etiquetas) |
 | Incubus | 48/47, TOC completo, sin duplicados | Numeración corrupta del PDF; no tocar |
 | Descent C001–100 / C101–200 / C201–244 | 103/102, 102/101, 46/45; títulos `C1 -` | Nada |
 | Divine | **4 partes** (nav 401, 101/100/100/100); validación 400/0 missing/0 gaps; texto ±0,0 % | Revisión visual de fronteras entre partes |
 | Trench Crusade | 43/43; sin duplicados ni fragmentos del siguiente | Portada renderizada de p1 (09); la ilustración de p9 sigue en el cuerpo; `Capitán Yüzba ş i` cosmético |
 | Isekai Nonbiri 414–741 | 5/2/2/3 imágenes; nav 62/61, 53/52, 108/107, 113/112; 0 marcos; 72 tablas de datos intactas en 525–630 | Nada |
 | No Game No Life | NGNL01 17 imágenes, spine 7/7 (nav 7); NGNL08 14 imágenes, 7/6 (todas reales); outline agrupado resuelto | Jerarquía L2 “Parte N” (TOC anidado) |
-| Tales of Harem 01 | **3.015 párrafos / 16 largos** (2.561/35 tras la 12); chars −0,16 %; nav 8; 38/63 reordenados recuperados | 25 skipped por `segment_too_short` (21 recuperables descartando solo la frontera culpable); revisión visual |
+| Tales of Harem 01 | **nav 7** (8 antes de la 20); **3.015 párrafos / 16 largos**, 281.979 chars; la frase `Personajes como si…` queda en `Capítulo 4`; 38/63 reordenados recuperados | 25 skipped por `segment_too_short` (21 recuperables descartando solo la frontera culpable); revisión visual |
 | Tales of Harem 03 | Portada p1 1270×1800; **16 imágenes** (15/15 full-page recuperadas); spine 9/8 (front matter implícito con la ilustración de p4) | Nada |
 | Harem Bandit | 1 capítulo (sin cortes); 22 imágenes (0 franjas); **0 tablas** (160→0; `--keep-tables` 323 crudas) | OCR/TOC-imagen descartado con evidencia (spec 14) |
 | Sentouin | 54/53; `Volumen 01` fuera del nav; **0 duplicados** (35 títulos con ordinal ` (2)`…` (6)` desde la 14) | Revisión visual de los 35 títulos/h1 |
-| Assassin | nav 21/spine 24; VIII/XIII recuperados; **3 tablas** (252 headers `ASSASSIN` eliminados, 354.116 chars) | Nada; `Personajes principales…` fuera del nav (falso positivo de pattern, deuda aparte); revisión visual |
+| Assassin | outline/nav **21**, 0 missing; VIII/XIII recuperados; **3 tablas** (252 headers `ASSASSIN` eliminados, 354.116 chars) | Revisión visual |
 | Haburare / Poison | 10/9 y 15/14, sin duplicados | Control; Poison: subentradas planas (L2) |
 | Isekai 001–064 | 65/64 | Control; no tocar |
 | DUAL 1–100 … 751–800, 851–900 | 101/100 o 51/50 | Nada |

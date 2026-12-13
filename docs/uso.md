@@ -164,6 +164,18 @@ en ` (n)` no se vuelve a sufijar. Solo cambia el título del nav/`<h1>`; el text
 y el DOCX no se tocan. El resumen muestra `N duplicate titles disambiguated` cuando hay
 renombrados.
 
+## Etiquetas de sección
+
+Cuando el PDF no trae outline, la herramienta reconoce etiquetas como `Prólogo`, `Epílogo`,
+`Sinopsis`, `Personajes`, `Cortesía`, `Palabras Del Autor`, `Extra N` o `Extra: subtítulo`.
+Una etiqueta **sola** (o con número `1`–`3`, o separador `:` `|` `·` `–` `—` `.` y subtítulo)
+cuenta como sección si está en negrita, es mayor que el cuerpo, la página tiene poco texto o
+no hay cuerpo encima de la línea. Una **frase** que empieza por una etiqueta
+(`personajes principales geniales…`) no es un capítulo salvo que sea un título claro: negrita
+o tamaño de título, en el 20 % superior de la página y sin cuerpo encima. Así Assassin pasa
+de 22 a 21 entradas y Tales 01 de 8 a 7, mientras `Personajes`/`Cortesía` de World Project,
+`Extra` de Arco 5 y `Sinopsis` de Descent siguen siendo capítulos.
+
 ## Validación de capítulos
 
 Antes de escribir el EPUB, la herramienta compara los capítulos detectados con el outline

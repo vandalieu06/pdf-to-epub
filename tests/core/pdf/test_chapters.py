@@ -479,3 +479,129 @@ def test_does_not_promote_numbered_l2_subentries(tmp_path: Path) -> None:
     chapters = read_pdf_chapters(path)
 
     assert [chapter.title for chapter in chapters] == ["Primera parte", "Segunda parte"]
+
+
+# --- Spec 20: section labels vs sentences that start with a label -----------
+
+
+def _label_page_pdf(
+    path: Path, entries: list[tuple[float, str, float, bool]]
+) -> Path:
+    """One page: `(y fraction, text, size, bold)` entries plus body filler below."""
+    doc = pymupdf.open()
+    page = doc.new_page()
+    height = float(page.rect.height)
+    for fraction, text, size, bold in entries:
+        page.insert_text(
+            (72, fraction * height),
+            text,
+            fontsize=size,
+            fontname="hebo" if bold else "helv",
+        )
+    for index in range(14):
+        page.insert_text(
+            (72, height * 0.60 + index * 18),
+            "Body paragraph text that keeps the page full.",
+            fontsize=12,
+        )
+    doc.save(str(path))
+    doc.close()
+    return path
+
+
+def _labelled_pages_pdf(path: Path, labels: list[str]) -> Path:
+    doc = pymupdf.open()
+    for label in labels:
+        page = doc.new_page()
+        height = float(page.rect.height)
+        page.insert_text((72, 0.12 * height), label, fontsize=16, fontname="hebo")
+        for index in range(12):
+            page.insert_text(
+                (72, 0.55 * height + index * 18),
+                "Body paragraph text.",
+                fontsize=12,
+            )
+    doc.save(str(path))
+    doc.close()
+    return path
+
+
+def test_sentence_starting_with_a_label_is_not_a_chapter(tmp_path: Path) -> None:
+    path = _label_page_pdf(
+        tmp_path / "note.pdf",
+        [
+            (0.13, "Palabras Del Autor", 16, True),
+            (0.20, "Estas notas hablan del proceso creativo y de los lectores.", 12, False),
+            (0.26, "El texto sigue hablando de los personajes y de las ideas.", 12, False),
+            (0.33, "personajes principales geniales e insensibles.", 12, False),
+        ],
+    )
+
+    chapters = read_pdf_chapters(path)
+
+    assert [chapter.title for chapter in chapters] == ["Palabras Del Autor"]
+
+
+def test_bare_label_at_the_top_is_a_chapter(tmp_path: Path) -> None:
+    path = _label_page_pdf(tmp_path / "bare.pdf", [(0.12, "Personajes", 12, False)])
+
+    assert [chapter.title for chapter in read_pdf_chapters(path)] == ["Personajes"]
+
+
+def test_bare_label_without_prior_body_is_a_chapter(tmp_path: Path) -> None:
+    # Below the 20 % phrase band and body-sized: only `prior_body == 0` saves it.
+    path = _label_page_pdf(tmp_path / "bare-low.pdf", [(0.30, "Personajes", 12, False)])
+
+    assert [chapter.title for chapter in read_pdf_chapters(path)] == ["Personajes"]
+
+
+def test_label_phrase_with_heading_signals_at_the_top_is_a_chapter(
+    tmp_path: Path,
+) -> None:
+    path = _label_page_pdf(
+        tmp_path / "phrase-title.pdf", [(0.12, "Personajes principales", 16, True)]
+    )
+
+    assert [chapter.title for chapter in read_pdf_chapters(path)] == [
+        "Personajes principales"
+    ]
+
+
+def test_label_phrase_without_heading_signals_is_not_a_chapter(
+    tmp_path: Path,
+) -> None:
+    path = _label_page_pdf(
+        tmp_path / "phrase-body.pdf",
+        [(0.19, "Personajes como si fueran de verdad", 12, False)],
+    )
+
+    assert read_pdf_chapters(path) == []
+
+
+def test_sinopsis_is_a_chapter_below_the_phrase_band(tmp_path: Path) -> None:
+    path = _label_page_pdf(tmp_path / "sinopsis.pdf", [(0.25, "Sinopsis", 16, True)])
+
+    assert [chapter.title for chapter in read_pdf_chapters(path)] == ["Sinopsis"]
+
+
+def test_extra_with_a_subtitle_is_a_chapter(tmp_path: Path) -> None:
+    path = _label_page_pdf(
+        tmp_path / "extra.pdf", [(0.335, "Extra: Kimberley y el collar", 12, True)]
+    )
+
+    assert [chapter.title for chapter in read_pdf_chapters(path)] == [
+        "Extra: Kimberley y el collar"
+    ]
+
+
+def test_front_and_back_matter_labels_are_chapters(tmp_path: Path) -> None:
+    path = _labelled_pages_pdf(
+        tmp_path / "labels.pdf", ["Prólogo", "Epílogo", "Extra 1", "Extra 2"]
+    )
+
+    assert [chapter.title for chapter in read_pdf_chapters(path)] == [
+        "Prólogo",
+        "Epílogo",
+        "Extra 1",
+        "Extra 2",
+    ]

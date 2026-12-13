@@ -346,6 +346,15 @@ front matter que solo contiene imágenes puede existir únicamente en el EPUB ri
   Autor/Extra/Parte N`. Exige negrita, tamaño ≥1.10× el cuerpo o una página con poco
   texto; descarta TOC, running headers, notas entre corchetes y `Volumen N` suelto.
   Se fusiona con la tipografía: en la misma página gana el título más largo.
+- **Etiquetas vs frases (spec 20)**: `_label_kind` distingue una etiqueta **sola**
+  (`Personajes`, `Extra 1`, `Sinopsis`, o etiqueta + separador `: | · – — .` y subtítulo,
+  `Extra: Kimberley…`) de una **etiqueta-frase** (`Personajes principales…`). La etiqueta
+  sola se acepta con negrita, tamaño ≥1.10× el cuerpo, página con <120 chars de cuerpo o
+  `prior_body == 0` (no hay cuerpo encima). La etiqueta-frase solo se acepta si además es
+  heading-like, empieza en el 20 % superior de la página y tiene `prior_body < 50`; si no,
+  es la primera línea de un párrafo. `prior_body` cuenta los chars de cuerpo por encima de
+  la línea en la misma página. Assassin 22→21 y Tales 01 8→7; World Project, Haburare,
+  Arco 5, Descent, NGNL y Myst conservan sus etiquetas.
 - `core/text.normalize_title()` capitaliza la primera letra, corrige
   `Capitulo/Prologo/Epilogo`, inserta `: ` cuando falta tras el número
   (`Capítulo 397 De regreso…` → `Capítulo 397: De regreso…`) y conserva estilos como
