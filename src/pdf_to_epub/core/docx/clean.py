@@ -34,6 +34,7 @@ MIN_REPEATED_HEADER_TABLES = 5
 MAX_REPEATED_HEADER_CHARS = 80
 
 _W_P = qn("w:p")
+_W_R = qn("w:r")
 _W_TBL = qn("w:tbl")
 _W_TR = qn("w:tr")
 _W_TC = qn("w:tc")
@@ -312,6 +313,103 @@ def _header_fingerprint(table: object) -> str | None:
     return _text_fingerprint(text)
 
 
+_SPLIT_TEXT_TRAILING_RE = re.compile(r"[─—–-]\s*$")
+_PUNCTUATION_ONLY_RE = re.compile(r"^\W*$")
+
+
+def _cell_text(cell: object) -> str:
+    return normalize_text(" ".join(node.text or "" for node in cell.iter(_W_T)))
+
+
+def _splits_a_word(first: str, following: str) -> bool:
+    """True when the cell boundary looks like it falls inside a word."""
+    if not first or not following or len(first.split()) <= 2:
+        return False
+    return first[-1].isalpha() and following[0].isalpha() and following[0].islower()
+
+
+def _split_sentence_1x3(table: object) -> bool:
+    """True for a 1x3 table that is really one sentence split across its cells.
+
+    The rule is deliberately conservative (spec 22): the table must have at least two
+    non-empty cells and a continuation mark (a trailing dash, a last cell that is only
+    punctuation, or a word split across the cell boundary). Short independent values,
+    nested tables, merged cells and styles keep the table as data; a visual does not
+    block the repair, it is kept in its own paragraph (the image filter decides later
+    whether it is furniture).
+    """
+    rows = _table_rows(table)
+    if len(rows) != 1:
+        return False
+    cells = _row_cells(rows[0])
+    if len(cells) != 3:
+        return False
+    if _table_has_merged_cells(table) or _table_has_style(table):
+        return False
+    if any(_nested_tables(cell) for cell in cells):
+        return False
+    texts = [text for text in (_cell_text(cell) for cell in cells) if text]
+    if len(texts) < 2:
+        return False
+    trailing_dash = bool(_SPLIT_TEXT_TRAILING_RE.search(texts[0]))
+    continuation = (
+        trailing_dash
+        or bool(_PUNCTUATION_ONLY_RE.match(texts[-1]))
+        or _splits_a_word(texts[0], texts[1])
+    )
+    if not continuation:
+        return False
+    if not trailing_dash and all(len(text.split()) <= 2 for text in texts):
+        # Two or three short independent values (a name, a label) are data.
+        return False
+    return True
+
+
+def _run_has_text(run: object) -> bool:
+    return any((node.text or "").strip() for node in run.findall(_W_T))
+
+
+def _run_has_visual(run: object) -> bool:
+    return any(
+        run.find(".//" + tag) is not None
+        for tag in (_W_DRAWING, _W_PICT, _W_OBJECT)
+    )
+
+
+def _replace_table_with_runs(table: object, cells: list[object]) -> None:
+    """Replace the table with one text paragraph and one paragraph per visual."""
+    text_runs: list[object] = []
+    visual_runs: list[object] = []
+    for cell in cells:
+        for run in cell.iter(_W_R):
+            if _run_has_visual(run):
+                visual_runs.append(run)
+            elif _run_has_text(run):
+                text_runs.append(run)
+    if text_runs:
+        paragraph = OxmlElement("w:p")
+        for run in text_runs:
+            paragraph.append(copy.deepcopy(run))
+        table.addprevious(paragraph)
+    for run in visual_runs:
+        paragraph = OxmlElement("w:p")
+        paragraph.append(copy.deepcopy(run))
+        table.addprevious(paragraph)
+    _remove_table(table)
+
+
+def _repair_split_sentence_tables(body: object) -> int:
+    repaired = 0
+    for table in list(body.iter(_W_TBL)):
+        if not _is_attached(table, body):
+            continue
+        if not _split_sentence_1x3(table):
+            continue
+        _replace_table_with_runs(table, _row_cells(_table_rows(table)[0]))
+        repaired += 1
+    return repaired
+
+
 def _remove_repeated_headers(body: object) -> int:
     """Delete short 1x1 text tables whose fingerprint repeats across the document.
 
@@ -390,6 +488,7 @@ def repair_false_tables(document: Document) -> int:
             changed += 1
         if not changed:
             break
+    repaired += _repair_split_sentence_tables(body)
     repaired += _remove_repeated_headers(body)
     return repaired
 

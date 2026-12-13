@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from docx import Document
+from docx.oxml.ns import qn
 
 from pdf_to_epub.core.docx.clean import (
     MAX_REPEATED_HEADER_CHARS,
@@ -751,3 +752,123 @@ def test_keep_tables_preserves_repeated_1x1_headers(tmp_path: Path) -> None:
 
     assert report.repaired_tables == 0
     assert len(Document(str(path)).tables) == 6
+
+
+# --- Spec 22: 1x3 tables that are a sentence split across cells --------------
+
+
+def _add_1x3(document: object, texts: list[str]) -> object:
+    table = document.add_table(rows=1, cols=3)  # type: ignore[attr-defined]
+    for cell, text in zip(table.rows[0].cells, texts, strict=True):
+        cell.text = text
+    return table
+
+
+def test_1x3_split_sentence_becomes_a_paragraph() -> None:
+    document = Document()
+    document.add_paragraph("Antes.")
+    _add_1x3(document, ['"He llegado────────────────────', "", '"'])
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 1
+    assert document.tables == []
+    assert [paragraph.text for paragraph in document.paragraphs] == [
+        "Antes.",
+        '"He llegado────────────────────"',
+    ]
+
+
+def test_1x3_split_sentence_keeps_run_formatting() -> None:
+    document = Document()
+    table = document.add_table(rows=1, cols=3)
+    run = table.rows[0].cells[0].paragraphs[0].add_run('"He llegado────')
+    run.bold = True
+    table.rows[0].cells[2].text = '"'
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 1
+    paragraph = next(p for p in document.paragraphs if "He llegado" in p.text)
+    assert paragraph.runs[0].bold is True
+
+
+def test_1x3_with_a_single_name_is_kept() -> None:
+    document = Document()
+    _add_1x3(document, ["", "Maurey", ""])
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 0
+    assert len(document.tables) == 1
+
+
+def test_1x3_with_an_image_and_no_continuation_is_kept(png_file: Path) -> None:
+    document = Document()
+    table = _add_1x3(document, ["uno", "", "dos"])
+    _picture(table.rows[0].cells[1], png_file)  # type: ignore[attr-defined]
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 0
+    assert len(document.tables) == 1
+    assert len(document.inline_shapes) == 1
+
+
+def test_1x3_with_a_decorative_drawing_keeps_the_visual(png_file: Path) -> None:
+    document = Document()
+    table = _add_1x3(document, ['"He llegado────', "", '"'])
+    _picture(table.rows[0].cells[1], png_file)  # type: ignore[attr-defined]
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 1
+    assert document.tables == []
+    assert len(document.inline_shapes) == 1
+    texts = [paragraph.text for paragraph in document.paragraphs]
+    assert '"He llegado────"' in texts
+    image_index = next(
+        index
+        for index, paragraph in enumerate(document.paragraphs)
+        if paragraph._p.find(".//" + qn("w:drawing")) is not None
+    )
+    assert document.paragraphs[image_index].text == ""
+    assert texts.index('"He llegado────"') < image_index
+
+
+def test_1x3_with_a_style_is_kept() -> None:
+    document = Document()
+    table = document.add_table(rows=1, cols=3)
+    table.style = "Table Grid"
+    for cell, text in zip(table.rows[0].cells, ['"He llegado────', "", '"'], strict=True):
+        cell.text = text
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 0
+    assert len(document.tables) == 1
+
+
+def test_1x3_with_short_independent_values_is_kept() -> None:
+    # Three filled cells would already be a spec-10 word grid; the guard is tested
+    # with two non-empty values so only this rule can act.
+    document = Document()
+    _add_1x3(document, ["uno", "", "dos"])
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 0
+    assert len(document.tables) == 1
+
+
+def test_keep_tables_preserves_a_split_sentence_1x3(tmp_path: Path) -> None:
+    document = Document()
+    document.add_paragraph("Cuerpo.")
+    _add_1x3(document, ['"He llegado────', "", '"'])
+    path = tmp_path / "split.docx"
+    document.save(str(path))
+
+    report = clean_document(path, repair_tables=False, reflow=False)
+
+    assert report.repaired_tables == 0
+    assert len(Document(str(path)).tables) == 1

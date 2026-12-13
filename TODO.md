@@ -14,7 +14,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   títulos repetidos, `15` corpus de regresión, `16` anclaje por frontera para párrafos
   reordenados, `17` salida por partes para libros largos, `18` tablas envoltorio, `19`
   headers repetidos en tablas 1×1, `20` etiquetas de sección sin falsos positivos, `21`
-  `Personajes` con su ilustración y stubs reales.
+  `Personajes` con su ilustración y stubs reales, `22` tablas 1×3 de texto partido.
 - Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
   NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
   Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
@@ -78,16 +78,22 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   con `Personajes`/`Cortesía` (chars −6/+6 por reflow), Haburare nav 9, Arco 5 nav 29 con
   `Extra: Kimberley` (tablas 450→2), DUAL 50. Corpus baseline 204.910 B sha `58e74b66…`,
   slow 0 diffs; 415 tests + 1 skipped y ruff limpios. Deudas nuevas: World Project
-  `Personajes` vacío con `--strict-chapters` (`empty_chapter`) y `Cortesía` stub; Imouto
-  `Epílogo` duplicado; TOC anidado.
+  `Personajes` vacío con `--strict-chapters` (`empty_chapter`) y `Cortesía` stub; TOC
+  anidado. El `Epílogo` doble de Imouto viene del PDF (confirmado por el usuario el
+  2026-12-13) y **no se considera deuda**.
 - Resultado 21 (etiqueta con arte y stubs): World Project **`--strict-chapters` exit 0**, 0
   errores/0 warnings, nav 8; `Personajes` pasa a contener su ilustración (front matter 2→1,
   total **15 imágenes**) y `Cortesía` (123 chars) deja de ser stub; 2.533 párrafos y 308.282
   chars exactos. Haburare nav 9 y Arco 5 nav 29 (`Extra: Kimberley`) intactos; Trench
   idéntico (el arte de capítulos normales no se reordena). Corpus baseline 204.904 B sha
   `2290ecce…`, slow 0 diffs; 422 tests + 1 skipped y ruff limpios.
+- Resultado 22 (tablas 1×3 de texto partido): la 1×3 de Imouto 03 (p101) sale como párrafo
+  (`He llegado────…`), **0 tablas 1×3**, chars 261.161 idénticos, nav 5/spine 8 y 19 imágenes
+  sin cambios; el A/B contra el pre-fix solo cambia la tabla (y un párrafo). Assassin intacto
+  (3 tablas, nav 21, 354.116 chars, 3.495 párrafos); Kanojo sin tocar. Corpus baseline
+  204.904 B sha `08ca2859…`, slow 0 diffs; 430 tests + 1 skipped y ruff limpios.
 - Último commit: ver `git log --oneline -5` (cada spec va en un commit).
-- Verificación: `uv run pytest` (**422 passed, 1 skipped**) y `uv run ruff check .` (limpio).
+- Verificación: `uv run pytest` (**430 passed, 1 skipped**) y `uv run ruff check .` (limpio).
 - Documentación autoritativa: `docs/arquitectura.md`, `docs/uso.md`, `docs/features.md`.
 - Portadas: desde la spec 09 la portada se elige con señales del PDF (páginas 1–3, área,
   aspecto, resolución, uniformidad, ocurrencia y texto). La matriz 09 regeneró en `output/`
@@ -522,8 +528,8 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   35 % y no se detecta. Clasificar la **primera línea del grupo** evita rechazar una etiqueta
   con el subtítulo en la línea siguiente.
 - **Pendiente**: World Project `Personajes` sale vacío con `--strict-chapters`
-  (`empty_chapter`) y `Cortesía` es stub (sin changes de detección); Imouto `Epílogo`
-  duplicado; TOC anidado.
+  (`empty_chapter`) y `Cortesía` es stub (sin changes de detección); TOC anidado. `Epílogo`
+  repetido de Imouto: descartado, es del PDF.
 - **Depende de**: 07 (patrones y normalización) y 06 (tipografía).
 
 ### 21 — Personajes con su ilustración y stubs reales (completada)
@@ -550,34 +556,80 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   página pasan al capítulo sin tocar `split_chapters`: el `empty_chapter` desaparece por
   contenido, no por exención. El umbral 100 no es una exención por título y sigue detectando
   cuerpos de una línea.
-- **Pendiente**: Imouto `Epílogo` duplicado, TOC anidado y tablas 1×3 siguen fuera de
-  alcance.
+- **Pendiente**: TOC anidado sigue fuera de alcance; las tablas 1×3 pasan a la spec 22.
+  `Epílogo` repetido de Imouto: **descartado**, viene así en el PDF (decisión del usuario,
+  2026-12-13).
 - **Depende de**: 13 (validación), 20 (etiquetas) y 07 (anclaje de headings).
 
-## Problemas residuales por libro (estado tras 21)
+### 22 — Tablas 1×3 de texto partido
+
+- **Objetivo**: que una tabla 1 fila × 3 columnas que en realidad es una **frase partida**
+  (Imouto 03 p101, `"He llegado────` + `"`) salga como párrafo, sin tocar las 1×3 de datos
+  (perfiles de Assassin, menú de Kanojo con imagen) ni las de varias filas.
+- **Implementación**: al final de `repair_false_tables`, tras las reglas 10/18 y antes de
+  `_remove_repeated_headers`, `_split_sentence_1x3` exige 1×3 (sin tabla anidada, celdas
+  combinadas ni `tblStyle`), ≥2 celdas no vacías y una **marca de continuación** (primera
+  celda acaba en raya/guion, última es solo puntuación o una palabra partida en el borde) más
+  un guard de valores cortos (≤2 palabras → datos); los visuales **no bloquean**: cada dibujo
+  se copia a un párrafo propio después del texto. `_replace_table_with_runs` copia los runs
+  (con `rPr`) a un único párrafo y elimina la tabla; `repaired_tables` suma 1 y
+  `--keep-tables` sigue siendo no-op.
+- **Aprendizaje**: el discriminador es positivo (exige marca) y ante la duda se conserva; una
+  1×3 con tres celdas de texto ya la aplana la regla 10 (word-grid), así que el guard de
+  valores cortos se mide con dos celdas llenas. Copiar los runs, no el texto plano, mantiene
+  negritas/cursivas de la frase. La primera validación falló porque la regla rechazaba
+  cualquier tabla con visual y la de Imouto 03 lleva un `w:drawing` decorativo en la celda
+  central: los visuales se conservan como párrafos propios y el filtro de imágenes decide
+  después si son mobiliario (nunca se borra arte aquí).
+- **Resultado (run-02/03)**: Imouto 03 **0 tablas 1×3** y `He llegado────` como párrafo (chars
+  261.161 idénticos, nav 5/spine 8 y 19 imágenes sin cambios; el A/B contra el pre-fix solo
+  cambia la tabla y un párrafo). Assassin intacto (3 tablas, nav 21, 354.116 chars, 3.495
+  párrafos); Kanojo sin tocar (PDF ausente). Corpus baseline 204.904 B sha `08ca2859…`, slow
+  **0 diffs / 0 invariantes**; 430 tests + 1 skipped y ruff limpios.
+- **Pendiente**: revisión visual del capítulo 3 de Imouto 03.
+- **Depende de**: 10 (forma de tabla) y 18 (orden y helpers).
+
+## Problemas residuales por libro (estado tras 22)
 
 | Libro | Estado | Pendiente |
 |---|---|---|
 | Myst | **2 partes** (nav 101, 100+1), sin duplicados; `Capítulo 55: Sociedad Cielo y Tierra` | Nada; usar como control |
 | My Daughter | 19/18; índice partido en párrafos, sin blob | Nada; L2 de relatos fuera de alcance |
 | My quiet blacksmith | 10/9, sin duplicados | Nada; portada/TOC según 09 |
-| Tres Cuerpos | 7/6 (front matter + Elenco, 3 partes, Autor, Notas) | Jerarquía L2/TOC anidado |
-| Volumen World Project | nav 8; `Personajes` con su ilustración (15 imágenes en total), `Cortesía` 123 chars sin stub; `--strict-chapters` exit 0 | Nada; revisión visual del arte |
+| Tres Cuerpos | 7/6 (front matter + Elenco, 3 partes, Autor, Notas) | Nada: TOC plano revisado y aceptado por el usuario (2026-12-13) |
+| Volumen World Project | nav 8; `Personajes` con su ilustración (15 imágenes en total), `Cortesía` 123 chars sin stub; `--strict-chapters` exit 0 | Orden de imágenes: la portada del EPUB es la 2ª ilustración del PDF y la 1ª (arte de portada) no aparece en el cuerpo; evidencia pedida al tester |
 | Incubus | 48/47, TOC completo, sin duplicados | Numeración corrupta del PDF; no tocar |
 | Descent C001–100 / C101–200 / C201–244 | 103/102, 102/101, 46/45; títulos `C1 -` | Nada |
 | Divine | **4 partes** (nav 401, 101/100/100/100); validación 400/0 missing/0 gaps; texto ±0,0 % | Revisión visual de fronteras entre partes |
 | Trench Crusade | 43/43; sin duplicados ni fragmentos del siguiente | Portada renderizada de p1 (09); la ilustración de p9 sigue en el cuerpo; `Capitán Yüzba ş i` cosmético |
-| Isekai Nonbiri 414–741 | 5/2/2/3 imágenes; nav 62/61, 53/52, 108/107, 113/112; 0 marcos; 72 tablas de datos intactas en 525–630 | Nada |
-| No Game No Life | NGNL01 17 imágenes, spine 7/7 (nav 7); NGNL08 14 imágenes, 7/6 (todas reales); outline agrupado resuelto | Jerarquía L2 “Parte N” (TOC anidado) |
-| Tales of Harem 01 | **nav 7** (8 antes de la 20); **3.015 párrafos / 16 largos**, 281.979 chars; la frase `Personajes como si…` queda en `Capítulo 4`; 38/63 reordenados recuperados | 25 skipped por `segment_too_short` (21 recuperables descartando solo la frontera culpable); revisión visual |
+| Isekai Nonbiri 414–741 | 5/2/2/3 imágenes; nav 62/61, 53/52, 108/107, 113/112; 0 marcos; 72 tablas de datos intactas en 525–630 | Nada: 414–473 revisado; cadenas repetidas y duplicados son del PDF (2026-12-13) |
+| No Game No Life | NGNL01 17 imágenes, spine 7/7 (nav 7); NGNL08 14 imágenes, 7/6 (todas reales); outline agrupado resuelto | Nada: TOC plano revisado y aceptado por el usuario (2026-12-13) |
+| Tales of Harem 01 | **nav 7** (8 antes de la 20); **3.015 párrafos / 16 largos**, 281.979 chars; la frase `Personajes como si…` queda en `Capítulo 4`; 38/63 reordenados recuperados | 25 skipped `segment_too_short`: aceptado sin cambio (específico del PDF, no impide lectura, 2026-12-13); revisión visual con textos ancla |
 | Tales of Harem 03 | Portada p1 1270×1800; **16 imágenes** (15/15 full-page recuperadas); spine 9/8 (front matter implícito con la ilustración de p4) | Nada |
 | Harem Bandit | 1 capítulo (sin cortes); 22 imágenes (0 franjas); **0 tablas** (160→0; `--keep-tables` 323 crudas) | OCR/TOC-imagen descartado con evidencia (spec 14) |
+| Imouto 03 | `Capítulo 3: Tierra Santa` (p101): la 1×3 de la frase partida sale como párrafo (spec 22); `Epílogo` doble es del PDF | Nada; revisión visual del párrafo |
 | Sentouin | 54/53; `Volumen 01` fuera del nav; **0 duplicados** (35 títulos con ordinal ` (2)`…` (6)` desde la 14) | Revisión visual de los 35 títulos/h1 |
 | Assassin | outline/nav **21**, 0 missing; VIII/XIII recuperados; **3 tablas** (252 headers `ASSASSIN` eliminados, 354.116 chars) | Revisión visual |
 | Haburare / Poison | 10/9 y 15/14, sin duplicados | Control; Poison: subentradas planas (L2) |
 | Isekai 001–064 | 65/64 | Control; no tocar |
 | DUAL 1–100 … 751–800, 851–900 | 101/100 o 51/50 | Nada |
-| DUAL 801–850 | 51/50; 812–850 recuperados; `Capítulo 826` sin dos puntos | Nada; TOC anidado real fuera de alcance |
+| DUAL 801–850 | 51/50; 812–850 recuperados; `Capítulo 826` sin dos puntos | Nada: TOC plano revisado y aceptado por el usuario (2026-12-13) |
+
+### Revisión visual del usuario (2026-12-13)
+
+- **A (TOC anidado)**: cerrada. Tres Cuerpos, NGNL y DUAL 801–850 revisados y correctos.
+- **B (16 párrafos largos de Tales 01)**: aceptada sin cambio. El text layer del PDF agrupa
+  bloques (al seleccionar un párrafo se selecciona un bloque amplio, no la línea inline), así
+  que los 16 largos son esperables y no impiden la lectura.
+- **C (tabla 1×3 de Imouto 03, p101)**: confirmada como fallo de formato; debe salir como
+  texto → **spec 22**.
+- **D (Isekai 414–473)**: cerrada. Las cadenas repetidas pertenecen a párrafos distintos, el
+  párrafo de p241 y los duplicados de p297 son correctos. Deuda nueva y menor: en p67 no hay
+  corte de párrafo tras un cierre `」`, así que varios diálogos quedan en un solo párrafo
+  (candidato a spec futura, no bloquea).
+- **F**: Harem, Assassin, Sentouin, Divine y Tales revisados correctos. World Project correcto
+  salvo el orden portada/arte (portada = 2ª ilustración del PDF; la 1ª no está en el cuerpo),
+  en investigación con el tester.
 
 ## Entorno multiagente (sesión nueva)
 

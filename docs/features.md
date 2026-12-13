@@ -138,8 +138,10 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   de Arco 2), mientras las ilustraciones únicas o mixtas se conservan. Las 1×1 de solo texto
   se conservan si son **únicas** (notas/títulos de NGNL e Isekai) y se eliminan si su texto
   se repite como header de página (`ASSASSIN`: 252 → 0, spec 19), junto con las
-  1×2 con texto en ambas (Isekai 525–630), las 1×3 con datos (Imouto) y las tablas de varias
-  filas; el proceso es recursivo y `--keep-tables` lo desactiva.
+  1×2 con texto en ambas (Isekai 525–630), las 1×3 con datos (perfiles de Assassin, Kanojo) y
+  las tablas de varias filas; una 1×3 con una frase partida (marca de continuación en el
+  borde de celda) se desarrolla a párrafo conservando los runs y cada visual de sus celdas
+  pasa a un párrafo propio (spec 22). El proceso es recursivo y `--keep-tables` lo desactiva.
 - **Reflujo de párrafos**: separa diálogos que `pdf2docx` había pegado con saltos de línea o
   en la misma línea (comilla de cierre + comilla de apertura) y une frases cortadas por
   saltos de página; `--no-reflow` lo desactiva.

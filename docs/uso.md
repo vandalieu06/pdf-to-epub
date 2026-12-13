@@ -232,10 +232,21 @@ con `--keep-tables`):
   se elimina como mobiliario (p. ej. las 2×2 de logos de Arco 2); si alguna es una ilustración
   única o hay mezcla, se conserva. En Isekai 414–741 desaparecen 141/148/264/288 marcos.
 
+- **Frase partida en 1×3**: si una tabla de una fila y tres columnas (sin tabla anidada,
+  celdas combinadas ni estilo) tiene al menos dos celdas no vacías con una marca de
+  continuación (la primera acaba en raya/guion, la última es solo puntuación o una palabra
+  queda partida en el borde), se reemplaza por un párrafo con el texto de las celdas en orden
+  conservando el formato de los runs. Los visuales no bloquean: cada dibujo de una celda se
+  conserva en un párrafo propio después del texto (el filtro de imágenes decide luego si es
+  mobiliario). Valores cortos independientes (un nombre, una etiqueta) conservan la tabla. Es
+  el caso de Imouto 03 p101 (`"He llegado────` + `"`); los perfiles 1×3 de Assassin y el menú
+  de Kanojo (sin marca de continuación) siguen siendo tablas.
+
 Las tablas de verdad se conservan: las 72 tablas de una fila y dos columnas con datos en
-ambas celdas de Isekai 525–630, las 1×3 de Imouto y todas las de varias filas. El proceso es
-recursivo: las tablas anidadas vacías se eliminan y las que aparecen al desenvolver un marco
-se vuelven a evaluar. `--keep-tables` desactiva todo.
+ambas celdas de Isekai 525–630, las tablas 1×3 con datos (perfiles de Assassin, menú de
+Kanojo) y todas las de varias filas. El proceso es recursivo: las tablas anidadas vacías se
+eliminan y las que aparecen al desenvolver un marco se vuelven a evaluar. `--keep-tables`
+desactiva todo.
 
 ## Opciones
 
