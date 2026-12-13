@@ -16,17 +16,22 @@ from pathlib import Path
 from docx import Document
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
+from docx.table import Table
 
 from ..models import DocxCleanReport
 from ..text import is_page_number, normalize_text
 from .geometry import geometry_reflow as _geometry_reflow
+from .images import count_image_references, picture_rids
 from .reflow import reflow_document
 from .toc import format_toc_paragraphs
 
 MIN_TABLE_COLUMNS = 3
+MOBILIARY_IMAGE_REFERENCES = 5
 
 _W_P = qn("w:p")
 _W_TBL = qn("w:tbl")
+_W_TR = qn("w:tr")
+_W_TC = qn("w:tc")
 _W_T = qn("w:t")
 _W_DRAWING = qn("w:drawing")
 _W_PICT = qn("w:pict")
@@ -92,10 +97,51 @@ def _replace_table_with_paragraph(table: object, text: str) -> None:
         parent.remove(element)
 
 
-def _cell_blocks(cell: object) -> list[object]:
-    """Return the block-level children (paragraphs and tables) of a table cell."""
-    element = cell._element  # type: ignore[attr-defined]
-    return [child for child in element if child.tag in (_W_P, _W_TBL)]
+def _table_rows(table: object) -> list[object]:
+    return [child for child in table if child.tag == _W_TR]
+
+
+def _row_cells(row: object) -> list[object]:
+    return [child for child in row if child.tag == _W_TC]
+
+
+def _cells(table: object) -> list[object]:
+    return [cell for row in _table_rows(table) for cell in _row_cells(row)]
+
+
+def _nested_tables(cell: object) -> list[object]:
+    return [child for child in cell if child.tag == _W_TBL]
+
+
+def _cell_has_text(cell: object) -> bool:
+    return any((node.text or "").strip() for node in cell.iter(_W_T))
+
+
+def _cell_has_visual(cell: object) -> bool:
+    return any(
+        cell.find(".//" + tag) is not None
+        for tag in (_W_DRAWING, _W_PICT, _W_OBJECT)
+    )
+
+
+def _table_has_content(table: object) -> bool:
+    for cell in _cells(table):
+        if _cell_has_text(cell) or _cell_has_visual(cell):
+            return True
+        if any(_table_has_content(nested) for nested in _nested_tables(cell)):
+            return True
+    return False
+
+
+def _cell_is_empty(cell: object) -> bool:
+    if _cell_has_text(cell) or _cell_has_visual(cell):
+        return False
+    return not any(
+        _table_has_content(nested) for nested in _nested_tables(cell)
+    )
+
+
+
 
 
 def _block_has_content(block: object) -> bool:
@@ -107,61 +153,154 @@ def _block_has_content(block: object) -> bool:
     return any(block.find(".//" + tag) is not None for tag in _CONTENT_TAGS)
 
 
-def _is_frame_table(table: object) -> bool:
-    """True for a 1x2 pdf2docx frame: empty first cell, content in the second."""
-    rows = table.rows  # type: ignore[attr-defined]
+def _is_attached(table: object, body: object) -> bool:
+    parent = table.getparent()
+    while parent is not None:
+        if parent is body:
+            return True
+        parent = parent.getparent()
+    return False
+
+
+def _remove_table(table: object) -> None:
+    parent = table.getparent()
+    if parent is not None:
+        parent.remove(table)
+
+
+def _flatten_cells(table: object, cells: list[object]) -> None:
+    """Move the blocks of `cells` before `table` and drop the table.
+
+    Cells are copied in the given order; deep copies keep paragraph styles, runs,
+    pictures and nested tables. Picture relationships live in the document part, so
+    the copied `r:embed` ids stay valid.
+    """
+    for cell in cells:
+        for block in [child for child in cell if child.tag in (_W_P, _W_TBL)]:
+            if not _block_has_content(block):
+                continue
+            table.addprevious(copy.deepcopy(block))
+    _remove_table(table)
+
+
+def _cell_image_rids(cell: object) -> list[str]:
+    rids: list[str] = []
+    for node in cell.iter():
+        if node.tag in (_W_DRAWING, _W_PICT):
+            rids.extend(picture_rids(node))
+    return rids
+
+
+def _is_mobiliary_image_table(
+    table: object, references: dict[str, int]
+) -> bool:
+    """True for a table with no text/nested table whose images are all repeated."""
+    rids: list[str] = []
+    for cell in _cells(table):
+        if _cell_has_text(cell) or _nested_tables(cell):
+            return False
+        rids.extend(_cell_image_rids(cell))
+    return bool(rids) and all(
+        references.get(rid, 0) >= MOBILIARY_IMAGE_REFERENCES for rid in rids
+    )
+
+
+def _repair_frame(table: object) -> bool:
+    """Flatten a 1x2 when one cell is empty or one cell is visual.
+
+    - Empty + content: move the content cell, discard the empty one.
+    - Image/drawing + text/blocks: move both cells in their original order.
+    - Text + text or image + image: keep as data.
+    """
+    rows = _table_rows(table)
     if len(rows) != 1:
         return False
-    cells = rows[0].cells
+    cells = _row_cells(rows[0])
     if len(cells) != 2:
         return False
-    if cells[0].text.strip():
+    empty = [cell for cell in cells if _cell_is_empty(cell)]
+    if len(empty) == 1:
+        other = cells[1] if cells[0] is empty[0] else cells[0]
+        if _cell_is_empty(other):
+            return False
+        _flatten_cells(table, [other])
+        return True
+    visual = [cell for cell in cells if _cell_has_visual(cell)]
+    if len(visual) == 1:
+        other = cells[1] if cells[0] is visual[0] else cells[0]
+        if _cell_is_empty(other):
+            _flatten_cells(table, [visual[0]])
+        else:
+            _flatten_cells(table, cells)
+        return True
+    return False
+
+
+def _repair_wrapper(table: object) -> bool:
+    """Flatten a 1x1 that carries an image, drawing or nested table."""
+    rows = _table_rows(table)
+    if len(rows) != 1:
         return False
-    return any(_block_has_content(block) for block in _cell_blocks(cells[1]))
-
-
-def _flatten_frame_table(table: object) -> None:
-    """Move the blocks of the second cell before the table and drop the frame.
-
-    Deep copies keep paragraph styles (`Heading 1`, `Title`, list numbering), runs,
-    pictures and nested tables. Picture relationships live in the document part, so
-    the copied `r:embed` ids stay valid. The first cell (banner/icon) is discarded.
-    """
-    element = table._tbl  # type: ignore[attr-defined]
-    second_cell = table.rows[0].cells[1]  # type: ignore[attr-defined]
-    for block in _cell_blocks(second_cell):
-        if not _block_has_content(block):
-            continue
-        element.addprevious(copy.deepcopy(block))
-    parent = element.getparent()
-    if parent is not None:
-        parent.remove(element)
+    cells = _row_cells(rows[0])
+    if len(cells) != 1:
+        return False
+    cell = cells[0]
+    if not _cell_has_visual(cell) and not _nested_tables(cell):
+        return False
+    _flatten_cells(table, [cell])
+    return True
 
 
 def repair_false_tables(document: Document) -> int:
-    """Flatten 1x2 frame tables and rebuild one-row word grids; return the count.
+    """Remove/false-table wrappers and rebuild word grids; return the count.
 
-    Frames are attempted first: a word-grid is text-only, while a frame can carry a
-    heading, lists, images or a nested table. Frames can nest, so they are flattened
-    until none is left; then word grids that were inside a frame are repaired as body
-    tables.
+    Empty tables of any shape are deleted; 1x1 wrappers with visual/nested content
+    and 1x2 frames with one visual and one content cell are flattened; one-row word
+    grids become paragraphs. The loop repeats until nothing changes so nested frames
+    and tables exposed by a flatten are handled (specs 10 and 18).
     """
+    body = document.element.body
+    references = count_image_references(document)
     repaired = 0
     while True:
-        flattened = 0
-        for table in list(document.tables):
-            if _is_frame_table(table):
-                _flatten_frame_table(table)
-                flattened += 1
-        repaired += flattened
-        if not flattened:
+        changed = 0
+        for table in list(body.iter(_W_TBL)):
+            if not _is_attached(table, body) or _table_has_content(table):
+                continue
+            repaired += len(list(table.iter(_W_TBL)))
+            _remove_table(table)
+            changed += 1
+        for table in list(body.iter(_W_TBL)):
+            if not _is_attached(table, body):
+                continue
+            if _is_mobiliary_image_table(table, references):
+                _remove_table(table)
+                repaired += 1
+                changed += 1
+        for table in list(body.iter(_W_TBL)):
+            if not _is_attached(table, body):
+                continue
+            if _repair_wrapper(table) or _repair_frame(table):
+                repaired += 1
+                changed += 1
+        for table in list(body.iter(_W_TBL)):
+            if not _is_attached(table, body):
+                continue
+            cells = _cells(table)
+            if any(
+                _cell_has_visual(cell) or _nested_tables(cell)
+                for cell in cells
+            ):
+                continue
+            table_object = Table(table, document)
+            text = _word_grid_text(table_object)
+            if text is None:
+                continue
+            _replace_table_with_paragraph(table_object, text)
+            repaired += 1
+            changed += 1
+        if not changed:
             break
-    for table in list(document.tables):
-        text = _word_grid_text(table)
-        if text is None:
-            continue
-        _replace_table_with_paragraph(table, text)
-        repaired += 1
     return repaired
 
 

@@ -116,12 +116,17 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   `--allow-ignored-pages` degrada las páginas perdidas a warning. No corrige ni cambia el
   EPUB.
 - **Aviso de páginas ignoradas** por pdf2docx (`warning: pdf2docx ignored pages …`).
-- **Reparación de tablas falsas**: los word-grid de una fila (palabra por celda) se unen en
-  un párrafo y los **marcos 1×2** de pdf2docx (primera celda con banner/icono, segunda con el
-  texto) se aplanan al cuerpo conservando estilos, listas, imágenes y tablas anidadas. En
-  Isekai 414–741 desaparecen 141/148/264/288 marcos y se conservan las 72 tablas 1×2 con texto
-  en ambas celdas; los capítulos del TOC no cambian. `--keep-tables` desactiva ambas
-  reparaciones.
+- **Reparación de tablas falsas** (specs 10/18): se eliminan las tablas **vacías** de
+  cualquier forma (sin texto, imagen ni anidada con contenido), los **word-grid** de una fila
+  se unen en un párrafo, los **envoltorios 1×1** con imagen/dibujo/tabla anidada se desarrollan
+  al cuerpo y los **marcos 1×2** se aplanan en cualquier orden: una celda vacía + otra con
+  contenido descarta solo la vacía; una celda con imagen/dibujo + otra con texto/bloques mueve
+  **ambas** al cuerpo conservando imagen y orden; cualquier tabla sin texto, sin anidada y
+  con todas sus imágenes repetidas (≥5 referencias) se elimina como mobiliario (1×2 y las 2×2
+  de Arco 2), mientras las ilustraciones únicas o mixtas se conservan. Se conservan las 1×1
+  solo de texto (Assassin), las
+  1×2 con texto en ambas (Isekai 525–630), las 1×3 con datos (Imouto) y las tablas de varias
+  filas; el proceso es recursivo y `--keep-tables` lo desactiva.
 - **Reflujo de párrafos**: separa diálogos que `pdf2docx` había pegado con saltos de línea o
   en la misma línea (comilla de cierre + comilla de apertura) y une frases cortadas por
   saltos de página; `--no-reflow` lo desactiva.

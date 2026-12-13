@@ -645,6 +645,36 @@ def test_validation_report_counts_missing_and_stub(
     assert report.chapter_number_gaps == []
 
 
+def test_keep_tables_keeps_empty_and_wrapper_tables(
+    tmp_path: Path, repeated_pdf: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    document = Document()
+    document.add_paragraph("Body.")
+    document.add_table(rows=1, cols=1)
+    document.add_table(rows=1, cols=1)
+    document.add_table(rows=1, cols=2)
+    source = tmp_path / "tables.docx"
+    document.save(str(source))
+    monkeypatch.setattr("pdf_to_epub.core.pipeline.to_docx", _fake_to_docx(source))
+    output = tmp_path / "book.epub"
+    options = ConversionOptions(
+        input_pdf=repeated_pdf,
+        output_epub=output,
+        workdir=tmp_path / "work",
+        keep_tables=True,
+    )
+
+    report = run(options)
+
+    assert report.repaired_tables == 0
+    body = "".join(
+        html
+        for name, html in _xhtml_contents(output).items()
+        if not name.endswith("cover.xhtml")
+    )
+    assert body.count("<table") == 3
+
+
 def test_strict_chapters_raises_validation_error(
     tmp_path: Path, repeated_pdf: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

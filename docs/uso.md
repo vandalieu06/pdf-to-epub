@@ -192,15 +192,27 @@ errores. La validación no cambia la detección de capítulos ni el contenido de
 `pdf2docx` inventa tablas donde solo hay maquetación y la herramienta las deshace (desactivable
 con `--keep-tables`):
 
+- **Tablas vacías**: una tabla sin texto, sin imágenes y sin tablas anidadas con contenido se
+  elimina entera, sea 1×1, 2×2 o tenga celdas combinadas. Es el caso de los marcos de página
+  que pdf2docx deja en Harem y en los Arcos de Death Mage.
 - **Palabra por celda**: una línea justificada se convierte en una tabla de una fila con una
   palabra por celda; se une de nuevo en un párrafo.
-- **Marco con icono al margen**: una tabla de una fila y dos columnas con la primera celda
-  ocupada por un icono o banner y el texto en la segunda. El texto (y sus imágenes o tablas
-  anidadas) pasa al cuerpo y el marco desaparece. En los volúmenes de Isekai 414–741 son
-  141/148/264/288 marcos, así que el cuerpo deja de estar lleno de tablas invisibles.
+- **Envoltorio 1×1 con imagen**: si la única celda tiene una imagen, un dibujo o una tabla
+  anidada, sus párrafos e imágenes pasan al cuerpo y la tabla desaparece. Una 1×1 solo de
+  texto se conserva para no convertir headers repetidos (Assassin) en párrafos.
+- **Marco 1×2 en cualquier orden**: si una celda está vacía y la otra tiene contenido, se
+  mueve el contenido y se descarta la vacía. Si una celda tiene imagen/dibujo y la otra texto
+  o bloques, se mueven **ambas** al cuerpo en su orden original (texto e imagen se conservan)
+  y solo se borra la tabla. Cubre el marco clásico (vacía+texto) y el invertido de Harem
+  (texto+imagen); las 1×2 con texto en ambas son datos y se conservan. Cualquier tabla sin
+  texto, sin tabla anidada y con **todas sus imágenes repetidas** (≥5 referencias en el DOCX)
+  se elimina como mobiliario (p. ej. las 2×2 de logos de Arco 2); si alguna es una ilustración
+  única o hay mezcla, se conserva. En Isekai 414–741 desaparecen 141/148/264/288 marcos.
 
-Las tablas de verdad se conservan: en esos mismos volúmenes quedan intactas las 72 tablas de
-una fila y dos columnas con datos en ambas celdas y todas las de varias filas.
+Las tablas de verdad se conservan: las 72 tablas de una fila y dos columnas con datos en
+ambas celdas de Isekai 525–630, las 1×3 de Imouto y todas las de varias filas. El proceso es
+recursivo: las tablas anidadas vacías se eliminan y las que aparecen al desenvolver un marco
+se vuelven a evaluar. `--keep-tables` desactiva todo.
 
 ## Opciones
 

@@ -4,10 +4,10 @@ from pathlib import Path
 
 from docx import Document
 
-from pdf_to_epub.core.docx.clean import clean_document
+from pdf_to_epub.core.docx.clean import clean_document, repair_false_tables
 from pdf_to_epub.core.docx.geometry import GeometryReport
 from pdf_to_epub.core.models import ReflowReport
-from tests.conftest import make_frame_table_docx
+from tests.conftest import make_frame_table_docx, make_textured_png
 
 
 def test_clear_headers_and_footers(docx_with_header_footer: Path) -> None:
@@ -113,7 +113,7 @@ def test_flattens_frame_table_and_keeps_the_heading_style(tmp_path: Path) -> Non
     assert texts.index("Capítulo 2: La puerta") < texts.index("Cuerpo dentro del marco.")
 
 
-def test_frame_table_discards_the_banner_cell(tmp_path: Path, png_file: Path) -> None:
+def test_frame_table_moves_the_banner_image(tmp_path: Path, png_file: Path) -> None:
     path = make_frame_table_docx(
         tmp_path / "banner.docx",
         icon=png_file,
@@ -125,7 +125,8 @@ def test_frame_table_discards_the_banner_cell(tmp_path: Path, png_file: Path) ->
     assert report.repaired_tables == 1
     document = Document(str(path))
     assert document.tables == []
-    assert len(document.inline_shapes) == 0
+    # Spec 18: an image cell + a content cell moves both (the image is kept).
+    assert len(document.inline_shapes) == 1
     assert "Contenido útil." in [paragraph.text for paragraph in document.paragraphs]
 
 
@@ -297,3 +298,295 @@ def test_clean_can_disable_geometry(tmp_path: Path, monkeypatch) -> None:  # typ
     assert report.fallback_used == 0
     assert report.fallback_recovered == 0
     assert report.fallback_skipped == 0
+
+
+# --- Spec 18: empty tables, 1x1 wrappers and 1x2 frames in any order ---------
+
+
+def _picture(cell, png_file: Path) -> None:
+    cell.paragraphs[0].add_run().add_picture(str(png_file))
+
+
+def test_empty_1x1_and_2x2_tables_are_removed() -> None:
+    document = Document()
+    document.add_table(rows=1, cols=1)
+    document.add_table(rows=2, cols=2)
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 2
+    assert document.tables == []
+
+
+def test_empty_table_with_merged_cells_is_removed() -> None:
+    document = Document()
+    table = document.add_table(rows=2, cols=2)
+    table.cell(0, 0).merge(table.cell(1, 1))
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 1
+    assert document.tables == []
+
+
+def test_1x1_with_text_and_image_is_flattened(png_file: Path) -> None:
+    document = Document()
+    table = document.add_table(rows=1, cols=1)
+    cell = table.cell(0, 0)
+    cell.paragraphs[0].text = "Texto del marco."
+    cell.add_paragraph().add_run().add_picture(str(png_file))
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 1
+    assert document.tables == []
+    assert "Texto del marco." in [p.text for p in document.paragraphs]
+    assert len(document.inline_shapes) == 1
+
+
+def test_1x1_with_only_an_image_is_flattened(png_file: Path) -> None:
+    document = Document()
+    table = document.add_table(rows=1, cols=1)
+    _picture(table.cell(0, 0), png_file)
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 1
+    assert document.tables == []
+    assert len(document.inline_shapes) == 1
+
+
+def test_1x1_with_text_only_is_kept() -> None:
+    document = Document()
+    table = document.add_table(rows=1, cols=1)
+    table.cell(0, 0).text = "ASSASSIN"
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 0
+    assert len(document.tables) == 1
+    assert document.tables[0].cell(0, 0).text == "ASSASSIN"
+
+
+def test_1x1_with_a_nested_empty_table_is_flattened_and_removed() -> None:
+    document = Document()
+    table = document.add_table(rows=1, cols=1)
+    nested = table.cell(0, 0).add_table(rows=1, cols=1)
+    assert nested is not None
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 2
+    assert document.tables == []
+
+
+def test_1x1_with_a_nested_data_table_keeps_the_nested_table() -> None:
+    document = Document()
+    table = document.add_table(rows=1, cols=1)
+    nested = table.cell(0, 0).add_table(rows=1, cols=2)
+    nested.cell(0, 0).text = "clave"
+    nested.cell(0, 1).text = "valor"
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 1
+    assert len(document.tables) == 1
+    assert document.tables[0].cell(0, 1).text == "valor"
+
+
+def test_1x2_with_empty_and_text_is_flattened() -> None:
+    document = Document()
+    table = document.add_table(rows=1, cols=2)
+    table.cell(0, 1).text = "Cuerpo."
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 1
+    assert document.tables == []
+    assert "Cuerpo." in [p.text for p in document.paragraphs]
+
+
+def test_1x2_with_text_and_image_is_flattened(png_file: Path) -> None:
+    document = Document()
+    table = document.add_table(rows=1, cols=2)
+    table.cell(0, 0).text = "Texto."
+    _picture(table.cell(0, 1), png_file)
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 1
+    assert document.tables == []
+    assert [p.text for p in document.paragraphs] == ["Texto.", ""]
+    assert len(document.inline_shapes) == 1
+
+
+def test_1x2_with_image_and_text_is_flattened(png_file: Path) -> None:
+    document = Document()
+    table = document.add_table(rows=1, cols=2)
+    _picture(table.cell(0, 0), png_file)
+    table.cell(0, 1).text = "Texto."
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 1
+    assert document.tables == []
+    assert [p.text for p in document.paragraphs] == ["", "Texto."]
+    assert len(document.inline_shapes) == 1
+
+
+def test_1x2_with_text_in_both_cells_is_kept() -> None:
+    document = Document()
+    table = document.add_table(rows=1, cols=2)
+    table.cell(0, 0).text = "clave"
+    table.cell(0, 1).text = "valor"
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 0
+    assert len(document.tables) == 1
+
+
+def test_1x2_with_images_in_both_cells_is_kept(png_file: Path) -> None:
+    document = Document()
+    table = document.add_table(rows=1, cols=2)
+    _picture(table.cell(0, 0), png_file)
+    _picture(table.cell(0, 1), png_file)
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 0
+    assert len(document.tables) == 1
+
+
+def test_1x2_with_two_repeated_images_is_removed(png_file: Path) -> None:
+    document = Document()
+    for _ in range(3):
+        document.add_paragraph().add_run().add_picture(str(png_file))
+    table = document.add_table(rows=1, cols=2)
+    _picture(table.cell(0, 0), png_file)
+    _picture(table.cell(0, 1), png_file)
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 1
+    assert document.tables == []
+    assert len(document.inline_shapes) == 3
+
+
+def test_1x2_with_two_unique_images_is_kept(tmp_path: Path) -> None:
+    first = make_textured_png(tmp_path / "first.png", size=(420, 640))
+    second = make_textured_png(tmp_path / "second.png", size=(300, 500))
+    document = Document()
+    table = document.add_table(rows=1, cols=2)
+    _picture(table.cell(0, 0), first)
+    _picture(table.cell(0, 1), second)
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 0
+    assert len(document.tables) == 1
+
+
+def test_1x2_with_mixed_repeated_and_unique_images_is_kept(
+    tmp_path: Path, png_file: Path
+) -> None:
+    unique = make_textured_png(tmp_path / "unique.png", size=(300, 500))
+    document = Document()
+    for _ in range(4):
+        document.add_paragraph().add_run().add_picture(str(png_file))
+    table = document.add_table(rows=1, cols=2)
+    _picture(table.cell(0, 0), png_file)
+    _picture(table.cell(0, 1), unique)
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 0
+    assert len(document.tables) == 1
+
+
+def test_2x2_with_a_repeated_logo_is_removed(png_file: Path) -> None:
+    document = Document()
+    document.add_paragraph().add_run().add_picture(str(png_file))
+    table = document.add_table(rows=2, cols=2)
+    for row in table.rows:
+        for cell in row.cells:
+            _picture(cell, png_file)
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 1
+    assert document.tables == []
+    assert len(document.inline_shapes) == 1
+
+
+def test_2x2_with_unique_art_is_kept(tmp_path: Path) -> None:
+    first = make_textured_png(tmp_path / "a2.png", size=(420, 640))
+    second = make_textured_png(tmp_path / "b2.png", size=(300, 500))
+    document = Document()
+    table = document.add_table(rows=2, cols=2)
+    _picture(table.cell(0, 0), first)
+    _picture(table.cell(0, 1), second)
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 0
+    assert len(document.tables) == 1
+
+
+def test_27x3_table_with_data_is_kept() -> None:
+    document = Document()
+    table = document.add_table(rows=27, cols=3)
+    table.cell(0, 0).text = "dato"
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 0
+    assert len(document.tables) == 1
+
+
+def test_2x2_with_mixed_repeated_and_unique_images_is_kept(
+    tmp_path: Path, png_file: Path
+) -> None:
+    unique = make_textured_png(tmp_path / "unique2.png", size=(300, 500))
+    document = Document()
+    for _ in range(4):
+        document.add_paragraph().add_run().add_picture(str(png_file))
+    table = document.add_table(rows=2, cols=2)
+    _picture(table.cell(0, 0), png_file)
+    _picture(table.cell(0, 1), unique)
+    _picture(table.cell(1, 0), png_file)
+    _picture(table.cell(1, 1), unique)
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 0
+    assert len(document.tables) == 1
+
+
+def test_1x3_with_two_data_cells_is_kept() -> None:
+    document = Document()
+    table = document.add_table(rows=1, cols=3)
+    table.cell(0, 0).text = "uno"
+    table.cell(0, 2).text = "tres"
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 0
+    assert len(document.tables) == 1
+
+
+def test_keep_tables_preserves_empty_and_wrapped_tables(
+    tmp_path: Path, png_file: Path
+) -> None:
+    document = Document()
+    document.add_table(rows=1, cols=1)
+    wrapper = document.add_table(rows=1, cols=1)
+    wrapper.cell(0, 0).text = "Texto."
+    _picture(wrapper.cell(0, 0), png_file)
+    path = tmp_path / "wrappers.docx"
+    document.save(str(path))
+
+    report = clean_document(path, repair_tables=False, reflow=False)
+
+    assert report.repaired_tables == 0
+    assert len(Document(str(path)).tables) == 2

@@ -85,22 +85,34 @@ Si no hay candidatos se usa el PDF original sin copiarlo. `clean.py` es la red d
 seguridad: vacía `section.header`/`section.footer` y elimina párrafos que son solo un
 número de página.
 
-## Reparación de tablas falsas
+## Reparación de tablas falsas (specs 10 y 18)
 
-`pdf2docx` produce dos falsos positivos que `docx/clean.py` deshace antes de generar el
-EPUB. Las tablas reales (2+ filas) se conservan. `--keep-tables` desactiva ambas
-reparaciones y `repaired_tables` cuenta las dos.
+`pdf2docx` usa tablas como maquetación. `docx/clean.py` las deshace antes de generar el EPUB
+y conserva las tablas de datos (texto en ambas celdas, 2+ filas, 1×3 con datos). El proceso
+se repite hasta que no quedan cambios, así que las tablas anidadas y las que aparecen al
+aplanar un marco también se procesan. `--keep-tables` desactiva todo y `repaired_tables`
+cuenta cada tabla eliminada/aplanada/reparada.
 
-- **Word-grid 1×N**: una línea justificada se interpreta como columnas y genera una tabla de
-  **una fila con una palabra por celda** (habitualmente la primera línea de una página). Si
-  hay `>= 3` celdas con texto se convierte en un párrafo uniendo las celdas con espacios.
-- **Marco 1×2 (spec 10)**: una tabla de **1 fila × 2 columnas** con la primera celda sin texto
-  (banner o icono de margen) y contenido en la segunda es maquetación, no datos. Se mueven al
-  cuerpo, **antes** de la tabla, copias profundas de todos los bloques de la segunda celda
-  (párrafos, imágenes y tablas anidadas) conservando estilos (`Heading 1`/`Title`, listas) y
-  runs; la primera celda se descarta y la tabla se elimina. Las tablas 1×2 con texto en ambas
-  celdas no son marcos y se conservan. Los word-grids que venían anidados en el marco se
-  reparan en una segunda pasada, ya como tablas del cuerpo.
+- **Vacías (spec 18)**: una tabla sin texto, sin dibujo (`w:drawing`/`w:pict`/`w:object`) y
+  sin tabla anidada con contenido se elimina entera, sea 1×1, 2×2 o tenga celdas combinadas.
+  Una tabla anidada vacía también cuenta como nada.
+- **Word-grid 1×N (spec 10)**: una línea justificada se interpreta como columnas y genera una
+  tabla de **una fila con una palabra por celda** (habitualmente la primera línea de una
+  página). Si hay `>= 3` celdas con texto se convierte en un párrafo uniendo las celdas con
+  espacios.
+- **Envoltorio 1×1 (spec 18)**: una fila × una columna con imagen, dibujo o tabla anidada
+  (con o sin texto) se desarrolla: sus bloques pasan al cuerpo **antes** de la tabla con copia
+  profunda (estilos, runs, imágenes y tablas anidadas). Una 1×1 **solo de texto** se conserva
+  (p. ej. los headers `ASSASSIN`), y una 1×1 real con texto no se convierte en párrafo.
+- **Marco 1×2 en cualquier orden (specs 10/18)**: si una celda está **vacía** y la otra tiene
+  contenido, se mueve el contenido y se descarta solo la celda vacía. Si una celda tiene
+  **imagen/dibujo** y la otra texto o bloques, se mueven **ambas celdas en su orden original**
+  (texto e imagen conservados) y se borra solo la tabla. Se conservan 1×2 con texto en ambas
+  (datos, Isekai 525–630) y con imagen en ambas, salvo la regla de mobiliario: **cualquier
+  tabla** (1×2, 2×2, …) **sin texto**, sin tabla anidada y en la que **todas sus imágenes**
+  tienen `count_image_references >= 5` (la señal de la spec 11) se elimina como mobiliario;
+  si alguna imagen es única/poco repetida (doble página real), hay texto o hay mezcla, se
+  conserva. Arco 2: 366 2×2 de logos → 0 y queda su 27×3 de datos.
 
 Baseline y matriz de la spec 10 en Isekai 414–741: **141 / 148 / 264 / 288** marcos 1×2 (icono
 en la primera celda y texto en la segunda) que desaparecen del cuerpo, **72** tablas de datos

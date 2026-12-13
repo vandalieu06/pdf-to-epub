@@ -12,7 +12,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   capítulos anidados, `09` portada automática, `10` tablas-marco 1×2, `11` filtro y
   recuperación de imágenes, `12` reflujo geométrico, `13` validación de capítulos, `14`
   títulos repetidos, `15` corpus de regresión, `16` anclaje por frontera para párrafos
-  reordenados, `17` salida por partes para libros largos.
+  reordenados, `17` salida por partes para libros largos, `18` tablas envoltorio.
 - Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
   NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
   Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
@@ -56,8 +56,16 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   web usa `run_split` (primera ruta + `N parts`/rutas en el detalle, sin UI de selección) y
   el corpus agrega `partNN` con precedencia sobre la base. Baseline 204.972 B sha
   `67a5bbb6…`, slow 0 diffs/0 invariantes.
+- Resultado 18 (tablas envoltorio): vacías de cualquier forma eliminadas; 1×1 con
+  imagen/dibujo/tabla anidada desarrolladas (1×1 solo texto intacta: Assassin 252); marcos
+  1×2 en cualquier orden (vacía+contenido descarta la vacía; imagen+texto mueve ambas); y
+  mobiliario de cualquier forma si no hay texto/anidada y **todas** las imágenes tienen
+  `count_image_references >= 5`. Harem **160→0 tablas** (2.667 par, 264.894 chars, 22
+  imágenes, nav 1/3; `--keep-tables` **323** crudas), Arco 2 **367→1** (27×3 de datos),
+  Isekai 525–630 **72** e Assassin **255** conservadas. Corpus baseline 204.975 B sha
+  `ddcb541b…`, slow 0 diffs/0 invariantes.
 - Último commit: ver `git log --oneline -5` (cada spec va en un commit).
-- Verificación: `uv run pytest` (**371 passed, 1 skipped**) y `uv run ruff check .` (limpio).
+- Verificación: `uv run pytest` (**393 passed, 1 skipped**) y `uv run ruff check .` (limpio).
 - Documentación autoritativa: `docs/arquitectura.md`, `docs/uso.md`, `docs/features.md`.
 - Portadas: desde la spec 09 la portada se elige con señales del PDF (páginas 1–3, área,
   aspecto, resolución, uniformidad, ocurrencia y texto). La matriz 09 regeneró en `output/`
@@ -409,7 +417,34 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   selector/descarga de partes en la web (fuera de alcance).
 - **Depende de**: 13 (validación por parte) y 15 (corpus).
 
-## Problemas residuales por libro (estado tras 16)
+### 18 — Tablas envoltorio 1×1 y 1×2 (completada)
+
+- **Objetivo**: quitar las tablas de maquetación de pdf2docx (vacías, envoltorios 1×1 y
+  marcos 1×2 en cualquier orden) sin perder texto, imágenes ni estilos y sin tocar las
+  tablas de datos.
+- **Implementación**: `core/docx/clean.py` elimina vacías de cualquier forma (sin texto,
+  dibujo ni anidada con contenido), desarrolla 1×1 con imagen/dibujo/tabla anidada (una 1×1
+  solo texto se conserva), aplana 1×2 cuando una celda está vacía (mueve la otra) o una
+  tiene imagen/dibujo y la otra contenido (mueve **ambas** en orden), y elimina como
+  mobiliario cualquier tabla sin texto/anidada con **todas** sus imágenes repetidas
+  (`count_image_references >= 5`). Proceso recursivo con `--keep-tables` como no-op;
+  `repaired_tables` cuenta cada tabla.
+- **Resultado (run-03)**: Harem **160→0 tablas** (2.667 par, 264.894 chars, 22 imágenes,
+  nav 1/3); `--keep-tables` deja **323** crudas (160 contenido + 163 logos). Isekai 525–630
+  **72** tablas de datos, Assassin **255** (252 1×1 de texto + 3), Arco 2 **367→1** (la 27×3
+  de datos), NGNL/Myst/Tales sin cambios. Corpus baseline 204.975 B sha `ddcb541b…`, slow
+  0 diffs/0 invariantes. Reporte: `reports/spec-18/run-03.md`.
+- **Aprendizaje**: borrar vacías primero es lo más seguro y barato; una 1×1 solo texto debe
+  conservarse (Assassin 252 headers) y una 1×1 con imagen/estilo se desarrolla; en 1×2,
+  vacía+contenido descarta solo la vacía, pero imagen+texto debe mover **ambas** (perder la
+  imagen baja el conteo); el mobiliario no es solo 1×2: cualquier forma con todas las
+  imágenes repetidas ≥5 se elimina (366 2×2 de Arco 2). `--keep-tables` da 323 en Harem, no
+  160 (el 160 era el EPUB ya limpio). Los deltas de chars de Isekai/Assassin/Arco son del
+  reflow 12/16, no de las tablas. Assassin headers 1×1 siguen como deuda de la 02.
+- **Pendiente**: Arcos 3–6 completos, revisión visual de Harem/Assassin, 1×3 de Imouto.
+- **Depende de**: 10 (word-grid y marco base).
+
+## Problemas residuales por libro (estado tras 18)
 
 | Libro | Estado | Pendiente |
 |---|---|---|
@@ -426,7 +461,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 | No Game No Life | NGNL01 17 imágenes, spine 7/7 (nav 7); NGNL08 14 imágenes, 7/6 (todas reales); outline agrupado resuelto | Jerarquía L2 “Parte N” (TOC anidado) |
 | Tales of Harem 01 | **3.015 párrafos / 16 largos** (2.561/35 tras la 12); chars −0,16 %; nav 8; 38/63 reordenados recuperados | 25 skipped por `segment_too_short` (21 recuperables descartando solo la frontera culpable); revisión visual |
 | Tales of Harem 03 | Portada p1 1270×1800; **16 imágenes** (15/15 full-page recuperadas); spine 9/8 (front matter implícito con la ilustración de p4) | Nada |
-| Harem Bandit | 1 capítulo (sin cortes); 22 imágenes (0 franjas); 160 tablas 1×1/1×2 | OCR/TOC-imagen descartado con evidencia (spec 14); tablas en spec aparte |
+| Harem Bandit | 1 capítulo (sin cortes); 22 imágenes (0 franjas); **0 tablas** (160→0; `--keep-tables` 323 crudas) | OCR/TOC-imagen descartado con evidencia (spec 14) |
 | Sentouin | 54/53; `Volumen 01` fuera del nav; **0 duplicados** (35 títulos con ordinal ` (2)`…` (6)` desde la 14) | Revisión visual de los 35 títulos/h1 |
 | Assassin | 22/21; VIII/XIII recuperados | Limpieza de headers multilínea (spec nueva o extender 02) |
 | Haburare / Poison | 10/9 y 15/14, sin duplicados | Control; Poison: subentradas planas (L2) |
