@@ -371,6 +371,15 @@ front matter que solo contiene imágenes puede existir únicamente en el EPUB ri
 - **Anclaje**: `headings.inject_missing_headings` compara sin puntuación/espacios,
   prefiere párrafo completo > título al inicio > tras puntuación, rechaza menciones a
   media frase y reescribe el heading con el título normalizado del PDF.
+- **Etiqueta con ilustración (spec 21)**: si el título es una etiqueta de sección
+  (`label_kind` en `core/text.py`: `Personajes`, `Cortesía`, `Sinopsis`, `Extra`…) y el
+  párrafo del título está precedido **solo** por párrafos-imagen (`w:drawing`/`w:pict`/
+  `w:object` sin texto) del **mismo grupo de página** (`w:sectPr`), el heading se inserta
+  **antes** de esas imágenes y la ilustración pasa al capítulo de la etiqueta. El prefijo
+  va antes del heading y el sufijo se queda en el párrafo original; si el título ocupaba
+  todo el párrafo, ese párrafo se mueve y se promueve a heading. Un `w:sectPr` en el
+  párrafo del título cancela el movimiento y los capítulos normales conservan el orden
+  imagen → título.
 - **Limpieza**: `split_chapters` marca el capítulo implícito inicial como
   `in_toc=False` (sigue en el spine, no en el nav), quita fragmentos del propio título
   al inicio y del título siguiente al final, y compone subtítulos de títulos genéricos
@@ -483,7 +492,7 @@ ignored_pages)` con `errors`/`warnings`/`ok`.
   warning), duplicados → `number_duplicate` (warning) y un número menor que el anterior →
   `number_order` (error). Los huecos van a `missing_numbers`.
 - **Títulos**: duplicados normalizados → `duplicate_title` (warning).
-- **Cuerpos**: texto del capítulo (sin `<h1>`, sin etiquetas) <200 chars y sin `<img>`/`<table>`
+- **Cuerpos**: texto del capítulo (sin `<h1>`, sin etiquetas) <100 chars y sin `<img>`/`<table>`
   → `stub` (warning); sin texto ni objetos → `empty_chapter` (error).
 - **Estructura**: toda entrada del nav (`in_toc=True`) debe tener un `chapter_NNNN.xhtml`;
   si no, `nav_missing_file` (error). El front matter implícito queda fuera del nav

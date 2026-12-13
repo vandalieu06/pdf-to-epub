@@ -96,6 +96,12 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   página con poco texto o sin cuerpo encima; la frase solo si es un título claro (negrita o
   tamaño, 20 % superior y sin cuerpo encima). Assassin 22→21 y Tales 01 8→7 sin perder
   `Personajes`/`Cortesía` de World Project, `Extra` de Arco 5 ni `Sinopsis` de Descent.
+- **Etiqueta con su ilustración** (spec 21): si el título de una etiqueta de sección
+  (`Personajes`) está precedido solo por párrafos-imagen de la misma página, el heading se
+  coloca **antes** de esas imágenes y la ilustración pasa al capítulo de la etiqueta (antes
+  caía en el front matter y el capítulo salía vacío); los capítulos normales conservan el
+  orden imagen → título. El umbral de stub baja a <100 chars, así que `Cortesía` (123)
+  deja de avisar mientras un capítulo de una línea sigue siendo warning.
 - **Front matter fuera del nav**: la portadilla, el índice y los créditos siguen en el
   spine, pero no aparecen como primera entrada del TOC.
 - **Limpieza de títulos**: quita fragmentos repetidos al inicio del capítulo y fragmentos
@@ -115,7 +121,7 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   disambiguated`.
 - **Validación de capítulos antes de publicar** (spec 13): `core/validate.py` compara los
   capítulos con el outline (faltantes y extras), revisa numeración (huecos, duplicados,
-  orden), títulos duplicados, stubs (<200 chars sin imagen/tabla), capítulos vacíos, entradas
+  orden), títulos duplicados, stubs (<100 chars sin imagen/tabla), capítulos vacíos, entradas
   del nav sin fichero y páginas ignoradas. El reporte expone `validation_errors`/
   `validation_warnings`, `missing_chapters`, `stub_chapters` y `chapter_number_gaps`; el
   resumen muestra contadores y los primeros títulos. `--strict-chapters` bloquea con exit 7;

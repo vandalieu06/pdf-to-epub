@@ -28,6 +28,14 @@ _BARE_CHAPTER_TITLE_RE = re.compile(
     re.IGNORECASE,
 )
 _SPACE_BEFORE_PUNCT_RE = re.compile(r"\s+([:;,.!?])")
+_SECTION_LABEL_RE = re.compile(
+    r"^(pr[oó]logo|prologue|ep[ií]logo|epilogue|interludio|interlude|sinopsis"
+    r"|personajes|cortes[ií]a|palabras\s+del\s+autor|historias?\s+cortas?\s+extra"
+    r"|agradecimientos|afterword|foreword|extra\b)\b",
+    re.IGNORECASE,
+)
+_SECTION_LABEL_SEPARATOR_RE = re.compile(r"^\s*[:|·–—.]")
+_SECTION_LABEL_ORDINAL_RE = re.compile(r"^\s*\d{1,3}(?=$|\s|[:|·–—.])")
 
 
 def normalize_text(text: str) -> str:
@@ -57,6 +65,30 @@ def is_page_number(text: str) -> bool:
 def is_bare_volume_title(text: str) -> bool:
     """Return True for front-matter volume labels such as `Volumen 01`."""
     return bool(_BARE_VOLUME_RE.match(normalize_text(text)))
+
+
+def is_section_label(text: str) -> bool:
+    """Return True when `text` starts with a section label (`Personajes`, `Extra`…)."""
+    return _SECTION_LABEL_RE.match(fold_text(text)) is not None
+
+
+def label_kind(text: str) -> str | None:
+    """Classify a section-label line as `bare` or `phrase`, or None if not a label.
+
+    `Personajes`, `Extra 1` and `Extra: Kimberley…` are section labels; a label
+    followed by a word without a separator (`Personajes principales…`) is the first
+    line of a body paragraph that happens to start with one (specs 20 and 21).
+    """
+    folded = fold_text(text)
+    match = _SECTION_LABEL_RE.match(folded)
+    if match is None:
+        return None
+    rest = folded[match.end() :]
+    if not rest.strip():
+        return "bare"
+    if _SECTION_LABEL_SEPARATOR_RE.match(rest) or _SECTION_LABEL_ORDINAL_RE.match(rest):
+        return "bare"
+    return "phrase"
 
 
 def _fix_label(match: re.Match[str]) -> str:

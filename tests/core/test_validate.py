@@ -78,7 +78,7 @@ def test_out_of_order_chapter_number_is_an_error() -> None:
 
 
 def test_short_body_is_a_stub_warning() -> None:
-    chapter = _chapter("Prólogo", "x" * 100)
+    chapter = _chapter("Prólogo", "x" * 99)
 
     report = validate_chapters([chapter], [], mode="book")
 
@@ -86,6 +86,21 @@ def test_short_body_is_a_stub_warning() -> None:
     assert len(stubs) == 1
     assert stubs[0].severity == "warning"
     assert report.stub_titles == ["Prólogo"]
+    assert report.ok
+
+
+def test_hundred_chars_is_not_a_stub() -> None:
+    report = validate_chapters([_chapter("Cortesía", "x" * 100)], [], mode="book")
+
+    assert [issue for issue in report.issues if issue.kind == "stub"] == []
+    assert report.ok
+
+
+def test_123_chars_is_not_a_stub() -> None:
+    report = validate_chapters([_chapter("Cortesía", "x" * 123)], [], mode="book")
+
+    assert [issue for issue in report.issues if issue.kind == "stub"] == []
+    assert report.stub_titles == []
     assert report.ok
 
 

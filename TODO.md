@@ -13,7 +13,8 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   recuperación de imágenes, `12` reflujo geométrico, `13` validación de capítulos, `14`
   títulos repetidos, `15` corpus de regresión, `16` anclaje por frontera para párrafos
   reordenados, `17` salida por partes para libros largos, `18` tablas envoltorio, `19`
-  headers repetidos en tablas 1×1, `20` etiquetas de sección sin falsos positivos.
+  headers repetidos en tablas 1×1, `20` etiquetas de sección sin falsos positivos, `21`
+  `Personajes` con su ilustración y stubs reales.
 - Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
   NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
   Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
@@ -79,8 +80,14 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   slow 0 diffs; 415 tests + 1 skipped y ruff limpios. Deudas nuevas: World Project
   `Personajes` vacío con `--strict-chapters` (`empty_chapter`) y `Cortesía` stub; Imouto
   `Epílogo` duplicado; TOC anidado.
+- Resultado 21 (etiqueta con arte y stubs): World Project **`--strict-chapters` exit 0**, 0
+  errores/0 warnings, nav 8; `Personajes` pasa a contener su ilustración (front matter 2→1,
+  total **15 imágenes**) y `Cortesía` (123 chars) deja de ser stub; 2.533 párrafos y 308.282
+  chars exactos. Haburare nav 9 y Arco 5 nav 29 (`Extra: Kimberley`) intactos; Trench
+  idéntico (el arte de capítulos normales no se reordena). Corpus baseline 204.904 B sha
+  `2290ecce…`, slow 0 diffs; 422 tests + 1 skipped y ruff limpios.
 - Último commit: ver `git log --oneline -5` (cada spec va en un commit).
-- Verificación: `uv run pytest` (**415 passed, 1 skipped**) y `uv run ruff check .` (limpio).
+- Verificación: `uv run pytest` (**422 passed, 1 skipped**) y `uv run ruff check .` (limpio).
 - Documentación autoritativa: `docs/arquitectura.md`, `docs/uso.md`, `docs/features.md`.
 - Portadas: desde la spec 09 la portada se elige con señales del PDF (páginas 1–3, área,
   aspecto, resolución, uniformidad, ocurrencia y texto). La matriz 09 regeneró en `output/`
@@ -519,7 +526,35 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   duplicado; TOC anidado.
 - **Depende de**: 07 (patrones y normalización) y 06 (tipografía).
 
-## Problemas residuales por libro (estado tras 20)
+### 21 — Personajes con su ilustración y stubs reales (completada)
+
+- **Objetivo**: que `Personajes` de World Project no salga `empty_chapter` porque su
+  ilustración full-page queda antes del heading, y que `Cortesía` (123 chars reales) deje de
+  ser `stub`, sin tocar el arte de capítulos normales.
+- **Implementación**: `headings.inject_missing_headings`/`_split_at_title` colocan el heading
+  de una **etiqueta de sección** (`label_kind` compartido en `core/text.py` con
+  `is_section_label`) antes de los párrafos-imagen que lo preceden dentro del mismo grupo de
+  página (`w:sectPr`), con el prefijo antes del heading y el sufijo en el párrafo original; un
+  `w:sectPr` en el párrafo del título cancela el movimiento. `validate.STUB_MAX_CHARS` pasa de
+  200 a 100 (Cortesía deja de avisar; <100 sigue warning, vacío sigue error).
+- **Resultado (run-01)**: World Project **`--strict-chapters` exit 0**, 0 errores/0
+  warnings, nav 8; `Personajes` con 1 `<img>` (front matter 2→1, total **15 imágenes**),
+  `Cortesía` sin stub; **2.533 párrafos y 308.282 chars exactos**. Haburare nav 9 y Arco 5
+  nav 29 (`Extra: Kimberley`) intactos; Trench idéntico (el arte de capítulos normales no se
+  reordena). Corpus baseline 204.904 B sha `2290ecce…`, slow 0 diffs; 422 tests + 1 skipped y
+  ruff limpios.
+- **Aprendizaje**: mover el arte solo para etiquetas evita cambiar el diseño imagen → título
+  de las novels; el grupo de página debe ser el del párrafo encontrado (puede ser la página
+  anterior del outline, tolerancia ±1). Extraer `label_kind`/`is_section_label` a `text.py`
+  evita que `docx` importe `pdf.chapters` (y el ciclo potencial). Las imágenes de la misma
+  página pasan al capítulo sin tocar `split_chapters`: el `empty_chapter` desaparece por
+  contenido, no por exención. El umbral 100 no es una exención por título y sigue detectando
+  cuerpos de una línea.
+- **Pendiente**: Imouto `Epílogo` duplicado, TOC anidado y tablas 1×3 siguen fuera de
+  alcance.
+- **Depende de**: 13 (validación), 20 (etiquetas) y 07 (anclaje de headings).
+
+## Problemas residuales por libro (estado tras 21)
 
 | Libro | Estado | Pendiente |
 |---|---|---|
@@ -527,7 +562,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 | My Daughter | 19/18; índice partido en párrafos, sin blob | Nada; L2 de relatos fuera de alcance |
 | My quiet blacksmith | 10/9, sin duplicados | Nada; portada/TOC según 09 |
 | Tres Cuerpos | 7/6 (front matter + Elenco, 3 partes, Autor, Notas) | Jerarquía L2/TOC anidado |
-| Volumen World Project | nav 8 con `Personajes` y `Cortesía`; chars −6/+6 por reflow | `Personajes` vacío con `--strict-chapters` (`empty_chapter`) y `Cortesía` stub (detección, no etiquetas) |
+| Volumen World Project | nav 8; `Personajes` con su ilustración (15 imágenes en total), `Cortesía` 123 chars sin stub; `--strict-chapters` exit 0 | Nada; revisión visual del arte |
 | Incubus | 48/47, TOC completo, sin duplicados | Numeración corrupta del PDF; no tocar |
 | Descent C001–100 / C101–200 / C201–244 | 103/102, 102/101, 46/45; títulos `C1 -` | Nada |
 | Divine | **4 partes** (nav 401, 101/100/100/100); validación 400/0 missing/0 gaps; texto ±0,0 % | Revisión visual de fronteras entre partes |

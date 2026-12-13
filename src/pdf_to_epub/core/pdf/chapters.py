@@ -25,6 +25,8 @@ from ..text import (
     fold_text,
     is_bare_volume_title,
     is_page_number,
+    is_section_label,
+    label_kind,
     normalize_text,
     normalize_title,
     squash_text,
@@ -73,14 +75,6 @@ _FRONT_MATTER_RE = re.compile(
     r"|colección|coleccion|diseño|diseno|maquetación|maquetacion)\b",
     re.IGNORECASE,
 )
-_LABEL_RE = re.compile(
-    r"^(pr[oó]logo|prologue|ep[ií]logo|epilogue|interludio|interlude|sinopsis"
-    r"|personajes|cortes[ií]a|palabras\s+del\s+autor|historias?\s+cortas?\s+extra"
-    r"|agradecimientos|afterword|foreword|extra\b)\b",
-    re.IGNORECASE,
-)
-_LABEL_SEPARATOR_RE = re.compile(r"^\s*[:|·–—.]")
-_LABEL_ORDINAL_RE = re.compile(r"^\s*\d{1,3}(?=$|\s|[:|·–—.])")
 _PATTERN_RE = re.compile(
     r"^[\s«“\"'‘¿¡(\[]*"
     r"(?:c\s*\d+\s*[-–—:.]\s+\S"
@@ -436,25 +430,6 @@ def _read_typography(doc: pymupdf.Document) -> list[PdfChapterStart]:
     )
 
 
-def _label_kind(text: str) -> str | None:
-    """Classify a label line as `bare` (label or label + subtitle) or `phrase`.
-
-    `Personajes`, `Extra 1` and `Extra: Kimberley…` are section labels; a label
-    followed by a word without a separator (`Personajes principales…`) is the first
-    line of a body paragraph that happens to start with one (spec 20).
-    """
-    folded = fold_text(text)
-    match = _LABEL_RE.match(folded)
-    if match is None:
-        return None
-    rest = folded[match.end() :]
-    if not rest.strip():
-        return "bare"
-    if _LABEL_SEPARATOR_RE.match(rest) or _LABEL_ORDINAL_RE.match(rest):
-        return "bare"
-    return "phrase"
-
-
 def _pattern_gate(
     line: _Line,
     text: str,
@@ -465,7 +440,7 @@ def _pattern_gate(
 ) -> bool:
     folded = fold_text(text)
     heading = line.bold or line.size >= body * _PATTERN_SIZE_RATIO
-    label = _label_kind(line.text)
+    label = label_kind(line.text)
     if label is not None and len(text) <= _MAX_LABEL_CHARS:
         if label == "bare":
             return (
@@ -556,7 +531,7 @@ def _dedupe_nearby_labels(
     kept: list[PdfChapterStart] = []
     last_page: dict[str, int] = {}
     for item in chapters:
-        if _LABEL_RE.match(fold_text(item.title)):
+        if is_section_label(item.title):
             key = squash_text(item.title)
             previous = last_page.get(key)
             if previous is not None and item.page - previous <= 5:
@@ -574,14 +549,14 @@ def _drop_cover_title(
         return chapters
     first = chapters[0]
     folded = fold_text(first.title)
-    if first.source != "typography" or _LABEL_RE.match(folded):
+    if first.source != "typography" or is_section_label(first.title):
         return chapters
     if _PATTERN_RE.match(folded):
         return chapters
     if any(
         item.page == first.page
         and item.source == "pattern"
-        and _LABEL_RE.match(fold_text(item.title))
+        and is_section_label(item.title)
         for item in chapters[1:]
     ):
         return chapters[1:]

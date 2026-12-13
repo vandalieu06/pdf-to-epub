@@ -604,7 +604,7 @@ def _chapters_with_missing_and_stub() -> list[Chapter]:
     return [
         Chapter(
             title="Capítulo 1",
-            html="<h1>Capítulo 1</h1><p>" + "x" * 100 + "</p>",
+            html="<h1>Capítulo 1</h1><p>" + "x" * 60 + "</p>",
             file_name="chapter_0000.xhtml",
         ),
         Chapter(

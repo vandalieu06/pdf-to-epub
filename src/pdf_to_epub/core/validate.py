@@ -16,7 +16,7 @@ from typing import Literal
 from .epub.split import chapter_number
 from .text import normalize_text, squash_text
 
-STUB_MAX_CHARS = 200
+STUB_MAX_CHARS = 100
 MIN_NUMBERED_CHAPTERS = 20
 MIN_NUMBERED_RATIO = 0.8
 CONTIGUOUS_GAP_ERROR = 5

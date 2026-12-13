@@ -23,7 +23,7 @@ from docx.text.paragraph import Paragraph
 
 from ..epub.split import chapter_title, heading_level
 from ..models import PdfChapterStart
-from ..text import normalize_title, squash_text
+from ..text import label_kind, normalize_title, squash_text
 from .pages import page_groups
 
 _W_P = qn("w:p")
@@ -172,7 +172,7 @@ def _is_toc_paragraph(paragraph: Paragraph) -> bool:
 
 def _find_title_near(
     pages: dict[int, list[Any]], page: int, title: str, document: Document
-) -> tuple[Any, Paragraph, int, int] | None:
+) -> tuple[list[Any], Any, Paragraph, int, int] | None:
     """Search the outline page and its neighbours (±1) for the chapter title."""
     for candidate in (page, page - 1, page + 1):
         children = pages.get(candidate)
@@ -180,7 +180,7 @@ def _find_title_near(
             continue
         found = _find_title(children, title, document)
         if found is not None:
-            return found
+            return (children, *found)
     return None
 
 
@@ -291,11 +291,59 @@ def _is_styled_heading(paragraph: Paragraph) -> bool:
     return style_name.startswith("Heading") or style_name == "Title"
 
 
+def _is_image_only_paragraph(child: Any) -> bool:
+    """True for a paragraph that carries an image/drawing and no visible text."""
+    if child.tag != _W_P:
+        return False
+    if any((node.text or "").strip() for node in child.iter(_W_T)):
+        return False
+    return any(
+        child.find(".//" + tag) is not None
+        for tag in (_W_DRAWING, _W_PICT, _W_OBJECT)
+    )
+
+
+def _label_image_anchor(
+    element: Any, group: list[Any], title: str
+) -> Any | None:
+    """Return the first image-only paragraph above a section-label title.
+
+    A section label (`Personajes`) opens with its full-page art, so the heading goes
+    above that art and the illustration lands in the chapter (spec 21). Chapter
+    titles keep the image → title order, and a section break on the title paragraph
+    is never crossed.
+    """
+    if label_kind(title) is None:
+        return None
+    properties = element.find(_W_PPR)
+    if properties is not None and properties.find(_W_SECTPR) is not None:
+        return None
+    above: list[Any] = []
+    for child in group:
+        if child is element:
+            break
+        above.append(child)
+    else:
+        return None
+    images: list[Any] = []
+    for child in reversed(above):
+        if not _is_image_only_paragraph(child):
+            break
+        images.append(child)
+    return images[-1] if images else None
+
+
 def _split_at_title(
-    element: Any, start: int, end: int, title: str, style_id: str
+    element: Any,
+    start: int,
+    end: int,
+    title: str,
+    style_id: str,
+    group: list[Any],
 ) -> None:
     """Split the paragraph into prefix, heading and suffix around the title."""
     raw = _paragraph_text(element)
+    anchor = _label_image_anchor(element, group, title)
     spans: list[tuple[Any, int, int]] = []
     position = 0
     for run in element.findall(_W_R):
@@ -328,14 +376,17 @@ def _split_at_title(
     suffix = [run for run in suffix if _run_has_content(run)]
 
     if not raw[:start].strip() and not raw[end:].strip():
+        if anchor is not None:
+            anchor.addprevious(element)
         _set_paragraph_text(element, title)
         _promote(element, style_id)
         return
 
     ppr = element.find(_W_PPR)
+    target = anchor if anchor is not None else element
     if prefix:
-        element.addprevious(_paragraph_with(prefix, ppr))
-    element.addprevious(_heading_paragraph(title, style_id))
+        target.addprevious(_paragraph_with(prefix, ppr))
+    target.addprevious(_heading_paragraph(title, style_id))
 
     for child in list(element):
         if child.tag != _W_PPR:
@@ -370,11 +421,11 @@ def inject_missing_headings(
         title = normalize_title(chapter.title)
         found = _find_title_near(pages, chapter.page, title, document)
         if found is not None:
-            element, paragraph, start, end = found
+            group, element, paragraph, start, end = found
             if _is_styled_heading(paragraph):
                 continue
             if style_id is not None:
-                _split_at_title(element, start, end, title, style_id)
+                _split_at_title(element, start, end, title, style_id, group)
                 injected += 1
                 continue
         children = pages.get(chapter.page)

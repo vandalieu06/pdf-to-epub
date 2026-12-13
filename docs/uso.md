@@ -176,6 +176,10 @@ o tamaño de título, en el 20 % superior de la página y sin cuerpo encima. As�
 de 22 a 21 entradas y Tales 01 de 8 a 7, mientras `Personajes`/`Cortesía` de World Project,
 `Extra` de Arco 5 y `Sinopsis` de Descent siguen siendo capítulos.
 
+Si la página de una etiqueta empieza con su ilustración (`Personajes`), el heading se coloca
+antes de esa imagen para que el arte quede **dentro** del capítulo y no en el front matter;
+los capítulos normales conservan el orden imagen → título.
+
 ## Validación de capítulos
 
 Antes de escribir el EPUB, la herramienta compara los capítulos detectados con el outline
@@ -189,8 +193,9 @@ declarados pero solo 368 emitidos). No corrige nada: solo informa.
 - **Numeración**: con al menos 20 capítulos y un 80 % numerados, detecta huecos (error si
   el hueco es un rango de hasta 5 números; warning si es mayor), duplicados y números fuera
   de orden.
-- **Cuerpos**: un capítulo con menos de 200 caracteres y sin imágenes ni tablas es un
-  *stub* (warning); sin texto ni objetos es un capítulo vacío (error).
+- **Cuerpos**: un capítulo con menos de 100 caracteres y sin imágenes ni tablas es un
+  *stub* (warning); sin texto ni objetos es un capítulo vacío (error). 123 caracteres
+  (p. ej. `Cortesía` de World Project) ya es contenido real y no avisa.
 - **Páginas perdidas**: si pdf2docx ignoró páginas, es un error por defecto; usa
   `--allow-ignored-pages` para convertirlo en warning.
 

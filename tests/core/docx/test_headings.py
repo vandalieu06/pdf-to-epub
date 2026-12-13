@@ -7,12 +7,15 @@ from pathlib import Path
 from docx import Document
 from docx.enum.section import WD_SECTION
 from docx.enum.style import WD_STYLE_TYPE
+from docx.oxml.ns import qn
 
 from pdf_to_epub.core.docx.clean import clean_document
 from pdf_to_epub.core.docx.headings import (
     count_heading_paragraphs,
     inject_missing_headings,
 )
+from pdf_to_epub.core.docx.images import extract_images
+from pdf_to_epub.core.epub.split import split_chapters
 from pdf_to_epub.core.models import PdfChapterStart
 from tests.conftest import make_frame_table_docx
 
@@ -338,3 +341,122 @@ def test_flattened_frame_heading_anchors_without_duplication(tmp_path: Path) -> 
     assert count_heading_paragraphs(document) == 1
     texts = [paragraph.text for paragraph in document.paragraphs]
     assert texts.count("Capítulo 3: Título") == 1
+
+
+# --- Spec 21: a section label takes its opening illustration ------------------
+
+
+def _image_indexes(document: Document) -> list[int]:
+    return [
+        index
+        for index, paragraph in enumerate(document.paragraphs)
+        if paragraph._p.find(".//" + qn("w:drawing")) is not None
+    ]
+
+
+def _heading_index(document: Document, title: str) -> int:
+    return next(
+        index
+        for index, paragraph in enumerate(document.paragraphs)
+        if paragraph.text == title
+    )
+
+
+def _image_page_docx(image: Path, text: str) -> Document:
+    document = Document()
+    document.add_paragraph("Page 1 body")
+    document.add_section(WD_SECTION.NEW_PAGE)
+    document.add_picture(str(image))
+    document.add_paragraph(text)
+    return document
+
+
+def test_section_label_heading_moves_above_its_opening_image(
+    png_file: Path,
+) -> None:
+    document = _image_page_docx(png_file, "Personajes")
+
+    injected = inject_missing_headings(
+        document, [PdfChapterStart(page=2, title="Personajes")]
+    )
+
+    assert injected == 1
+    heading_index = _heading_index(document, "Personajes")
+    assert _image_indexes(document) == [heading_index + 1]
+    assert document.paragraphs[heading_index].style.name == "Heading 1"
+
+    assets = extract_images(document).assets
+    chapters = split_chapters(document, assets, fallback_title="Libro", mode="book")
+    personajes = next(chapter for chapter in chapters if chapter.title == "Personajes")
+    assert "<img" in personajes.html
+
+
+def test_chapter_heading_keeps_the_image_before_it(png_file: Path) -> None:
+    document = _image_page_docx(png_file, "Capítulo 2: La puerta")
+
+    injected = inject_missing_headings(
+        document, [PdfChapterStart(page=2, title="Capítulo 2: La puerta")]
+    )
+
+    assert injected == 1
+    heading_index = _heading_index(document, "Capítulo 2: La puerta")
+    assert _image_indexes(document) == [heading_index - 1]
+    assert document.paragraphs[heading_index].style.name == "Heading 1"
+
+
+def test_label_with_prefix_and_suffix_keeps_its_text(png_file: Path) -> None:
+    document = Document()
+    document.add_paragraph("Page 1 body")
+    document.add_section(WD_SECTION.NEW_PAGE)
+    document.add_picture(str(png_file))
+    paragraph = document.add_paragraph()
+    paragraph.add_run("Prefacio. ")
+    paragraph.add_run("Personajes")
+    paragraph.add_run(" Cuerpo final.")
+
+    injected = inject_missing_headings(
+        document, [PdfChapterStart(page=2, title="Personajes")]
+    )
+
+    assert injected == 1
+    texts = [item.text for item in document.paragraphs]
+    prefix = texts.index("Prefacio.")
+    heading = texts.index("Personajes")
+    image = _image_indexes(document)[0]
+    suffix = texts.index("Cuerpo final.")
+    assert prefix < heading < image < suffix
+    assert document.paragraphs[heading].style.name == "Heading 1"
+
+
+def test_label_heading_does_not_move_across_a_page_break(png_file: Path) -> None:
+    document = Document()
+    document.add_paragraph("Page 1 body")
+    document.add_picture(str(png_file))
+    document.add_section(WD_SECTION.NEW_PAGE)
+    document.add_paragraph("Personajes")
+
+    injected = inject_missing_headings(
+        document, [PdfChapterStart(page=2, title="Personajes")]
+    )
+
+    assert injected == 1
+    heading_index = _heading_index(document, "Personajes")
+    assert max(_image_indexes(document)) < heading_index
+    assert document.paragraphs[heading_index].style.name == "Heading 1"
+
+
+def test_label_heading_without_images_is_unchanged() -> None:
+    document = _page_two([("Personajes", None)])
+
+    injected = inject_missing_headings(
+        document, [PdfChapterStart(page=2, title="Personajes")]
+    )
+
+    assert injected == 1
+    assert [item.text for item in document.paragraphs] == [
+        "Page 1 body",
+        "",
+        "Personajes",
+    ]
+    assert document.paragraphs[2].style.name == "Heading 1"
+
