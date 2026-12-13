@@ -14,7 +14,8 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   títulos repetidos, `15` corpus de regresión, `16` anclaje por frontera para párrafos
   reordenados, `17` salida por partes para libros largos, `18` tablas envoltorio, `19`
   headers repetidos en tablas 1×1, `20` etiquetas de sección sin falsos positivos, `21`
-  `Personajes` con su ilustración y stubs reales, `22` tablas 1×3 de texto partido.
+  `Personajes` con su ilustración y stubs reales, `22` tablas 1×3 de texto partido, `23`
+  desempate de portada por página.
 - Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
   NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
   Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
@@ -92,8 +93,12 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   sin cambios; el A/B contra el pre-fix solo cambia la tabla (y un párrafo). Assassin intacto
   (3 tablas, nav 21, 354.116 chars, 3.495 párrafos); Kanojo sin tocar. Corpus baseline
   204.904 B sha `08ca2859…`, slow 0 diffs; 430 tests + 1 skipped y ruff limpios.
+- Resultado 23 (desempate de portada): World Project usa **p1** de portada (`img_0000`, arte con
+  título) y el cuerpo abre con p2; Haburare sigue en p2 y ninguna otra portada cambia (A/B de
+  los 18 libros con ≥2 candidatas). 15 imágenes sin duplicados, nav 8, 2.533 párrafos /
+  308.282 chars, strict exit 0; corpus slow 0 diffs; 435 tests + 1 skipped y ruff limpios.
 - Último commit: ver `git log --oneline -5` (cada spec va en un commit).
-- Verificación: `uv run pytest` (**430 passed, 1 skipped**) y `uv run ruff check .` (limpio).
+- Verificación: `uv run pytest` (**435 passed, 1 skipped**) y `uv run ruff check .` (limpio).
 - Documentación autoritativa: `docs/arquitectura.md`, `docs/uso.md`, `docs/features.md`.
 - Portadas: desde la spec 09 la portada se elige con señales del PDF (páginas 1–3, área,
   aspecto, resolución, uniformidad, ocurrencia y texto). La matriz 09 regeneró en `output/`
@@ -589,7 +594,35 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 - **Pendiente**: revisión visual del capítulo 3 de Imouto 03.
 - **Depende de**: 10 (forma de tabla) y 18 (orden y helpers).
 
-## Problemas residuales por libro (estado tras 22)
+### 23 — Desempate de portada por página
+
+- **Objetivo**: cuando dos imágenes de las páginas 1–3 puntúan casi igual como portada, que gane
+  la **página más temprana** (la que el libro presenta primero) en vez de la ligeramente más
+  uniforme; World Project debe usar p1 y dejar p2 como primera imagen del cuerpo.
+- **Implementación**: `core/cover.py` añade `SCORE_TIE_TOLERANCE = 0.05` junto a los pesos.
+  `select_candidate` puntúa los válidos, toma el máximo y considera empatados los que están a
+  `<= 0.05` del máximo (sin redondear); entre ellos gana la página más temprana y, a igual
+  página, `file_name` como antes. `is_cover_candidate`, los pesos, `--cover` y `_render_cover`
+  no cambian.
+- **Aprendizaje**: el score sigue siendo el orden principal; la tolerancia solo evita que una
+  diferencia irrelevante (0,0014 en World Project) decida entre dos páginas equivalentes. Un
+  desempate «página primero» cambiaría Haburare (p1 peor, brecha 0,078) y no está justificado.
+  El intercambio portada/cuerpo no necesita código extra: la imagen elegida sale del cuerpo y
+  la otra se queda en el front matter.
+- **Resultado (run-01)**: A/B sobre los 18 libros con ≥2 candidatas: **solo World Project**
+  cambia (p2→p1); Haburare sigue p2 y ninguna otra portada se mueve. World Project con
+  `--force`: `cover.xhtml` → `img_0000` (p1), el cuerpo abre con `img_0001` (p2) antes de
+  `Personajes`, **15 imágenes** (14 cuerpo + 1 portada) sin duplicados, nav 8/spine 11, 2.533
+  párrafos / 308.282 chars, `--strict-chapters` exit 0. Haburare: portada p2 y todos los campos
+  iguales al baseline. Corpus slow **0 diffs / 0 invariantes** (el cambio de portada no entra en
+  las métricas: las 15 imágenes son las mismas y solo cambia la referencia de `cover.xhtml`).
+  435 tests + 1 skipped y ruff limpios.
+- **Pendiente**: revisión visual de la portada de World Project; 5 libros sin portada (Divine
+  part01, DUAL 801–850, Arco 6/9/10) y las 11 portadas DUAL 300×400 pre-spec 09 quedan como
+  deuda medida (reconvertir esos DUAL las arregla).
+- **Depende de**: 09 (selección por señales del PDF).
+
+## Problemas residuales por libro (estado tras 23)
 
 | Libro | Estado | Pendiente |
 |---|---|---|
@@ -597,7 +630,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 | My Daughter | 19/18; índice partido en párrafos, sin blob | Nada; L2 de relatos fuera de alcance |
 | My quiet blacksmith | 10/9, sin duplicados | Nada; portada/TOC según 09 |
 | Tres Cuerpos | 7/6 (front matter + Elenco, 3 partes, Autor, Notas) | Nada: TOC plano revisado y aceptado por el usuario (2026-12-13) |
-| Volumen World Project | nav 8; `Personajes` con su ilustración (15 imágenes en total), `Cortesía` 123 chars sin stub; `--strict-chapters` exit 0 | Orden de imágenes: la portada del EPUB es la 2ª ilustración del PDF y la 1ª (arte de portada) no aparece en el cuerpo; evidencia pedida al tester |
+| Volumen World Project | nav 8; portada = p1 (`img_0000`, arte con título) y el cuerpo abre con p2; `Personajes` con su ilustración (15 imágenes en total), `Cortesía` 123 chars sin stub; `--strict-chapters` exit 0 | Nada; revisión visual de la portada |
 | Incubus | 48/47, TOC completo, sin duplicados | Numeración corrupta del PDF; no tocar |
 | Descent C001–100 / C101–200 / C201–244 | 103/102, 102/101, 46/45; títulos `C1 -` | Nada |
 | Divine | **4 partes** (nav 401, 101/100/100/100); validación 400/0 missing/0 gaps; texto ±0,0 % | Revisión visual de fronteras entre partes |
@@ -628,8 +661,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   corte de párrafo tras un cierre `」`, así que varios diálogos quedan en un solo párrafo
   (candidato a spec futura, no bloquea).
 - **F**: Harem, Assassin, Sentouin, Divine y Tales revisados correctos. World Project correcto
-  salvo el orden portada/arte (portada = 2ª ilustración del PDF; la 1ª no está en el cuerpo),
-  en investigación con el tester.
+  salvo el orden portada/arte, ya resuelto por la spec 23 (portada = p1, cuerpo abre con p2).
 
 ## Entorno multiagente (sesión nueva)
 

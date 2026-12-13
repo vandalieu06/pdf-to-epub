@@ -254,8 +254,10 @@ no aparece en el TOC.
 - Filtros obligatorios: ocurrencia `< 5` (rechaza banners y marcas de agua repetidas), área
   relativa a la página `>= 0.25`, aspecto `h/w` en `[0.85, 2.0]`, lado corto `>= 350 px` y
   desviación de gris `>= 8` (rechaza imágenes casi uniformes).
-- Puntuación: área, cercanía al aspecto de la página, resolución y poco texto en la página;
-  la página 1 desempata.
+- Puntuación: área, cercanía al aspecto de la página, resolución y poco texto en la página.
+  Las candidatas a `<= 0.05` puntos del máximo se consideran **empatadas** y gana la **página
+  más temprana** (`SCORE_TIE_TOLERANCE`; a igual página, `file_name`); una diferencia mayor
+  mantiene el mejor score (Haburare: 0,078 → sigue en p2).
 - Si ninguna imagen pasa los filtros hay **fallback tipográfico**: se renderiza la página 1
   cuando su título máximo es `>= 36 pt` y la página tiene `<= 700` caracteres (Trench: 72 pt
   y 504 caracteres). Una página de texto normal (Arco 10: 24 pt) no genera portada.

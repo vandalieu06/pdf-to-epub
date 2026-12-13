@@ -187,3 +187,56 @@ def test_external_cover_wins_and_ignores_inner_images(tmp_path: Path) -> None:
     assert cover.source_rel_id is None
     assert cover.file_name == "images/cover.png"
     assert isinstance(cover, CoverImage)
+
+
+# --- Spec 23: near-equal scores go to the earliest page ----------------------
+
+
+def test_negligible_score_gap_goes_to_the_earlier_page() -> None:
+    page_one = _pdf_image(1270, 1800, page=1, area=0.9972)
+    page_two = _pdf_image(1270, 1800, page=2, area=1.0)
+
+    best = select_candidate(candidates_from_pdf_images([page_one, page_two]))
+
+    assert best is not None
+    assert best.page == 1
+
+
+def test_score_gap_above_the_tolerance_keeps_the_best_score() -> None:
+    page_one = _pdf_image(1270, 1800, page=1, area=0.72)
+    page_two = _pdf_image(1270, 1800, page=2, area=0.876)
+
+    best = select_candidate(candidates_from_pdf_images([page_one, page_two]))
+
+    assert best is not None
+    assert best.page == 2
+
+
+def test_single_candidate_is_unchanged() -> None:
+    page_two = _pdf_image(1270, 1800, page=2)
+
+    best = select_candidate(candidates_from_pdf_images([page_two]))
+
+    assert best is not None
+    assert best.page == 2
+
+
+def test_exact_tie_on_the_same_page_uses_the_file_name() -> None:
+    first = _asset(_pdf_image(1270, 1800, page=2, digest="first"))
+    second = _asset(_pdf_image(1270, 1800, page=2, digest="second"))
+    second.file_name = "images/img_0001.png"
+
+    best = select_candidate(candidates_from_assets([first, second]))
+
+    assert best is not None
+    assert best.file_name == "images/img_0000.png"
+
+
+def test_invalid_first_page_is_skipped() -> None:
+    page_one = _pdf_image(1270, 1800, page=1, gray_std=0.0)
+    page_two = _pdf_image(1270, 1800, page=2)
+
+    best = select_candidate(candidates_from_pdf_images([page_one, page_two]))
+
+    assert best is not None
+    assert best.page == 2

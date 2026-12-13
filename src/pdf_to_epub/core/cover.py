@@ -41,6 +41,11 @@ _ASPECT_WEIGHT = 0.25
 _RESOLUTION_WEIGHT = 0.15
 _TEXT_WEIGHT = 0.10
 
+# Scores closer than this are considered tied: the page the book presents first wins
+# (spec 23). It absorbs irrelevant uniformity differences without overriding a clearly
+# better image (Haburare: 0.078 gap stays outside).
+SCORE_TIE_TOLERANCE = 0.05
+
 
 @dataclass(slots=True)
 class CoverCandidate:
@@ -201,11 +206,21 @@ def candidate_score(candidate: CoverCandidate) -> float:
 
 
 def select_candidate(candidates: Sequence[CoverCandidate]) -> CoverCandidate | None:
-    """Return the best valid candidate; page 1 wins ties."""
-    valid = [candidate for candidate in candidates if is_cover_candidate(candidate)]
-    if not valid:
+    """Return the best valid candidate; near-equal scores go to the earliest page."""
+    scored = [
+        (candidate_score(candidate), candidate)
+        for candidate in candidates
+        if is_cover_candidate(candidate)
+    ]
+    if not scored:
         return None
-    return min(valid, key=lambda c: (-round(candidate_score(c), 3), c.page, c.file_name))
+    best_score = max(score for score, _candidate in scored)
+    tied = [
+        candidate
+        for score, candidate in scored
+        if best_score - score <= SCORE_TIE_TOLERANCE
+    ]
+    return min(tied, key=lambda candidate: (candidate.page, candidate.file_name))
 
 
 def external_cover(path: Path | None) -> CoverImage | None:

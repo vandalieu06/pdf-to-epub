@@ -33,8 +33,10 @@ ajústalo y vuelve a generar el EPUB (el EPUB final también es editable).
 La portada se elige **a partir de las señales del PDF**: se buscan imágenes colocadas en las
 páginas 1–3 y se descartan las que parecen decoración (franjas, banners repetidos, logos o
 imágenes casi uniformes). Se usa la que más se parece a una cubierta por área, aspecto,
-resolución, poco texto en la página y página 1 como desempate. La portada va al inicio del
-orden de lectura (portada → índice → capítulos) y no aparece en el índice.
+resolución y poco texto en la página. Si dos candidatas quedan a **0,05 puntos o menos** de la
+mejor puntuación se consideran empatadas y gana la **página más temprana** (a igual página, el
+nombre de fichero); una diferencia mayor mantiene la de mejor puntuación. La portada va al
+inicio del orden de lectura (portada → índice → capítulos) y no aparece en el índice.
 
 Solo se quita del cuerpo la imagen elegida como portada (si estaba ahí); el resto de
 ilustraciones se mantienen donde estaban.

@@ -38,7 +38,9 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   (del DOCX o directamente del PDF si pdf2docx perdió la imagen), filtradas por ocurrencia,
   área, aspecto, resolución y uniformidad; si no hay imagen válida y la página 1 es una
   portadilla tipográfica (título ≥36 pt, ≤700 caracteres) se renderiza. Solo sale del cuerpo
-  la imagen elegida; `--cover` no descarta ninguna imagen interna.
+  la imagen elegida; `--cover` no descarta ninguna imagen interna. Las candidatas a ≤0,05
+  puntos del máximo empatan y gana la página más temprana (World Project pasa a p1; Haburare,
+  con 0,078, no cambia).
 - **Portadas verificadas en la matriz 09**: Trench renderiza la página 1 y su ilustración de
   p9 queda en el cuerpo; Tales 03 toma la portada del PDF (la franja pasa al cuerpo); Arco 10
   se queda sin portada; Arco 2/7, Yuri, Tales 01 y Harem no cambian.
