@@ -37,7 +37,9 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
 - **Portada automática con señales del PDF** (spec 09): candidatas de las páginas 1–3
   (del DOCX o directamente del PDF si pdf2docx perdió la imagen), filtradas por ocurrencia,
   área, aspecto, resolución y uniformidad; si no hay imagen válida y la página 1 es una
-  portadilla tipográfica (título ≥36 pt, ≤700 caracteres) se renderiza. Solo sale del cuerpo
+  portadilla tipográfica (título ≥36 pt, ≤700 caracteres) se renderiza. También se renderiza
+  la página 1 cuando su imagen de portada es de baja resolución (llena la página pero el lado
+  corto es <350 px, como los DUAL), para no quedarse sin portada. Solo sale del cuerpo
   la imagen elegida; `--cover` no descarta ninguna imagen interna. Las candidatas a ≤0,05
   puntos del máximo empatan y gana la página más temprana (World Project pasa a p1; Haburare,
   con 0,078, no cambia).

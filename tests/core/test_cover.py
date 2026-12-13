@@ -240,3 +240,66 @@ def test_invalid_first_page_is_skipped() -> None:
 
     assert best is not None
     assert best.page == 2
+
+
+# --- Spec 24: render page 1 when its embedded cover is too small -------------
+
+
+def _small_title_pdf(tmp_path: Path, *, body_lines: int = 0) -> Path:
+    return make_title_page_pdf(
+        tmp_path / "small-title.pdf", font_size=24, body_lines=body_lines
+    )
+
+
+def test_low_resolution_page_one_cover_is_rendered(tmp_path: Path) -> None:
+    pdf = _small_title_pdf(tmp_path)
+    image = _pdf_image(300, 400, page=1, area=1.0, text_chars=9)
+
+    cover = resolve_cover(pdf_images=[image], pdf_path=pdf)
+
+    assert cover is not None
+    assert cover.source == "render"
+    assert cover.file_name == "images/cover_render.png"
+    assert cover.data.startswith(PNG_MAGIC)
+
+
+def test_page_one_without_images_gets_no_cover(tmp_path: Path) -> None:
+    pdf = _small_title_pdf(tmp_path)
+
+    assert resolve_cover(pdf_images=[], pdf_path=pdf) is None
+
+
+def test_small_image_not_filling_the_page_gets_no_cover(tmp_path: Path) -> None:
+    pdf = _small_title_pdf(tmp_path)
+    image = _pdf_image(300, 400, page=1, area=0.5)
+
+    assert resolve_cover(pdf_images=[image], pdf_path=pdf) is None
+
+
+def test_low_resolution_cover_with_long_text_gets_no_cover(tmp_path: Path) -> None:
+    pdf = _small_title_pdf(tmp_path, body_lines=30)
+    image = _pdf_image(300, 400, page=1, area=1.0)
+
+    assert resolve_cover(pdf_images=[image], pdf_path=pdf) is None
+
+
+def test_typographic_title_page_still_renders(tmp_path: Path) -> None:
+    pdf = make_title_page_pdf(tmp_path / "title-page.pdf", font_size=72)
+
+    cover = resolve_cover(pdf_images=[], pdf_path=pdf)
+
+    assert cover is not None
+    assert cover.source == "render"
+    assert cover.file_name == "images/cover_render.png"
+
+
+def test_valid_candidate_wins_over_the_render(tmp_path: Path) -> None:
+    pdf = _small_title_pdf(tmp_path)
+    image = _pdf_image(1270, 1800, page=1)
+
+    cover = resolve_cover(pdf_images=[image], pdf_path=pdf)
+
+    assert cover is not None
+    assert cover.source == "pdf"
+    assert cover.file_name == "images/cover_pdf.png"
+    assert cover.data != b""

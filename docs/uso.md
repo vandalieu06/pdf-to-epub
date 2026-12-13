@@ -43,8 +43,10 @@ ilustraciones se mantienen donde estaban.
 
 Si la imagen no llegó al DOCX (pdf2docx a veces la pierde) se toma **directamente del PDF**.
 Si no hay ninguna imagen válida y la página 1 es una **portadilla tipográfica** (un título de
-al menos 36 pt y poco texto), se renderiza esa página como portada. Un PDF sin imágenes y con
-texto normal se queda sin portada.
+al menos 36 pt y poco texto), se renderiza esa página como portada. También se renderiza si la
+página 1 tiene una **imagen de portada de baja resolución** (ocupa casi toda la página pero su
+lado corto es menor de 350 px, como el asset 300×400 de los DUAL) y poco texto, para que la
+portada salga legible. Un PDF sin imágenes en las páginas 1–3 se queda sin portada.
 
 `--cover PATH` impone una imagen externa y **no** descarta ninguna imagen interna: la primera
 ilustración sigue en el cuerpo.

@@ -35,6 +35,7 @@ RENDER_MIN_TITLE_SIZE = 36.0
 RENDER_MAX_TEXT_CHARS = 700
 MAX_TEXT_BONUS_CHARS = 200
 RESOLUTION_CAP = 1500.0
+MIN_RENDER_IMAGE_AREA = 0.8
 
 _AREA_WEIGHT = 0.5
 _ASPECT_WEIGHT = 0.25
@@ -236,18 +237,45 @@ def external_cover(path: Path | None) -> CoverImage | None:
     )
 
 
+def _low_resolution_cover_image(images: Sequence[PdfImage]) -> bool:
+    """True when page 1 carries a full-page cover image below the candidate size.
+
+    The DUAL volumes embed a 300x400 cover: too small for `is_cover_candidate`, but
+    rendering page 1 already gives a legible cover without lowering `MIN_SHORT_SIDE`
+    (spec 24).
+    """
+    for image in images:
+        if image.first_page != RENDER_PAGE:
+            continue
+        if image.width <= 0 or image.height <= 0:
+            continue
+        short_side = min(image.width, image.height)
+        aspect = image.height / image.width
+        if not (short_side < MIN_SHORT_SIDE):
+            continue
+        if not (MIN_ASPECT <= aspect <= MAX_ASPECT):
+            continue
+        if _area_ratio(image) < MIN_RENDER_IMAGE_AREA:
+            continue
+        return True
+    return False
+
+
 def _render_cover(
-    pdf_path: Path | None, signals: Sequence[PageCoverSignals]
+    pdf_path: Path | None,
+    signals: Sequence[PageCoverSignals],
+    images: Sequence[PdfImage] = (),
 ) -> CoverImage | None:
-    """Render page 1 when it is a typographic title page (no image candidate)."""
+    """Render page 1 for a typographic title page or a tiny cover image."""
     if pdf_path is None:
         return None
     page_one = next((signal for signal in signals if signal.page == RENDER_PAGE), None)
     if page_one is None:
         return None
-    if page_one.title_size < RENDER_MIN_TITLE_SIZE:
-        return None
     if page_one.text_chars > RENDER_MAX_TEXT_CHARS:
+        return None
+    typographic = page_one.title_size >= RENDER_MIN_TITLE_SIZE
+    if not typographic and not _low_resolution_cover_image(images):
         return None
     return CoverImage(
         file_name="images/cover_render.png",
@@ -295,4 +323,4 @@ def resolve_cover(
     signals = list(page_signals) if page_signals is not None else []
     if not signals and pdf_path is not None:
         signals = page_cover_signals(pdf_path)
-    return _render_cover(pdf_path, signals)
+    return _render_cover(pdf_path, signals, pdf_images)

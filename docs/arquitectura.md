@@ -258,9 +258,15 @@ no aparece en el TOC.
   Las candidatas a `<= 0.05` puntos del máximo se consideran **empatadas** y gana la **página
   más temprana** (`SCORE_TIE_TOLERANCE`; a igual página, `file_name`); una diferencia mayor
   mantiene el mejor score (Haburare: 0,078 → sigue en p2).
-- Si ninguna imagen pasa los filtros hay **fallback tipográfico**: se renderiza la página 1
-  cuando su título máximo es `>= 36 pt` y la página tiene `<= 700` caracteres (Trench: 72 pt
-  y 504 caracteres). Una página de texto normal (Arco 10: 24 pt) no genera portada.
+- Si ninguna imagen pasa los filtros hay **fallback de render** de la página 1 (150 dpi,
+  `cover_render.png`) cuando:
+  - la página es una **portadilla tipográfica**: título máximo `>= 36 pt` y `<= 700`
+    caracteres (Trench: 72 pt y 504), o
+  - hay una **imagen de portada de baja resolución** en p1 (área `>= 0.8`, aspecto válido y
+    lado corto `< 350 px`, como el asset 300×400 de los DUAL) y la página tiene `<= 700`
+    caracteres.
+  Una página de texto normal (Arco 10: 24 pt) y los libros sin imagen en p1–p3 no generan
+  portada.
 - `--cover` tiene prioridad absoluta y **no** descarta ninguna imagen interna.
 
 La portada se promueve a `cover.xhtml` con `set_cover(..., create_page=False)`, que aporta

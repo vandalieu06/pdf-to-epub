@@ -15,7 +15,8 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   reordenados, `17` salida por partes para libros largos, `18` tablas envoltorio, `19`
   headers repetidos en tablas 1×1, `20` etiquetas de sección sin falsos positivos, `21`
   `Personajes` con su ilustración y stubs reales, `22` tablas 1×3 de texto partido, `23`
-  desempate de portada por página.
+  desempate de portada por página, `24` portada renderizada para imagen p1 de baja
+  resolución.
 - Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
   NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
   Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
@@ -97,12 +98,18 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   título) y el cuerpo abre con p2; Haburare sigue en p2 y ninguna otra portada cambia (A/B de
   los 18 libros con ≥2 candidatas). 15 imágenes sin duplicados, nav 8, 2.533 párrafos /
   308.282 chars, strict exit 0; corpus slow 0 diffs; 435 tests + 1 skipped y ruff limpios.
+- Resultado 24 (portada renderizada): 12/12 DUAL y Divine part01 con `cover_render.png` de p1
+  (1240×1754 en los DUAL) y la miniatura 300×400 conservada en el cuerpo (0 duplicados);
+  Arco 6/9/10 siguen sin portada; Trench, World Project y Haburare intactos. Corpus baseline
+  204.930 B sha `1b92335e…` (absorbe 12 DUAL, Divine y Arco 10), slow 0 diffs; 441 tests +
+  1 skipped y ruff limpios.
 - Último commit: ver `git log --oneline -5` (cada spec va en un commit).
-- Verificación: `uv run pytest` (**435 passed, 1 skipped**) y `uv run ruff check .` (limpio).
+- Verificación: `uv run pytest` (**441 passed, 1 skipped**) y `uv run ruff check .` (limpio).
 - Documentación autoritativa: `docs/arquitectura.md`, `docs/uso.md`, `docs/features.md`.
 - Portadas: desde la spec 09 la portada se elige con señales del PDF (páginas 1–3, área,
-  aspecto, resolución, uniformidad, ocurrencia y texto). La matriz 09 regeneró en `output/`
-  Trench, Tales 03, Arco 2/7/10, Yuri, Tales 01 y Harem con el resultado esperado.
+  aspecto, resolución, uniformidad, ocurrencia y texto); la 23 desempata por página más
+  temprana a ≤0,05 de score y la 24 renderiza p1 cuando la única imagen de portada es de baja
+  resolución (DUAL y Divine part01). Arco 6/9/10 siguen sin portada a propósito.
 - Corpus de pruebas: `data/pdfs/test-books/` (56 PDFs: 44 normales + 12 volúmenes DUAL;
   incluye Trench Crusade) con síntomas en `data/pdfs/test-books/README.md`. `data/`,
   `output/` y `.DS_Store` no se versionan.
@@ -617,12 +624,37 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   iguales al baseline. Corpus slow **0 diffs / 0 invariantes** (el cambio de portada no entra en
   las métricas: las 15 imágenes son las mismas y solo cambia la referencia de `cover.xhtml`).
   435 tests + 1 skipped y ruff limpios.
-- **Pendiente**: revisión visual de la portada de World Project; 5 libros sin portada (Divine
-  part01, DUAL 801–850, Arco 6/9/10) y las 11 portadas DUAL 300×400 pre-spec 09 quedan como
-  deuda medida (reconvertir esos DUAL las arregla).
+- **Pendiente**: nada de esta spec. La deuda de los DUAL sin portada y las 11 portadas 300×400
+  pre-spec 09 se resolvió en la 24; los Arco 6/9/10 siguen sin portada por decisión del usuario.
 - **Depende de**: 09 (selección por señales del PDF).
 
-## Problemas residuales por libro (estado tras 23)
+### 24 — Portada renderizada para imagen p1 de baja resolución
+
+- **Objetivo**: que un libro cuya página 1 **sí tiene la portada** pero el asset embebido es de
+  baja resolución (300×400, típico de los DUAL; Divine part01 300×439) salga con portada
+  renderizando la p1, sin inventar portada en libros sin ilustración en p1–p3 (Arco 6/9/10).
+- **Implementación**: `resolve_cover` pasa `pdf_images` a `_render_cover`; el render de la
+  página 1 (150 dpi, `cover_render.png`) se activa con la portadilla tipográfica de siempre
+  (`title_size >= 36`, `<= 700` chars) **o** con una imagen en p1 que ocupe la página
+  (`area_ratio >= 0.8`), tenga aspecto válido y `short_side < MIN_SHORT_SIDE`, y página con
+  `<= 700` chars. `MIN_SHORT_SIDE`, `is_cover_candidate`, la tolerancia de la 23, `--cover`,
+  `allow_pdf_only=False` y el filtro de imágenes no cambian.
+- **Aprendizaje**: renderizar la página 1 da una portada legible sin bajar `MIN_SHORT_SIDE`, que
+  protege de banners y miniaturas en todo el corpus; exigir que la imagen esté en p1 y ocupe la
+  página evita renderizar por una franja o una imagen de p2/p3. Es un fallback: solo se evalúa
+  cuando no hay ninguna candidata válida.
+- **Resultado (run-01/02)**: 13 reconversiones (12 DUAL + Divine) exit 0. Los 12 DUAL salen con
+  `cover_render.png` (1240×1754, página 595×842 pt) y la miniatura 300×400 **se queda en el
+  cuerpo** referenciada una vez (0 duplicados, huérfanas 1→0); Divine part01 con render
+  1275×1650 y part02–04 sin portada; spine de Divine 406→407 y nav/chars/párrafos iguales.
+  Controles: Arco 6 y Arco 10 sin portada, Trench con su render, World Project p1 y Haburare p2
+  intactos. Corpus: 65 líneas de diff en 14 libros (12 DUAL, Divine y Arco 10), todas explicadas
+  (portada nueva o reflujo de una salida vieja; 801–850 coincide exacto por la 17); baseline
+  nuevo **204.930 B sha `1b92335e…`** y slow **0 diffs / 0 invariantes**; 441 tests + 1 skipped.
+- **Pendiente**: revisión visual de las portadas renderizadas de los DUAL y Divine part01.
+- **Depende de**: 09 (render de portadilla y señales) y 23 (selección vigente).
+
+## Problemas residuales por libro (estado tras 24)
 
 | Libro | Estado | Pendiente |
 |---|---|---|
@@ -633,7 +665,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 | Volumen World Project | nav 8; portada = p1 (`img_0000`, arte con título) y el cuerpo abre con p2; `Personajes` con su ilustración (15 imágenes en total), `Cortesía` 123 chars sin stub; `--strict-chapters` exit 0 | Nada; revisión visual de la portada |
 | Incubus | 48/47, TOC completo, sin duplicados | Numeración corrupta del PDF; no tocar |
 | Descent C001–100 / C101–200 / C201–244 | 103/102, 102/101, 46/45; títulos `C1 -` | Nada |
-| Divine | **4 partes** (nav 401, 101/100/100/100); validación 400/0 missing/0 gaps; texto ±0,0 % | Revisión visual de fronteras entre partes |
+| Divine | **4 partes** (nav 401, 101/100/100/100); validación 400/0 missing/0 gaps; texto ±0,0 %; part01 con portada renderizada (p1) | Revisión visual de fronteras entre partes |
 | Trench Crusade | 43/43; sin duplicados ni fragmentos del siguiente | Portada renderizada de p1 (09); la ilustración de p9 sigue en el cuerpo; `Capitán Yüzba ş i` cosmético |
 | Isekai Nonbiri 414–741 | 5/2/2/3 imágenes; nav 62/61, 53/52, 108/107, 113/112; 0 marcos; 72 tablas de datos intactas en 525–630 | Nada: 414–473 revisado; cadenas repetidas y duplicados son del PDF (2026-12-13) |
 | No Game No Life | NGNL01 17 imágenes, spine 7/7 (nav 7); NGNL08 14 imágenes, 7/6 (todas reales); outline agrupado resuelto | Nada: TOC plano revisado y aceptado por el usuario (2026-12-13) |
@@ -645,8 +677,8 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 | Assassin | outline/nav **21**, 0 missing; VIII/XIII recuperados; **3 tablas** (252 headers `ASSASSIN` eliminados, 354.116 chars) | Revisión visual |
 | Haburare / Poison | 10/9 y 15/14, sin duplicados | Control; Poison: subentradas planas (L2) |
 | Isekai 001–064 | 65/64 | Control; no tocar |
-| DUAL 1–100 … 751–800, 851–900 | 101/100 o 51/50 | Nada |
-| DUAL 801–850 | 51/50; 812–850 recuperados; `Capítulo 826` sin dos puntos | Nada: TOC plano revisado y aceptado por el usuario (2026-12-13) |
+| DUAL 1–100 … 751–800, 851–900 | 101/100 o 51/50; portada renderizada de p1 (spec 24) y miniatura 300×400 en el cuerpo | Nada |
+| DUAL 801–850 | 51/50; 812–850 recuperados; `Capítulo 826` sin dos puntos; portada renderizada de p1 (spine 53) | Nada: TOC plano revisado y aceptado por el usuario (2026-12-13) |
 
 ### Revisión visual del usuario (2026-12-13)
 
