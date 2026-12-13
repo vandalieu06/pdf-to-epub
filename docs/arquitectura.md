@@ -85,7 +85,7 @@ Si no hay candidatos se usa el PDF original sin copiarlo. `clean.py` es la red d
 seguridad: vacía `section.header`/`section.footer` y elimina párrafos que son solo un
 número de página.
 
-## Reparación de tablas falsas (specs 10 y 18)
+## Reparación de tablas falsas (specs 10, 18 y 19)
 
 `pdf2docx` usa tablas como maquetación. `docx/clean.py` las deshace antes de generar el EPUB
 y conserva las tablas de datos (texto en ambas celdas, 2+ filas, 1×3 con datos). El proceso
@@ -102,8 +102,16 @@ cuenta cada tabla eliminada/aplanada/reparada.
   espacios.
 - **Envoltorio 1×1 (spec 18)**: una fila × una columna con imagen, dibujo o tabla anidada
   (con o sin texto) se desarrolla: sus bloques pasan al cuerpo **antes** de la tabla con copia
-  profunda (estilos, runs, imágenes y tablas anidadas). Una 1×1 **solo de texto** se conserva
-  (p. ej. los headers `ASSASSIN`), y una 1×1 real con texto no se convierte en párrafo.
+  profunda (estilos, runs, imágenes y tablas anidadas). Una 1×1 **solo de texto** no se
+  convierte en párrafo: se conserva salvo que sea un header repetido (regla siguiente).
+- **Header 1×1 repetido (spec 19)**: una 1×1 **solo de texto** (sin `w:drawing`/`w:pict`/
+  `w:object`, sin tabla anidada, sin celdas combinadas y con `tblStyle` vacío) de ≤80
+  caracteres cuyo *fingerprint* (minúsculas, sin acentos, dígitos → `#` y espacios
+  normalizados) aparece en **≥5** tablas 1×1 del documento o en **≥50 %** de ellas (se exige
+  el mayor) es un header de página y se elimina. El umbral se calcula una sola vez, así que
+  quitar un header no rebaja el listón del siguiente. Se conservan las 1×1 únicas
+  (NGNL/Isekai), las de estilo, con imagen, combinadas o anidadas y todas las 1×N; Assassin
+  pasa de 255 tablas a sus **3** 1×3 de datos.
 - **Marco 1×2 en cualquier orden (specs 10/18)**: si una celda está **vacía** y la otra tiene
   contenido, se mueve el contenido y se descarta solo la celda vacía. Si una celda tiene
   **imagen/dibujo** y la otra texto o bloques, se mueven **ambas celdas en su orden original**

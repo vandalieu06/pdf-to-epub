@@ -116,15 +116,16 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   `--allow-ignored-pages` degrada las páginas perdidas a warning. No corrige ni cambia el
   EPUB.
 - **Aviso de páginas ignoradas** por pdf2docx (`warning: pdf2docx ignored pages …`).
-- **Reparación de tablas falsas** (specs 10/18): se eliminan las tablas **vacías** de
+- **Reparación de tablas falsas** (specs 10/18/19): se eliminan las tablas **vacías** de
   cualquier forma (sin texto, imagen ni anidada con contenido), los **word-grid** de una fila
   se unen en un párrafo, los **envoltorios 1×1** con imagen/dibujo/tabla anidada se desarrollan
   al cuerpo y los **marcos 1×2** se aplanan en cualquier orden: una celda vacía + otra con
   contenido descarta solo la vacía; una celda con imagen/dibujo + otra con texto/bloques mueve
   **ambas** al cuerpo conservando imagen y orden; cualquier tabla sin texto, sin anidada y
   con todas sus imágenes repetidas (≥5 referencias) se elimina como mobiliario (1×2 y las 2×2
-  de Arco 2), mientras las ilustraciones únicas o mixtas se conservan. Se conservan las 1×1
-  solo de texto (Assassin), las
+  de Arco 2), mientras las ilustraciones únicas o mixtas se conservan. Las 1×1 de solo texto
+  se conservan si son **únicas** (notas/títulos de NGNL e Isekai) y se eliminan si su texto
+  se repite como header de página (`ASSASSIN`: 252 → 0, spec 19), junto con las
   1×2 con texto en ambas (Isekai 525–630), las 1×3 con datos (Imouto) y las tablas de varias
   filas; el proceso es recursivo y `--keep-tables` lo desactiva.
 - **Reflujo de párrafos**: separa diálogos que `pdf2docx` había pegado con saltos de línea o

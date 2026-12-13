@@ -3,13 +3,16 @@
 `pdf2docx` maps page content into normal paragraphs, so headers/footers that
 survived the PDF pass can still appear here. This module clears Word header/footer
 parts, drops standalone page-number paragraphs, and repairs false-positive tables
-as a safety net: one-row word grids become a paragraph and 1x2 frame tables
-(empty first cell, content in the second) are flattened back into the body.
+as a safety net: one-row word grids become a paragraph, 1x2 frame tables (empty first
+cell, content in the second) are flattened back into the body, and 1x1 text tables
+whose text repeats on most pages are page headers.
 """
 
 from __future__ import annotations
 
 import copy
+import math
+import re
 from collections.abc import Callable
 from pathlib import Path
 
@@ -19,7 +22,7 @@ from docx.oxml.ns import qn
 from docx.table import Table
 
 from ..models import DocxCleanReport
-from ..text import is_page_number, normalize_text
+from ..text import fold_text, is_page_number, normalize_text
 from .geometry import geometry_reflow as _geometry_reflow
 from .images import count_image_references, picture_rids
 from .reflow import reflow_document
@@ -27,17 +30,24 @@ from .toc import format_toc_paragraphs
 
 MIN_TABLE_COLUMNS = 3
 MOBILIARY_IMAGE_REFERENCES = 5
+MIN_REPEATED_HEADER_TABLES = 5
+MAX_REPEATED_HEADER_CHARS = 80
 
 _W_P = qn("w:p")
 _W_TBL = qn("w:tbl")
 _W_TR = qn("w:tr")
 _W_TC = qn("w:tc")
+_W_TC_PR = qn("w:tcPr")
 _W_T = qn("w:t")
 _W_DRAWING = qn("w:drawing")
 _W_PICT = qn("w:pict")
 _W_OBJECT = qn("w:object")
 _W_SYM = qn("w:sym")
+_W_TBL_STYLE = qn("w:tblStyle")
+_W_GRID_SPAN = qn("w:gridSpan")
+_W_V_MERGE = qn("w:vMerge")
 _CONTENT_TAGS = (_W_DRAWING, _W_PICT, _W_OBJECT, _W_SYM)
+_DIGITS_RE = re.compile(r"\d")
 
 
 def _clear_container(container: object) -> int:
@@ -251,13 +261,92 @@ def _repair_wrapper(table: object) -> bool:
     return True
 
 
+def _text_fingerprint(text: str) -> str:
+    """Return a comparison key with digits masked and no case, accents or extra space."""
+    return normalize_text(_DIGITS_RE.sub("#", fold_text(text)))
+
+
+def _table_has_style(table: object) -> bool:
+    return any(
+        (node.get(qn("w:val")) or "").strip() for node in table.iter(_W_TBL_STYLE)
+    )
+
+
+def _table_has_merged_cells(table: object) -> bool:
+    for cell in table.iter(_W_TC):
+        properties = cell.find(_W_TC_PR)
+        if properties is None:
+            continue
+        if properties.find(_W_V_MERGE) is not None:
+            return True
+        grid_span = properties.find(_W_GRID_SPAN)
+        if grid_span is None:
+            continue
+        value = grid_span.get(qn("w:val"))
+        if value is None or not value.isdigit() or int(value) > 1:
+            return True
+    return False
+
+
+def _header_fingerprint(table: object) -> str | None:
+    """Return the fingerprint of a plain 1x1 text table, or None for any other shape.
+
+    Repeated page headers reach the DOCX as one short 1x1 table of text per page
+    (spec 19). Data tables, unique notes/titles, styled boxes, merged cells, images
+    and nested tables never qualify.
+    """
+    rows = _table_rows(table)
+    if len(rows) != 1:
+        return None
+    cells = _row_cells(rows[0])
+    if len(cells) != 1:
+        return None
+    cell = cells[0]
+    if _cell_has_visual(cell) or _nested_tables(cell):
+        return None
+    if _table_has_merged_cells(table) or _table_has_style(table):
+        return None
+    text = normalize_text(" ".join(node.text or "" for node in cell.iter(_W_T)))
+    if not text or len(text) > MAX_REPEATED_HEADER_CHARS:
+        return None
+    return _text_fingerprint(text)
+
+
+def _remove_repeated_headers(body: object) -> int:
+    """Delete short 1x1 text tables whose fingerprint repeats across the document.
+
+    The threshold is the larger of `MIN_REPEATED_HEADER_TABLES` and half of the 1x1
+    text tables, which approximates "half of the pages with a table": pdf2docx emits
+    one header table per page. The snapshot is taken once so removing one header does
+    not lower the threshold for the next one.
+    """
+    groups: dict[str, list[object]] = {}
+    for table in body.iter(_W_TBL):
+        fingerprint = _header_fingerprint(table)
+        if fingerprint is not None:
+            groups.setdefault(fingerprint, []).append(table)
+    if not groups:
+        return 0
+    candidates = sum(len(tables) for tables in groups.values())
+    threshold = max(MIN_REPEATED_HEADER_TABLES, math.ceil(candidates / 2))
+    removed = 0
+    for tables in groups.values():
+        if len(tables) < threshold:
+            continue
+        for table in tables:
+            _remove_table(table)
+            removed += 1
+    return removed
+
+
 def repair_false_tables(document: Document) -> int:
     """Remove/false-table wrappers and rebuild word grids; return the count.
 
     Empty tables of any shape are deleted; 1x1 wrappers with visual/nested content
     and 1x2 frames with one visual and one content cell are flattened; one-row word
     grids become paragraphs. The loop repeats until nothing changes so nested frames
-    and tables exposed by a flatten are handled (specs 10 and 18).
+    and tables exposed by a flatten are handled (specs 10 and 18). Repeated header
+    tables are removed last, on the document the other rules left (spec 19).
     """
     body = document.element.body
     references = count_image_references(document)
@@ -301,6 +390,7 @@ def repair_false_tables(document: Document) -> int:
             changed += 1
         if not changed:
             break
+    repaired += _remove_repeated_headers(body)
     return repaired
 
 

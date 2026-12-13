@@ -199,7 +199,13 @@ con `--keep-tables`):
   palabra por celda; se une de nuevo en un párrafo.
 - **Envoltorio 1×1 con imagen**: si la única celda tiene una imagen, un dibujo o una tabla
   anidada, sus párrafos e imágenes pasan al cuerpo y la tabla desaparece. Una 1×1 solo de
-  texto se conserva para no convertir headers repetidos (Assassin) en párrafos.
+  texto se conserva para no convertir notas en párrafos, salvo que sea un header repetido
+  (regla siguiente).
+- **Header repetido en 1×1 de texto**: si una tabla 1×1 de solo texto (≤80 caracteres, sin
+  imagen, tabla anidada, celdas combinadas ni estilo) se repite al menos 5 veces o en la mitad
+  de las tablas 1×1, es un header de página y se elimina. Es el caso de `ASSASSIN` (252
+  tablas): el libro pasa a sus 3 tablas de personajes. Las notas y títulos únicos (NGNL,
+  Isekai) se conservan.
 - **Marco 1×2 en cualquier orden**: si una celda está vacía y la otra tiene contenido, se
   mueve el contenido y se descarta la vacía. Si una celda tiene imagen/dibujo y la otra texto
   o bloques, se mueven **ambas** al cuerpo en su orden original (texto e imagen se conservan)
@@ -223,7 +229,7 @@ se vuelven a evaluar. `--keep-tables` desactiva todo.
 | `--force` | Sobrescribe un EPUB existente | no |
 | `--keep-intermediate / --clean-intermediate` | Conserva o borra `.clean.pdf`/`.docx` | borra |
 | `--no-clean` | Desactiva la limpieza de cabeceras/pies | — |
-| `--keep-tables` | No repara tablas falsas (word-grid de una fila ni marcos 1×2) | repara |
+| `--keep-tables` | No repara tablas falsas (word-grid, marcos 1×2 ni headers 1×1) | repara |
 | `--no-reflow` | No separa/une párrafos automáticamente (solo el reflujo textual) | refluye |
 | `--no-geometry-reflow` | No reconstruye párrafos con la geometría de líneas del PDF | reconstruye |
 | `--no-format-toc` | No separa el índice original en una entrada por línea | formatea |

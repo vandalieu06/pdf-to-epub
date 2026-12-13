@@ -4,7 +4,11 @@ from pathlib import Path
 
 from docx import Document
 
-from pdf_to_epub.core.docx.clean import clean_document, repair_false_tables
+from pdf_to_epub.core.docx.clean import (
+    MAX_REPEATED_HEADER_CHARS,
+    clean_document,
+    repair_false_tables,
+)
 from pdf_to_epub.core.docx.geometry import GeometryReport
 from pdf_to_epub.core.models import ReflowReport
 from tests.conftest import make_frame_table_docx, make_textured_png
@@ -590,3 +594,160 @@ def test_keep_tables_preserves_empty_and_wrapped_tables(
 
     assert report.repaired_tables == 0
     assert len(Document(str(path)).tables) == 2
+
+
+# --- Spec 19: repeated 1x1 page headers -------------------------------------
+
+
+def _add_1x1_text(document: object, text: str, count: int) -> None:
+    for _ in range(count):
+        table = document.add_table(rows=1, cols=1)  # type: ignore[attr-defined]
+        table.cell(0, 0).text = text
+
+
+def test_repeated_1x1_text_headers_are_removed() -> None:
+    document = Document()
+    document.add_paragraph("Cuerpo.")
+    _add_1x1_text(document, "ASSASSIN", 6)
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 6
+    assert document.tables == []
+    assert [paragraph.text for paragraph in document.paragraphs] == ["Cuerpo."]
+
+
+def test_unique_1x1_text_table_is_kept() -> None:
+    document = Document()
+    _add_1x1_text(document, "ASSASSIN", 1)
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 0
+    assert len(document.tables) == 1
+
+
+def test_four_repeated_1x1_tables_are_not_headers() -> None:
+    document = Document()
+    _add_1x1_text(document, "ASSASSIN", 4)
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 0
+    assert len(document.tables) == 4
+
+
+def test_header_fingerprint_masks_page_numbers() -> None:
+    document = Document()
+    for number in ("Capítulo 12", "Capítulo 13", "Capítulo 14", "Capítulo 15", "Capítulo 16"):
+        table = document.add_table(rows=1, cols=1)
+        table.cell(0, 0).text = number
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 5
+    assert document.tables == []
+
+
+def test_each_header_fingerprint_is_counted_separately() -> None:
+    document = Document()
+    _add_1x1_text(document, "ASSASSIN", 6)
+    _add_1x1_text(document, "VOLUMEN 1", 1)
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 6
+    assert len(document.tables) == 1
+    assert document.tables[0].cell(0, 0).text == "VOLUMEN 1"
+
+
+def test_repeated_1x1_with_an_image_is_not_a_header(png_file: Path) -> None:
+    document = Document()
+    for _ in range(6):
+        table = document.add_table(rows=1, cols=1)
+        table.cell(0, 0).text = "ASSASSIN"
+        _picture(table.cell(0, 0), png_file)
+
+    repaired = repair_false_tables(document)
+
+    # Spec 18 already develops these wrappers; the header rule must delete nothing.
+    assert repaired == 6
+    assert document.tables == []
+    assert len(document.inline_shapes) == 6
+    assert [paragraph.text for paragraph in document.paragraphs].count("ASSASSIN") == 6
+
+
+def test_repeated_1x1_with_a_nested_data_table_keeps_the_data() -> None:
+    document = Document()
+    for _ in range(6):
+        table = document.add_table(rows=1, cols=1)
+        nested = table.cell(0, 0).add_table(rows=1, cols=2)
+        nested.cell(0, 0).text = "ASSASSIN"
+        nested.cell(0, 1).text = "valor"
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 6
+    assert len(document.tables) == 6
+    assert all(table.cell(0, 1).text == "valor" for table in document.tables)
+
+
+def test_repeated_1x1_with_merged_cells_is_kept() -> None:
+    document = Document()
+    for _ in range(6):
+        table = document.add_table(rows=1, cols=2)
+        table.cell(0, 0).merge(table.cell(0, 1)).text = "ASSASSIN"
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 0
+    assert len(document.tables) == 6
+
+
+def test_repeated_1x1_with_a_style_is_kept() -> None:
+    document = Document()
+    for _ in range(6):
+        table = document.add_table(rows=1, cols=1)
+        table.style = "Table Grid"
+        table.cell(0, 0).text = "ASSASSIN"
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 0
+    assert len(document.tables) == 6
+
+
+def test_repeated_1x3_data_tables_are_kept() -> None:
+    document = Document()
+    for _ in range(6):
+        table = document.add_table(rows=1, cols=3)
+        table.cell(0, 0).text = "Maurey"
+        table.cell(0, 2).text = "Rey Randolf"
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 0
+    assert len(document.tables) == 6
+
+
+def test_long_repeated_1x1_text_is_kept() -> None:
+    document = Document()
+    _add_1x1_text(document, "x" * (MAX_REPEATED_HEADER_CHARS + 10), 6)
+
+    repaired = repair_false_tables(document)
+
+    assert repaired == 0
+    assert len(document.tables) == 6
+
+
+def test_keep_tables_preserves_repeated_1x1_headers(tmp_path: Path) -> None:
+    document = Document()
+    document.add_paragraph("Cuerpo.")
+    _add_1x1_text(document, "ASSASSIN", 6)
+    path = tmp_path / "headers.docx"
+    document.save(str(path))
+
+    report = clean_document(path, repair_tables=False, reflow=False)
+
+    assert report.repaired_tables == 0
+    assert len(Document(str(path)).tables) == 6

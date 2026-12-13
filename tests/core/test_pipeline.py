@@ -675,6 +675,63 @@ def test_keep_tables_keeps_empty_and_wrapper_tables(
     assert body.count("<table") == 3
 
 
+def _repeated_header_docx(path: Path, count: int = 252) -> Path:
+    document = Document()
+    document.add_paragraph("Body.")
+    for _ in range(count):
+        document.add_table(rows=1, cols=1).cell(0, 0).text = "ASSASSIN"
+    document.save(str(path))
+    return path
+
+
+def test_repeated_1x1_headers_are_removed(
+    tmp_path: Path, repeated_pdf: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = _repeated_header_docx(tmp_path / "headers.docx")
+    monkeypatch.setattr("pdf_to_epub.core.pipeline.to_docx", _fake_to_docx(source))
+    output = tmp_path / "book.epub"
+    options = ConversionOptions(
+        input_pdf=repeated_pdf,
+        output_epub=output,
+        workdir=tmp_path / "work",
+    )
+
+    report = run(options)
+
+    assert report.repaired_tables == 252
+    body = "".join(
+        html
+        for name, html in _xhtml_contents(output).items()
+        if not name.endswith("cover.xhtml")
+    )
+    assert "<table" not in body
+    assert "ASSASSIN" not in body
+
+
+def test_keep_tables_keeps_repeated_1x1_headers(
+    tmp_path: Path, repeated_pdf: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = _repeated_header_docx(tmp_path / "headers.docx")
+    monkeypatch.setattr("pdf_to_epub.core.pipeline.to_docx", _fake_to_docx(source))
+    output = tmp_path / "book.epub"
+    options = ConversionOptions(
+        input_pdf=repeated_pdf,
+        output_epub=output,
+        workdir=tmp_path / "work",
+        keep_tables=True,
+    )
+
+    report = run(options)
+
+    assert report.repaired_tables == 0
+    body = "".join(
+        html
+        for name, html in _xhtml_contents(output).items()
+        if not name.endswith("cover.xhtml")
+    )
+    assert body.count("<table") == 252
+
+
 def test_strict_chapters_raises_validation_error(
     tmp_path: Path, repeated_pdf: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

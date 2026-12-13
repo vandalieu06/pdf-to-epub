@@ -12,7 +12,8 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   capítulos anidados, `09` portada automática, `10` tablas-marco 1×2, `11` filtro y
   recuperación de imágenes, `12` reflujo geométrico, `13` validación de capítulos, `14`
   títulos repetidos, `15` corpus de regresión, `16` anclaje por frontera para párrafos
-  reordenados, `17` salida por partes para libros largos, `18` tablas envoltorio.
+  reordenados, `17` salida por partes para libros largos, `18` tablas envoltorio, `19`
+  headers repetidos en tablas 1×1.
 - Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
   NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
   Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
@@ -64,8 +65,14 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   imágenes, nav 1/3; `--keep-tables` **323** crudas), Arco 2 **367→1** (27×3 de datos),
   Isekai 525–630 **72** e Assassin **255** conservadas. Corpus baseline 204.975 B sha
   `ddcb541b…`, slow 0 diffs/0 invariantes.
+- Resultado 19 (headers 1×1): Assassin **255→3 tablas** (las 1×3 de datos), **3.495
+  párrafos**, **354.116 chars** (−2.016 = 252 × 8 del header), 14 imágenes, nav 21/spine 24;
+  `--keep-tables` deja **256** crudas. Controles sin cambios: Harem 0, Isekai 72, Arco 2 1,
+  NGNL 1, Myst 0, Tales 0. Corpus baseline 204.973 B sha `0fe77527…`, slow 0 diffs.
+  `Personajes principales…` sigue fuera del nav (falso positivo de pattern en la nota del
+  autor, deuda aparte).
 - Último commit: ver `git log --oneline -5` (cada spec va en un commit).
-- Verificación: `uv run pytest` (**393 passed, 1 skipped**) y `uv run ruff check .` (limpio).
+- Verificación: `uv run pytest` (**407 passed, 1 skipped**) y `uv run ruff check .` (limpio).
 - Documentación autoritativa: `docs/arquitectura.md`, `docs/uso.md`, `docs/features.md`.
 - Portadas: desde la spec 09 la portada se elige con señales del PDF (páginas 1–3, área,
   aspecto, resolución, uniformidad, ocurrencia y texto). La matriz 09 regeneró en `output/`
@@ -444,7 +451,37 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 - **Pendiente**: Arcos 3–6 completos, revisión visual de Harem/Assassin, 1×3 de Imouto.
 - **Depende de**: 10 (word-grid y marco base).
 
-## Problemas residuales por libro (estado tras 18)
+### 19 — Headers repetidos en tablas 1×1 (completada)
+
+- **Objetivo**: eliminar los headers de página que pdf2docx deja como tablas 1×1 de texto
+  repetidas (Assassin: 252 `ASSASSIN`) sin tocar tablas de datos, notas únicas ni tablas con
+  imágenes.
+- **Implementación**: al final de `repair_false_tables` (`core/docx/clean.py`), tras las
+  reglas 10/18, se agrupan las tablas **1×1 solo de texto** candidatas por *fingerprint*
+  (minúsculas, sin acentos, dígitos → `#`, espacios normalizados): una fila × una columna, sin
+  `w:drawing`/`w:pict`/`w:object`, sin tabla anidada, sin `gridSpan`/`vMerge`, con `tblStyle`
+  vacío y ≤80 caracteres. Si un fingerprint aparece en **≥5** tablas 1×1 o en **≥50 %** de
+  las candidatas (se exige el mayor) se eliminan todas las de ese grupo. El umbral se calcula
+  sobre una única foto del documento para que quitar un header no rebaje el listón del
+  siguiente. `--keep-tables` desactiva todo y `repaired_tables` suma cada eliminada.
+- **Resultado (run-01)**: Assassin **255→3 tablas** (las 1×3 de datos), **3.495 párrafos**,
+  **354.116 chars** (−2.016 = 252 × 8 del header), 14 imágenes, nav 21/spine 24; con
+  `--keep-tables` quedan **256** crudas. Controles sin cambios: Harem 0, Isekai 525–630 72,
+  Arco 2 1, NGNL 1, Myst 0, Tales 0. Corpus baseline 204.973 B sha `0fe77527…`, slow
+  0 diffs; 407 tests + 1 skipped y ruff limpios.
+- **Aprendizaje**: el header de Assassin está en el 9,14 % de la página y la banda del
+  detector es del 8 %, así que el arreglo de raíz sería subir el margen a 9,5 %, pero eso
+  cambia la detección en todo el corpus; la tabla 1×1 repetida es una firma local y segura.
+  Normalizar los dígitos evita escapatorias con `Capítulo N`. Las 1×1 con imagen ya las
+  desarrolla la spec 18, así que la regla nueva no las ve; las combinadas, con estilo o con
+  tabla anidada quedan fuera por forma. Las 252 tablas `ASSASSIN` eran 252 párrafos y 2.016
+  chars: quitarlas no altera nav, capítulos ni imágenes.
+- **Pendiente**: revisión visual de Assassin; `Personajes principales…` es un falso positivo
+  de pattern en la nota del autor (`chapter_0021`), no un capítulo perdido, y queda como deuda
+  aparte de detección/validación.
+- **Depende de**: 10 (forma de tabla) y 18 (orden y 1×1 solo texto).
+
+## Problemas residuales por libro (estado tras 19)
 
 | Libro | Estado | Pendiente |
 |---|---|---|
@@ -463,7 +500,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 | Tales of Harem 03 | Portada p1 1270×1800; **16 imágenes** (15/15 full-page recuperadas); spine 9/8 (front matter implícito con la ilustración de p4) | Nada |
 | Harem Bandit | 1 capítulo (sin cortes); 22 imágenes (0 franjas); **0 tablas** (160→0; `--keep-tables` 323 crudas) | OCR/TOC-imagen descartado con evidencia (spec 14) |
 | Sentouin | 54/53; `Volumen 01` fuera del nav; **0 duplicados** (35 títulos con ordinal ` (2)`…` (6)` desde la 14) | Revisión visual de los 35 títulos/h1 |
-| Assassin | 22/21; VIII/XIII recuperados | Limpieza de headers multilínea (spec nueva o extender 02) |
+| Assassin | nav 21/spine 24; VIII/XIII recuperados; **3 tablas** (252 headers `ASSASSIN` eliminados, 354.116 chars) | Nada; `Personajes principales…` fuera del nav (falso positivo de pattern, deuda aparte); revisión visual |
 | Haburare / Poison | 10/9 y 15/14, sin duplicados | Control; Poison: subentradas planas (L2) |
 | Isekai 001–064 | 65/64 | Control; no tocar |
 | DUAL 1–100 … 751–800, 851–900 | 101/100 o 51/50 | Nada |
