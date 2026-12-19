@@ -6,14 +6,18 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
 
 - **CLI `pdf-to-epub convert`** con opciones de metadatos, portada, márgenes, imágenes y
   control de intermedios (ver `docs/uso.md`).
-- **Salida por partes para libros largos** (spec 17): por defecto, >100 capítulos se
-  convierten en EPUB independientes (`base.partNN.epub`) cortando solo en inicio de
-  capítulo y manteniendo juntos los capítulos que comparten página. Título `— Parte N`,
+- **Salida por partes para libros largos** (specs 17/26): por defecto, un libro de **más de
+  130 capítulos** (100 por parte + margen de 30) se convierte en EPUB independientes
+  (`base.partNN.epub`) cortando solo en inicio de capítulo y manteniendo juntos los
+  capítulos que comparten página; 101–130 quedan en un solo EPUB. Título `— Parte N`,
   portada automática solo en la parte 1 (`--cover` externo en todas) e intermedios en
-  `workdir/partNN`. `--no-split`/`--split-chapters 0` fuerza una salida; el corpus agrega
-  `partNN.epub` como un solo libro. La web también parte por defecto y en cada trabajo
-  terminado ofrece **descarga por parte** (`Descargar` si hay una sola salida; `N partes` y
-  `Parte i/N · nombre · tamaño` si hay varias, spec 25).
+  `workdir/partNN`. Cada parte tiene ≤100 capítulos y acepta desde 1 capítulo detectado en
+  el PDF para conservar `<h1>`/nav en partes cortas; con `--force` se limpian las partes
+  obsoletas si el libro vuelve a un solo EPUB. `--no-split`/`--split-chapters 0`
+  fuerza una salida; el corpus agrega `partNN.epub` como un solo libro. La web también
+  parte por defecto y en cada trabajo terminado ofrece **descarga por parte** (`Descargar`
+  si hay una sola salida; `N partes` y `Parte i/N · nombre · tamaño` si hay varias,
+  spec 25).
 - **Corpus de regresión** (spec 15): `pdf-to-epub corpus` mide PDFs y EPUB ya generados
   (spine/nav, duplicados, imágenes, tablas, párrafos) y escribe un JSON determinista
   diffeable contra un baseline; test lento opt-in con `PDF_TO_EPUB_CORPUS=1`. Exención

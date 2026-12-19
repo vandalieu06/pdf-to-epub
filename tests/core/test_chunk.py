@@ -29,35 +29,67 @@ def _pdf(
     return path
 
 
-def test_max_chapters_splits_into_three_ranges(tmp_path: Path) -> None:
-    pdf = _pdf(tmp_path / "book.pdf", 60, [5, 15, 25, 35, 45, 55])
+def _numbered_pdf(
+    path: Path, count: int, *, front_matter: str | None = None
+) -> Path:
+    titles = ([front_matter] if front_matter else []) + [
+        f"Capítulo {number}" for number in range(1, count + 1)
+    ]
+    pages = len(titles) + 1
+    starts = list(range(1, len(titles) + 1))
+    return _pdf(path, pages, starts, titles=titles)
+
+
+def test_max_chapters_splits_into_ranges(tmp_path: Path) -> None:
+    pdf = _numbered_pdf(tmp_path / "book.pdf", 36)
 
     chunks = plan_chunks(pdf, max_chapters=2)
 
-    assert len(chunks) == 3
-    assert [chunk.index for chunk in chunks] == [1, 2, 3]
-    assert [(chunk.first_chapter, chunk.last_chapter) for chunk in chunks] == [
-        (1, 2),
-        (3, 4),
-        (5, 6),
-    ]
-    assert [(chunk.first_page, chunk.last_page) for chunk in chunks] == [
-        (1, 24),
-        (25, 44),
-        (45, 60),
-    ]
+    assert len(chunks) == 18
+    assert [chunk.index for chunk in chunks] == list(range(1, 19))
     assert all(chunk.chapter_count <= 2 for chunk in chunks)
+    assert chunks[0].first_chapter == 1
+    assert chunks[-1].last_chapter == 36
 
 
 def test_chapters_sharing_a_page_stay_together(tmp_path: Path) -> None:
-    pdf = _pdf(tmp_path / "shared.pdf", 60, [5, 15, 15, 30, 45, 45])
+    starts: list[int] = []
+    for group in range(16):
+        starts.extend([2 * group + 2, 2 * group + 2])
+    pdf = _pdf(tmp_path / "shared.pdf", 40, starts)
 
     chunks = plan_chunks(pdf, max_chapters=1)
 
-    assert len(chunks) == 4
-    assert chunks[1].chapter_count == 2
-    assert (chunks[1].first_page, chunks[1].last_page) == (15, 29)
-    assert chunks[3].chapter_count == 2
+    assert len(chunks) == 16
+    assert all(chunk.chapter_count == 2 for chunk in chunks)
+    assert (chunks[1].first_page, chunks[1].last_page) == (4, 5)
+
+
+def test_split_margin_keeps_101_and_130_chapters_together(tmp_path: Path) -> None:
+    for count in (101, 130):
+        pdf = _numbered_pdf(tmp_path / f"book-{count}.pdf", count)
+
+        chunks = plan_chunks(pdf, max_chapters=100)
+
+        assert len(chunks) == 1
+        assert chunks[0].chapter_count == count
+
+
+def test_131_chapters_split_into_100_and_31(tmp_path: Path) -> None:
+    pdf = _numbered_pdf(tmp_path / "book-131.pdf", 131)
+
+    chunks = plan_chunks(pdf, max_chapters=100)
+
+    assert [chunk.chapter_count for chunk in chunks] == [100, 31]
+    assert [chunk.index for chunk in chunks] == [1, 2]
+
+
+def test_divine_with_front_matter_keeps_four_parts_of_100(tmp_path: Path) -> None:
+    pdf = _numbered_pdf(tmp_path / "divine.pdf", 400, front_matter="Sinopsis")
+
+    chunks = plan_chunks(pdf, max_chapters=100)
+
+    assert [chunk.chapter_count for chunk in chunks] == [101, 100, 100, 100]
 
 
 def test_leading_front_matter_does_not_consume_the_chapter_budget(

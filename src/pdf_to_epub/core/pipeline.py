@@ -159,7 +159,8 @@ def run(
         if options.split_mode == "auto":
             outline = read_pdf_chapters(clean_path, allow_hidden=False)
             candidates = outline or read_pdf_chapters(clean_path, allow_hidden=True)
-            detected = candidates if len(candidates) >= 3 else []
+            minimum = 1 if options.part_of_split else 3
+            detected = candidates if len(candidates) >= minimum else []
         split_mode = resolve_split_mode(
             options.split_mode, heading_count, len(detected)
         )
@@ -353,6 +354,16 @@ def run_split(
         )
     except Exception as exc:  # noqa: BLE001
         raise PdfStageError(f"cannot plan PDF chunks: {exc}") from exc
+    base_output = options.resolved_output()
+    if options.force and base_output.parent.exists():
+        stale_pattern = re.compile(
+            rf"^{re.escape(base_output.stem)}\.part\d{{2}}\.epub$"
+        )
+        for stale in base_output.parent.iterdir():
+            if not stale.is_file() or not stale_pattern.match(stale.name):
+                continue
+            stale.unlink(missing_ok=True)
+            stale.with_name(stale.name + ".tmp").unlink(missing_ok=True)
     if len(chunks) <= 1:
         return [run(options, progress=progress)]
 
@@ -363,7 +374,6 @@ def run_split(
             f"cannot read PDF metadata from {options.input_pdf}: {exc}"
         ) from exc
     base_title = options.title or metadata.title or options.input_pdf.stem
-    base_output = options.resolved_output()
     if base_output.exists():
         if not options.force:
             raise ValidationError(
@@ -371,15 +381,6 @@ def run_split(
             )
         base_output.unlink()
     base_output.with_name(base_output.name + ".tmp").unlink(missing_ok=True)
-    if options.force and base_output.parent.exists():
-        stale_pattern = re.compile(
-            rf"^{re.escape(base_output.stem)}\.part\d{{2}}\.epub$"
-        )
-        for stale in base_output.parent.iterdir():
-            if not stale.is_file() or not stale_pattern.match(stale.name):
-                continue
-            stale.unlink(missing_ok=True)
-            stale.with_name(stale.name + ".tmp").unlink(missing_ok=True)
     base_workdir = options.resolved_workdir()
     reports: list[ConversionReport] = []
     total = len(chunks)
@@ -397,6 +398,7 @@ def run_split(
                 "workdir": part_workdir,
                 "split_chapters": 0,
                 "auto_cover": chunk.index == 1,
+                "part_of_split": True,
                 "title": f"{base_title} — Parte {chunk.index}",
             }
         )

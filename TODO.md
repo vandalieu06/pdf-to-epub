@@ -16,7 +16,8 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   headers repetidos en tablas 1×1, `20` etiquetas de sección sin falsos positivos, `21`
   `Personajes` con su ilustración y stubs reales, `22` tablas 1×3 de texto partido, `23`
   desempate de portada por página, `24` portada renderizada para imagen p1 de baja
-  resolución, `25` descarga por partes en la web.
+  resolución, `25` descarga por partes en la web, `26` troceo con margen y capítulos
+  detectados en partes cortas.
 - Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
   NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
   Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
@@ -108,8 +109,13 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   UI con `Descargar` o `N partes` + `Parte i/N`. Validado: Myst 2 partes descargadas (200,
   `application/epub+zip`, bytes idénticos), Haburare 1 salida, traversal no sirve `secreto.epub`;
   445 tests + 1 skipped y ruff limpios.
+- Resultado 26 (troceo con margen y partes cortas): 100 por parte + margen de 30 → no se parte
+  hasta superar 130; Descent C001–100/C101–200/C201–244, Myst e Isekai 525–630/631–741 quedan en
+  un solo EPUB (C99/C100/C200 con `<h1>` y nav; 0 `.partNN` obsoletos), Divine sigue 4×100.
+  Parte corta con `--split-chapters 2` conserva `<h1>`/nav; corpus 27 libros/69 campos, 0
+  invariantes; baseline 204.842 B sha `c6685fc1…`, slow 0 diffs; 455 tests + 1 skipped y ruff.
 - Último commit: ver `git log --oneline -5` (cada spec va en un commit).
-- Verificación: `uv run pytest` (**445 passed, 1 skipped**) y `uv run ruff check .` (limpio).
+- Verificación: `uv run pytest` (**455 passed, 1 skipped**) y `uv run ruff check .` (limpio).
 - Documentación autoritativa: `docs/arquitectura.md`, `docs/uso.md`, `docs/features.md`.
 - Portadas: desde la spec 09 la portada se elige con señales del PDF (páginas 1–3, área,
   aspecto, resolución, uniformidad, ocurrencia y texto); la 23 desempata por página más
@@ -690,20 +696,55 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 - **Pendiente**: revisión en navegador real de los enlaces (el usuario).
 - **Depende de**: 17 (salida por partes y `run_split`).
 
-## Problemas residuales por libro (estado tras 25)
+### 26 — Troceo con margen y capítulos detectados en partes cortas
+
+- **Objetivo**: (1) que el troceo automático solo se active en libros de verdad largos: un
+  libro de 101–130 capítulos (Myst 101, Descent 102, Isekai 107/112) debe salir en un solo
+  EPUB; (2) que una parte de `run_split` conserve como capítulos (con `<h1>` y nav) los
+  capítulos que el detector encuentra en su porción aunque sean <3 (Descent C001–100/C101–200
+  dejaban C99/C100/C200 como `<strong>` fuera del nav).
+- **Implementación**: `core/chunk.py` añade `SPLIT_MARGIN = 30`: el rango único se decide con
+  `sum(budget) <= max_chapters + SPLIT_MARGIN` (manteniendo `max_pages`); el bucle greedy no
+  cambia (partes ≤ `max_chapters`) y `max_chapters <= 0` sigue desactivando el troceo.
+  `ConversionOptions.part_of_split` (interno, sin CLI/web) se marca en
+  `run_split(part_options)`; en `run` con `split_mode="auto"`, `minimum = 1 if
+  options.part_of_split else 3`. Además, la limpieza con `--force` de los `base.partNN.epub`
+  (y `.tmp`) obsoletos se mueve **antes** del early return `len(chunks) <= 1` (y se quita el
+  bloque duplicado de la rama multiparte), para que volver a un solo EPUB deje solo el plano
+  (sección C, tras el fallo de run-01); sin `--force` no se borra nada. Nada más de la
+  detección cambia.
+- **Aprendizaje**: el margen va en la decisión de partir, no en el tamaño de parte: se
+  mantiene 100 por parte (Divine sigue en 4) y se tolera hasta 130 antes de partir; aplica
+  también a `--split-chapters N`. En una parte el corte ya salió del mismo detector y el
+  slice empieza en capítulo, así que aceptar ≥1 es seguro y no toca `auto` fuera de partes ni
+  `--no-split`. No se force `split_mode="book"` en las partes (cambiaría
+  `resolve_split_mode`/normalización) ni se amplía `_CHAPTER_RE` con `C99 -`.
+- **Resultado (run-02)**: reconvertidos con `--force` y sin restos de `partNN`: **Descent
+  C001–100 / C101–200 / C201–244** en un solo EPUB cada uno, con `C99`/`C100` y `C200` como
+  `<h1>` y en el nav (nav 102/101/45, 0 duplicados, títulos completos); **Myst** (101),
+  **Isekai 525–630** (107, 72 tablas) e **Isekai 631–741** (112) en un solo EPUB; **Divine**
+  reconvertido como control: 4 partes de 100 idénticas al baseline. Prueba de parte corta:
+  Descent C201 con `--split-chapters 2` → 23 partes y la última (1 capítulo) con `<h1>`/nav.
+  Corpus: 27 libros / 69 campos, **0 invariantes**, todo explicado (reflujo y libros que pasan
+  a único; Divine sin diffs); baseline nuevo **204.842 B sha `c6685fc1…`**, slow **0 diffs /
+  0 invariantes**; 455 tests + 1 skipped y ruff limpios.
+- **Pendiente**: nada.
+- **Depende de**: 17 (troceo y `run_split`) y 03/07 (detección de capítulos).
+
+## Problemas residuales por libro (estado tras 26)
 
 | Libro | Estado | Pendiente |
 |---|---|---|
-| Myst | **2 partes** (nav 101, 100+1), sin duplicados; `Capítulo 55: Sociedad Cielo y Tierra` | Nada; usar como control |
+| Myst | un solo EPUB (nav 101, spec 26), sin duplicados; `Capítulo 55: Sociedad Cielo y Tierra` | Nada; usar como control |
 | My Daughter | 19/18; índice partido en párrafos, sin blob | Nada; L2 de relatos fuera de alcance |
 | My quiet blacksmith | 10/9, sin duplicados | Nada; portada/TOC según 09 |
 | Tres Cuerpos | 7/6 (front matter + Elenco, 3 partes, Autor, Notas) | Nada: TOC plano revisado y aceptado por el usuario (2026-12-13) |
 | Volumen World Project | nav 8; portada = p1 (`img_0000`, arte con título) y el cuerpo abre con p2; `Personajes` con su ilustración (15 imágenes en total), `Cortesía` 123 chars sin stub; `--strict-chapters` exit 0 | Nada; revisión visual de la portada |
 | Incubus | 48/47, TOC completo, sin duplicados | Numeración corrupta del PDF; no tocar |
-| Descent C001–100 / C101–200 / C201–244 | 103/102, 102/101, 46/45; títulos `C1 -` | Nada |
+| Descent C001–100 / C101–200 / C201–244 | un solo EPUB cada uno (nav 102/101/45, spine 105/104/48; C99/C100/C200 con `<h1>` y nav, spec 26); títulos `C1 -` | Nada |
 | Divine | **4 partes** (nav 401, 101/100/100/100); validación 400/0 missing/0 gaps; texto ±0,0 %; part01 con portada renderizada (p1) | Revisión visual de fronteras entre partes |
 | Trench Crusade | 43/43; sin duplicados ni fragmentos del siguiente | Portada renderizada de p1 (09); la ilustración de p9 sigue en el cuerpo; `Capitán Yüzba ş i` cosmético |
-| Isekai Nonbiri 414–741 | 5/2/2/3 imágenes; nav 62/61, 53/52, 108/107, 113/112; 0 marcos; 72 tablas de datos intactas en 525–630 | Nada: 414–473 revisado; cadenas repetidas y duplicados son del PDF (2026-12-13) |
+| Isekai Nonbiri 414–741 | 5/2/2/3 imágenes; 525–630 y 631–741 en un solo EPUB desde la 26 (nav 107 y 112; 72 tablas en 525–630), 414–473/474–524 nav 62/53; 0 marcos; 72 tablas de datos intactas en 525–630 | Nada: 414–473 revisado; cadenas repetidas y duplicados son del PDF (2026-12-13) |
 | No Game No Life | NGNL01 17 imágenes, spine 7/7 (nav 7); NGNL08 14 imágenes, 7/6 (todas reales); outline agrupado resuelto | Nada: TOC plano revisado y aceptado por el usuario (2026-12-13) |
 | Tales of Harem 01 | **nav 7** (8 antes de la 20); **3.015 párrafos / 16 largos**, 281.979 chars; la frase `Personajes como si…` queda en `Capítulo 4`; 38/63 reordenados recuperados | 25 skipped `segment_too_short`: aceptado sin cambio (específico del PDF, no impide lectura, 2026-12-13); revisión visual con textos ancla |
 | Tales of Harem 03 | Portada p1 1270×1800; **16 imágenes** (15/15 full-page recuperadas); spine 9/8 (front matter implícito con la ilustración de p4) | Nada |

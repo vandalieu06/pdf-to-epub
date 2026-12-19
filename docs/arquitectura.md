@@ -610,20 +610,28 @@ cortando solo en inicio de capítulo. No hay EPUB fusionado ni refactor de las e
 parte es el pipeline normal sobre una rebanada del PDF.
 
 - `core/chunk.py` (`plan_chunks`, `slice_pdf`): `read_pdf_chapters` da los inicios; los
-  capítulos que comparten página se agrupan y nunca se separan. Se acumulan grupos hasta
-  `max_chapters` (100 por defecto) o `max_pages` (si >0). El primer rango empieza en la
-  página 1 (incluye front matter) y el último termina en `page_count`; sin solapes ni
-  huecos. Sin capítulos o dentro del límite → **un solo rango**. `slice_pdf` usa
-  `doc.select` y escribe `workdir/<name>.partNN.pdf` conservando metadatos.
+  capítulos que comparten página se agrupan y nunca se separan. Un libro se queda en **un
+  solo rango** si su presupuesto de capítulos cabe en `max_chapters + SPLIT_MARGIN`
+  (`100 + 30 = 130` por defecto) y respeta `max_pages` (si >0); así un libro de 101–130
+  capítulos no se parte. Cuando sí se parte, se acumulan grupos hasta `max_chapters` (100 por
+  defecto), de modo que cada parte tiene ≤100 capítulos (131 → 100+31; Divine 400 →
+  101+100+100+100 con su `Sinopsis`). El primer rango empieza en la página 1 (incluye front
+  matter) y el último termina en `page_count`; sin solapes ni huecos. Sin capítulos o dentro
+  del límite → **un solo rango**. `slice_pdf` usa `doc.select` y escribe
+  `workdir/<name>.partNN.pdf` conservando metadatos.
 - `pipeline.run_split(options)`: con un rango llama a `run(options)` sin cambios (mismo
   nombre y comportamiento). Con varios, por cada rango crea la rebanada temporal y llama a
   `run` con un `ConversionOptions.model_copy`: `output_epub=<base>.partNN.epub`,
-  `split_chapters=0` (evita recursión), `workdir/partNN`, `title='<título> — Parte N'` y
-  `auto_cover` solo en la parte 1. `--cover` externo se respeta en todas porque el pipeline
-  solo omite la portada **automática** (`options.auto_cover`). La rebanada se borra al
-  terminar; con `--keep-intermediate` quedan `.clean.pdf`/`.docx` en `workdir/partNN/`.
-  Si una parte falla, la excepción sube, las anteriores quedan en disco y el progreso las
-  lista.
+  `split_chapters=0` (evita recursión), `part_of_split=True`, `workdir/partNN`,
+  `title='<título> — Parte N'` y `auto_cover` solo en la parte 1. `--cover` externo se
+  respeta en todas porque el pipeline solo omite la portada **automática**
+  (`options.auto_cover`). En `run` con `split_mode="auto"`, una parte acepta desde **1**
+  capítulo detectado (`part_of_split`, frente a los ≥3 de un libro normal) para que una
+  parte corta conserve `<h1>` y nav. La rebanada se borra al terminar; con
+  `--keep-intermediate` quedan `.clean.pdf`/`.docx` en `workdir/partNN/`. Con `--force`,
+  `run_split` limpia antes los `base.partNN.epub` (y `.tmp`) obsoletos, también cuando el
+  libro vuelve a un solo rango (spec 26, sección C). Si una parte falla, la excepción sube,
+  las anteriores quedan en disco y el progreso las lista.
 - `ConversionReport` añade `part_index`, `part_total` y `part_range`; el CLI imprime
   `part N/M (chapters a–b, pages x–y)` y un agregado final
   `N parts · X chapters · 0 missing in each`.

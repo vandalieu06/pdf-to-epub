@@ -32,6 +32,8 @@ class ConversionOptions(BaseModel):
     auto_cover: bool = True
     strict_chapters: bool = False
     allow_ignored_pages: bool = False
+    # Internal: marks the slices produced by `run_split` (spec 26), never a CLI/web knob.
+    part_of_split: bool = False
 
     title: str | None = None
     author: str | None = None

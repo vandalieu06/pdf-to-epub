@@ -127,10 +127,12 @@ entrada por línea antes del reflujo; `--no-format-toc` lo desactiva.
 
 ## Libros largos: salida por partes
 
-Por defecto, un PDF con **más de 100 capítulos** se convierte en varios EPUB independientes
-(partes) para que cada fichero sea manejable. Solo se corta en **inicio de capítulo**; los
-capítulos que comparten página se quedan juntos y ninguna parte pierde ni repite páginas.
-Los libros de ≤100 capítulos siguen saliendo como un único EPUB con el nombre de siempre.
+Por defecto, un PDF con **más de 130 capítulos** se convierte en varios EPUB independientes
+(partes) para que cada fichero sea manejable: el máximo por parte es 100 capítulos y se
+tolera un **margen de 30** antes de partir, así que un libro de 101–130 capítulos sigue
+saliendo en un solo EPUB. Solo se corta en **inicio de capítulo**; los capítulos que
+comparten página se quedan juntos y ninguna parte pierde ni repite páginas. Los libros de
+≤130 capítulos salen como un único EPUB con el nombre de siempre.
 
 ```bash
 # Divine (400 capítulos) sin flags → big.part01.epub … big.part04.epub
@@ -154,6 +156,13 @@ uv run pdf-to-epub convert "Divine.pdf" --split-chapters 50
   mensaje de progreso lista las ya escritas.
 - El resumen muestra `part N/M (chapters a–b, pages x–y)` por parte y un agregado final
   (`N parts · X chapters · 0 missing in each`).
+- El margen de 30 también se aplica a `--split-chapters N` (no se parte hasta superar
+  N + 30); `--no-split` / `--split-chapters 0` sigue forzando una sola salida.
+- Dentro de una parte se aceptan desde **1** capítulo detectado en el PDF (en un libro
+  normal hacen falta 3), para que una parte corta conserve sus `<h1>` y su entrada en el nav.
+- Al reconvertir con `--force` un libro que antes salía en partes (`partNN.epub`) y ahora
+  cabe en un EPUB único, se borran las partes obsoletas y queda solo el EPUB plano. Sin
+  `--force` no se borra nada.
 - En el corpus de regresión, los ficheros `partNN.epub` se miden y agregan como si fueran
   un solo libro y **tienen prioridad** sobre un `<stem>.epub` viejo (la base no se cuenta
   como `extra`); si solo hay `<stem>.epub`, se mide como siempre.

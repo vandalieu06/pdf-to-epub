@@ -1,9 +1,10 @@
 """Plan independent PDF slices at chapter starts (spec 0.3.0/17).
 
 Long books are split into separate EPUBs of at most `max_chapters` chapters (100 by
-default). A chunk always starts at a chapter start and ends on the page before the
-next chunk, so no chapter crosses two parts. Chapters sharing a page are kept in the
-same chunk.
+default). A book whose chapter budget fits in `max_chapters + SPLIT_MARGIN` stays in
+one EPUB (spec 26). A chunk always starts at a chapter start and ends on the page
+before the next chunk, so no chapter crosses two parts. Chapters sharing a page are
+kept in the same chunk.
 """
 
 from __future__ import annotations
@@ -15,6 +16,10 @@ import pymupdf
 
 from .epub.split import chapter_number
 from .pdf.chapters import read_pdf_chapters
+
+# Extra chapters tolerated before splitting (spec 26): up to 130 chapters stay in a
+# single EPUB, while every part still holds at most `max_chapters` chapters.
+SPLIT_MARGIN = 30
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,9 +66,10 @@ def plan_chunks(
 ) -> list[ChunkRange]:
     """Return the output parts for `pdf_path`, cutting only at chapter starts.
 
-    `max_chapters <= 0` disables splitting. A book with no chapters or within the
-    limits yields a single range covering the whole PDF (front matter included).
-    Chapters that start on the same page are never separated.
+    `max_chapters <= 0` disables splitting. A book whose chapter budget is within
+    `max_chapters + SPLIT_MARGIN` yields a single range covering the whole PDF
+    (front matter included). Chapters that start on the same page are never
+    separated.
     """
     page_count = _page_count(pdf_path)
     chapters = sorted(read_pdf_chapters(pdf_path), key=lambda chapter: chapter.page)
@@ -92,7 +98,7 @@ def plan_chunks(
         1 if (not numbered_weight or is_numbered) else 0
         for is_numbered in numbered
     ]
-    if sum(budget) <= max_chapters and (
+    if sum(budget) <= max_chapters + SPLIT_MARGIN and (
         max_pages <= 0 or page_count <= max_pages
     ):
         return [

@@ -191,6 +191,77 @@ def test_explicit_webnovel_ignores_the_outline(
     assert report.pdf_chapters == 0
 
 
+def test_auto_with_two_detected_chapters_inside_a_part_injects_headings(
+    tmp_path: Path, repeated_pdf: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    report, injected = _auto_detection_case(
+        tmp_path, repeated_pdf, monkeypatch, part_of_split=True, count=2
+    )
+
+    assert report.pdf_chapters == 2
+    assert injected == [2]
+
+
+def test_auto_with_two_detected_chapters_outside_a_part_discards_them(
+    tmp_path: Path, repeated_pdf: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    report, injected = _auto_detection_case(
+        tmp_path, repeated_pdf, monkeypatch, part_of_split=False, count=2
+    )
+
+    assert report.pdf_chapters == 0
+    assert injected == []
+
+
+def test_auto_without_detected_chapters_in_a_part_changes_nothing(
+    tmp_path: Path, repeated_pdf: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    report, injected = _auto_detection_case(
+        tmp_path, repeated_pdf, monkeypatch, part_of_split=True, count=0
+    )
+
+    assert report.pdf_chapters == 0
+    assert injected == []
+
+
+def _auto_detection_case(
+    tmp_path: Path,
+    repeated_pdf: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    part_of_split: bool,
+    count: int,
+) -> tuple[ConversionReport, list[int]]:
+    detected = [
+        PdfChapterStart(page=index + 1, title=f"Capítulo {index + 1}")
+        for index in range(count)
+    ]
+    injected: list[int] = []
+
+    def fake_inject(document, chapters, **kwargs):  # type: ignore[no-untyped-def]
+        injected.append(len(chapters))
+        return 0
+
+    def fake_read(path, *, allow_hidden: bool = True):  # type: ignore[no-untyped-def]
+        return detected if allow_hidden else []
+
+    monkeypatch.setattr(
+        "pdf_to_epub.core.pipeline.count_heading_paragraphs", lambda document: 5
+    )
+    monkeypatch.setattr("pdf_to_epub.core.pipeline.read_pdf_chapters", fake_read)
+    monkeypatch.setattr(
+        "pdf_to_epub.core.pipeline.inject_missing_headings", fake_inject
+    )
+    options = ConversionOptions(
+        input_pdf=repeated_pdf,
+        output_epub=tmp_path / "book.epub",
+        workdir=tmp_path / "work",
+        part_of_split=part_of_split,
+    )
+
+    return run(options), injected
+
+
 def test_cover_path_none_without_images(tmp_path: Path, repeated_pdf: Path) -> None:
     output = tmp_path / "book.epub"
     options = ConversionOptions(
@@ -820,9 +891,44 @@ def test_run_split_calls_run_per_part(
     ]
     assert [option.auto_cover for option in captured] == [True, False, False]
     assert all(option.split_chapters == 0 for option in captured)
+    assert all(option.part_of_split for option in captured)
     assert [report.part_index for report in reports] == [1, 2, 3]
     assert all(report.part_total == 3 for report in reports)
     assert reports[0].part_range == "chapters 1–1, pages 1–1"
+
+
+@pytest.mark.parametrize("mode", ["book", "webnovel"])
+def test_run_split_keeps_explicit_split_mode_in_parts(
+    tmp_path: Path, repeated_pdf: Path, monkeypatch: pytest.MonkeyPatch, mode: str
+) -> None:
+    captured: list[ConversionOptions] = []
+
+    def fake_run(options, *, progress=None):  # type: ignore[no-untyped-def]
+        captured.append(options)
+        return ConversionReport(
+            input_pdf=options.input_pdf,
+            output_epub=options.output_epub,
+            chapters=1,
+            elapsed_s=0.1,
+        )
+
+    monkeypatch.setattr(
+        "pdf_to_epub.core.pipeline.plan_chunks", lambda *args, **kwargs: _chunks(2)
+    )
+    monkeypatch.setattr("pdf_to_epub.core.pipeline.slice_pdf", _fake_slice)
+    monkeypatch.setattr("pdf_to_epub.core.pipeline.run", fake_run)
+    options = ConversionOptions(
+        input_pdf=repeated_pdf,
+        output_epub=tmp_path / "book.epub",
+        workdir=tmp_path / "work",
+        split_chapters=2,
+        split_mode=mode,  # type: ignore[arg-type]
+    )
+
+    run_split(options)
+
+    assert [option.split_mode for option in captured] == [mode, mode]
+    assert all(option.part_of_split for option in captured)
 
 
 def test_run_split_fails_without_force_when_the_base_exists(
@@ -961,6 +1067,67 @@ def test_run_split_with_one_chunk_calls_run_unchanged(
 
     assert len(reports) == 1
     assert captured == [options]
+
+
+def _single_chunk_case(
+    tmp_path: Path,
+    repeated_pdf: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    force: bool,
+) -> tuple[Path, list[Path]]:
+    base = tmp_path / "book.epub"
+    stale = [tmp_path / "book.part01.epub", tmp_path / "book.part02.epub"]
+    for path in stale:
+        path.write_bytes(b"old")
+
+    def fake_run(options, *, progress=None):  # type: ignore[no-untyped-def]
+        assert options.output_epub is not None
+        options.output_epub.write_bytes(b"epub")
+        return ConversionReport(
+            input_pdf=options.input_pdf,
+            output_epub=options.output_epub,
+            chapters=1,
+            elapsed_s=0.1,
+        )
+
+    monkeypatch.setattr(
+        "pdf_to_epub.core.pipeline.plan_chunks",
+        lambda *args, **kwargs: _chunks(1),
+    )
+    monkeypatch.setattr("pdf_to_epub.core.pipeline.run", fake_run)
+    options = ConversionOptions(
+        input_pdf=repeated_pdf,
+        output_epub=base,
+        workdir=tmp_path / "work",
+        force=force,
+    )
+
+    reports = run_split(options)
+
+    assert len(reports) == 1
+    assert base.read_bytes() == b"epub"
+    return base, stale
+
+
+def test_run_split_force_removes_stale_parts_when_back_to_a_single_output(
+    tmp_path: Path, repeated_pdf: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _base, stale = _single_chunk_case(
+        tmp_path, repeated_pdf, monkeypatch, force=True
+    )
+
+    assert not any(path.exists() for path in stale)
+
+
+def test_run_split_without_force_keeps_stale_parts_on_a_single_output(
+    tmp_path: Path, repeated_pdf: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _base, stale = _single_chunk_case(
+        tmp_path, repeated_pdf, monkeypatch, force=False
+    )
+
+    assert all(path.exists() for path in stale)
 
 
 def test_run_split_failure_keeps_previous_parts(
