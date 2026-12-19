@@ -380,7 +380,9 @@ Por defecto escucha en `http://127.0.0.1:8765` y escribe los EPUB en `./output`.
    hace falta.
 4. Pulsa `Convertir lote`. Los archivos pasan por `Pendiente`, `Procesando` y `Procesado`
    en verde. Si algo falla, la fila queda en `Error` con el mensaje.
-5. Al terminar, abre la carpeta de salida. La web no tiene botón de descarga.
+5. Al terminar, descarga el EPUB desde la propia fila: con una salida aparece `Descargar`
+   junto al nombre y el tamaño; si el libro salió en partes verás `N partes` y un enlace
+   `Parte i/N` por cada una. También puedes abrir la carpeta de salida.
 
 `Cancelar pendientes` aparece cuando hay trabajos en cola. `Vaciar` cancela los pendientes,
 limpia los terminados y deja la lista vacía. Si hay una conversión en curso, `Vaciar` avisa
@@ -391,9 +393,12 @@ y no borra la fila activa.
 - Sin `Sobrescribir EPUB existentes`, un `novela.epub` existente no se pisa: se crea
   `novela (1).epub`, `novela (2).epub`, etc.
 - La web también aplica el split por defecto: un libro de >100 capítulos genera
-  `partNN.epub`; el job muestra `N parts` y la primera ruta en el estado, y lista todas las
-  partes en el detalle (el JSON de `/api/jobs` incluye esa ruta y el detalle). La UI no tiene
-  selector ni descarga de partes.
+  `partNN.epub`. En un trabajo terminado, una sola salida muestra un enlace **Descargar**
+  con el nombre y el tamaño (`1,2 MB`); si hay varias partes, la fila indica `N partes` y
+  lista `Parte i/N · nombre · tamaño`, cada una con su descarga
+  (`/api/jobs/<id>/parts/<i>/download`). El detalle ya no lista rutas absolutas
+  (`N parts, X capítulos, Y imágenes`) y el JSON de `/api/jobs` expone `outputs` con
+  `name`, `part_index`, `part_total`, `size_bytes` y `download_url`.
 - Con `Conservar intermedios`, el `.docx` y el `.clean.pdf` quedan en
   `output/.intermediates/<id-del-job>/` (con prefijo `partNN-` si hay varias partes). El
   staging temporal se borra siempre.

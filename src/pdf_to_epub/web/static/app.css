@@ -359,6 +359,20 @@ tbody tr:hover { background: #f4f4f1; }
   overflow-wrap: anywhere;
 }
 
+.epub a.download { color: var(--ink); font-weight: 700; text-underline-offset: 2px; }
+.epub a.download:hover { color: var(--red); }
+
+.parts {
+  margin-top: 4px;
+  display: grid;
+  gap: 3px;
+  font: 11.5px/1.35 var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.parts a { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+.parts a:hover { color: var(--red); }
+
 .detail {
   padding-top: 16px;
   font-size: 13px;

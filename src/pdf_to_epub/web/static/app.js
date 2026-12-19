@@ -135,6 +135,61 @@
     rowsEl.appendChild(tr);
   }
 
+  function formatSize(bytes) {
+    if (bytes == null || !isFinite(bytes)) return '';
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  function sizeSuffix(output) {
+    const size = formatSize(output.size_bytes);
+    return size ? ' · ' + size : '';
+  }
+
+  function downloadLink(output, text) {
+    const link = document.createElement('a');
+    link.className = 'download';
+    link.href = output.download_url;
+    link.textContent = text;
+    if (output.name) link.setAttribute('download', output.name);
+    return link;
+  }
+
+  function appendOutputs(container, job) {
+    const outputs = Array.isArray(job.outputs) ? job.outputs : [];
+    if (outputs.length === 0) {
+      if (!job.output_name) return;
+      const epub = document.createElement('div');
+      epub.className = 'epub';
+      epub.textContent = job.output_name;
+      container.appendChild(epub);
+      return;
+    }
+    if (outputs.length === 1) {
+      const output = outputs[0];
+      const line = document.createElement('div');
+      line.className = 'epub';
+      line.appendChild(downloadLink(output, 'Descargar'));
+      line.appendChild(
+        document.createTextNode(' ' + output.name + sizeSuffix(output))
+      );
+      container.appendChild(line);
+      return;
+    }
+    const summary = document.createElement('div');
+    summary.className = 'epub';
+    summary.textContent = outputs.length + ' partes';
+    const parts = document.createElement('div');
+    parts.className = 'parts';
+    outputs.forEach(function (output) {
+      const text = 'Parte ' + output.part_index + '/' + output.part_total +
+        ' · ' + output.name + sizeSuffix(output);
+      parts.appendChild(downloadLink(output, text));
+    });
+    container.append(summary, parts);
+  }
+
   function renderServerRow(job, index) {
     const tr = document.createElement('tr');
 
@@ -147,11 +202,8 @@
     file.className = 'file';
     file.textContent = job.filename;
     fileCell.appendChild(file);
-    if (job.status === 'done' && job.output_name) {
-      const epub = document.createElement('div');
-      epub.className = 'epub';
-      epub.textContent = job.output_name;
-      fileCell.appendChild(epub);
+    if (job.status === 'done') {
+      appendOutputs(fileCell, job);
     }
 
     const detail = cell('Detalle');

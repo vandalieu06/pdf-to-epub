@@ -11,8 +11,9 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   capítulo y manteniendo juntos los capítulos que comparten página. Título `— Parte N`,
   portada automática solo en la parte 1 (`--cover` externo en todas) e intermedios en
   `workdir/partNN`. `--no-split`/`--split-chapters 0` fuerza una salida; el corpus agrega
-  `partNN.epub` como un solo libro. La web también parte por defecto y muestra `N parts` y
-  las rutas en el detalle del job (sin selector de partes en la UI).
+  `partNN.epub` como un solo libro. La web también parte por defecto y en cada trabajo
+  terminado ofrece **descarga por parte** (`Descargar` si hay una sola salida; `N partes` y
+  `Parte i/N · nombre · tamaño` si hay varias, spec 25).
 - **Corpus de regresión** (spec 15): `pdf-to-epub corpus` mide PDFs y EPUB ya generados
   (spine/nav, duplicados, imágenes, tablas, párrafos) y escribe un JSON determinista
   diffeable contra un baseline; test lento opt-in con `PDF_TO_EPUB_CORPUS=1`. Exención
@@ -23,8 +24,9 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   pipeline que la CLI.
 - **Ruta de salida editable por lote** en la web, con validación en servidor y nombres
   alternativos (`novela (1).epub`) cuando el EPUB existe y no se marca sobrescribir.
-- **Sin descarga, historial ni autenticación**: la web escucha en `127.0.0.1` y deja los
-  EPUB en la carpeta indicada.
+- **Sin historial, autenticación ni descarga combinada**: la web escucha en `127.0.0.1`
+  y deja los EPUB en la carpeta indicada; los trabajos terminados se descargan por parte
+  desde la propia fila (spec 25).
 - **Logs rotativos de la web** en `logs/web.log` (2 MB por archivo, 5 backups): arranque,
   subidas, estados de job, errores con traza y HTTP 4xx/5xx. La carpeta se versiona, los
   `.log` no.

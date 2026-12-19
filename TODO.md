@@ -16,7 +16,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   headers repetidos en tablas 1×1, `20` etiquetas de sección sin falsos positivos, `21`
   `Personajes` con su ilustración y stubs reales, `22` tablas 1×3 de texto partido, `23`
   desempate de portada por página, `24` portada renderizada para imagen p1 de baja
-  resolución.
+  resolución, `25` descarga por partes en la web.
 - Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
   NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
   Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
@@ -103,8 +103,13 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   Arco 6/9/10 siguen sin portada; Trench, World Project y Haburare intactos. Corpus baseline
   204.930 B sha `1b92335e…` (absorbe 12 DUAL, Divine y Arco 10), slow 0 diffs; 441 tests +
   1 skipped y ruff limpios.
+- Resultado 25 (descarga por partes en la web): `Job.outputs` con `download_url` por parte y
+  `GET /api/jobs/{id}/parts/{part_index}/download` (solo archivos registrados, 404 con motivo);
+  UI con `Descargar` o `N partes` + `Parte i/N`. Validado: Myst 2 partes descargadas (200,
+  `application/epub+zip`, bytes idénticos), Haburare 1 salida, traversal no sirve `secreto.epub`;
+  445 tests + 1 skipped y ruff limpios.
 - Último commit: ver `git log --oneline -5` (cada spec va en un commit).
-- Verificación: `uv run pytest` (**441 passed, 1 skipped**) y `uv run ruff check .` (limpio).
+- Verificación: `uv run pytest` (**445 passed, 1 skipped**) y `uv run ruff check .` (limpio).
 - Documentación autoritativa: `docs/arquitectura.md`, `docs/uso.md`, `docs/features.md`.
 - Portadas: desde la spec 09 la portada se elige con señales del PDF (páginas 1–3, área,
   aspecto, resolución, uniformidad, ocurrencia y texto); la 23 desempata por página más
@@ -454,7 +459,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   o fallar sin él; el corpus debe preferir `partNN` y reconocer nombres con puntos/corchetes.
   La web comparte `run_split` sin UI de selección.
 - **Pendiente**: revisión visual de las fronteras entre partes y del EPUB `--no-split`;
-  selector/descarga de partes en la web (fuera de alcance).
+  descarga de partes en la web resuelta en la spec 25.
 - **Depende de**: 13 (validación por parte) y 15 (corpus).
 
 ### 18 — Tablas envoltorio 1×1 y 1×2 (completada)
@@ -654,7 +659,38 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 - **Pendiente**: revisión visual de las portadas renderizadas de los DUAL y Divine part01.
 - **Depende de**: 09 (render de portadilla y señales) y 23 (selección vigente).
 
-## Problemas residuales por libro (estado tras 24)
+### 25 — Descarga por partes en la web
+
+- **Objetivo**: que desde la web local se vean y descarguen **cada una de las partes**
+  (`partNN`) de una conversión larga, y el EPUB único cuando no hay split, sin buscar rutas a
+  mano (la spec 17 lo dejó como pendiente).
+- **Implementación**: `web/jobs.py` añade `OutputFile(name, path, part_index, part_total,
+  size_bytes)` y `Job.outputs`, rellenado en `_execute` con cada `report.output_epub` de
+  `run_split` (una parte = 1 de 1; tamaño con `stat().st_size` si existe). `Job.public()`
+  expone `outputs` con `name`, `part_index`, `part_total`, `size_bytes` y
+  `download_url=/api/jobs/{id}/parts/{part_index}/download`; `output_name`/`output_path` siguen
+  siendo la primera parte y `_format_reports` multiparte ya no lista rutas
+  (`N parts, X capítulos, Y imágenes`). `web/routes.py` añade
+  `GET /api/jobs/{job_id}/parts/{part_index}/download` → `FileResponse` con
+  `application/epub+zip`; 404 con `_reject` si el job no existe, no está `done` o no hay esa
+  parte. La UI (`app.js`/`app.css`) pinta `Descargar` + nombre + tamaño con una salida, y
+  `N partes` + enlaces `Parte i/N · name · tamaño` en `<div class="parts">` con varias.
+- **Aprendizaje**: `Job.outputs` es la **lista blanca** de archivos servibles; la ruta indexa
+  por `part_index` (entero) y nunca por un nombre o ruta del request, así no hay path
+  traversal. Se descarga una parte por petición (sin ZIP combinado): las partes son EPUB
+  independientes y el navegador ya gestiona `attachment`. Si `outputs` no llega (job de
+  servidor antiguo), la fila cae al texto `output_name`.
+- **Resultado (run-01)**: `uv run pytest` 445 passed + 1 skipped; ruff limpio; 23 tests web.
+  Prueba real por API con TestClient (21/21 checks): **Myst → 2 partes** (part01 839.784 B,
+  part02 8.303 B), descarga de cada una 200 con `application/epub+zip`, attachment, nombre
+  `…part01/02.epub`, bytes = disco y ZIP con `mimetype`; **Haburare → 1 salida** descargable;
+  404 con motivo para job desconocido, en curso, parte inexistente y 3 variantes de traversal
+  (un `secreto.epub` en `output_dir` no se sirve); `app.js` usa `download_url` y cae a
+  `output_name` sin `outputs`. `detail` multiparte = `2 parts, 102 capítulos, 1 imagen`.
+- **Pendiente**: revisión en navegador real de los enlaces (el usuario).
+- **Depende de**: 17 (salida por partes y `run_split`).
+
+## Problemas residuales por libro (estado tras 25)
 
 | Libro | Estado | Pendiente |
 |---|---|---|

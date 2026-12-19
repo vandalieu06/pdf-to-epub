@@ -64,6 +64,20 @@ def test_job_lifecycle(tmp_path, monkeypatch) -> None:
             assert current.output_path.read_bytes() == b"epub"
             assert current.detail.startswith("2 capítulos")
             assert not current.source.parent.exists()
+            assert [
+                (output.name, output.part_index, output.part_total, output.size_bytes)
+                for output in current.outputs
+            ] == [("libro.epub", 1, 1, 4)]
+            public = current.public()
+            assert public["outputs"] == [
+                {
+                    "name": "libro.epub",
+                    "part_index": 1,
+                    "part_total": 1,
+                    "size_bytes": 4,
+                    "download_url": f"/api/jobs/{job.id}/parts/1/download",
+                }
+            ]
         finally:
             await manager.stop()
 
@@ -106,15 +120,36 @@ def test_job_uses_run_split_and_exposes_parts(tmp_path, monkeypatch) -> None:
             assert not hasattr(jobs_module, "run")
             assert current.output_path == tmp_path / "out" / "libro.part01.epub"
             assert current.output_name == "libro.part01.epub"
-            assert "2 parts" in current.detail
-            assert "libro.part01.epub" in current.detail
-            assert "libro.part02.epub" in current.detail
+            assert current.detail.startswith("2 parts")
+            assert "libro.part01.epub" not in current.detail
+            assert str(tmp_path) not in current.detail
             assert not (tmp_path / "out" / "libro.epub").exists()
             assert (tmp_path / "out" / "libro.part01.epub").exists()
             assert (tmp_path / "out" / "libro.part02.epub").exists()
+            assert [
+                (output.name, output.part_index, output.part_total, output.size_bytes)
+                for output in current.outputs
+            ] == [
+                ("libro.part01.epub", 1, 2, len(b"part1")),
+                ("libro.part02.epub", 2, 2, len(b"part2")),
+            ]
             snapshot = manager.snapshot()[0]
             assert "2 parts" in str(snapshot["detail"])
             assert str(snapshot["output_path"]).endswith("libro.part01.epub")
+            outputs = snapshot["outputs"]
+            assert [output["part_index"] for output in outputs] == [1, 2]
+            assert [output["name"] for output in outputs] == [
+                "libro.part01.epub",
+                "libro.part02.epub",
+            ]
+            assert [output["size_bytes"] for output in outputs] == [5, 5]
+            assert outputs[0]["download_url"] == (
+                f"/api/jobs/{current.id}/parts/1/download"
+            )
+            assert outputs[1]["download_url"] == (
+                f"/api/jobs/{current.id}/parts/2/download"
+            )
+            assert all(output["part_total"] == 2 for output in outputs)
         finally:
             await manager.stop()
 
@@ -142,6 +177,8 @@ def test_error_removes_reserved_output(tmp_path, monkeypatch) -> None:
             assert "pdf roto" in (current.error or "")
             assert current.output_path is not None
             assert not current.output_path.exists()
+            assert current.outputs == []
+            assert current.public()["outputs"] == []
             assert not current.source.parent.exists()
         finally:
             await manager.stop()

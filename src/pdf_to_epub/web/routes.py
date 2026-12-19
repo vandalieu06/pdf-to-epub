@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse
 
 from .jobs import EmptyUpload, JobManager, UploadSettings, UploadTooLarge
 
@@ -129,6 +130,31 @@ def build_router() -> APIRouter:
     @router.post("/jobs/cancel-pending")
     async def cancel_pending(request: Request) -> dict[str, int]:
         return {"cancelled": _manager(request).cancel_pending()}
+
+    @router.get("/jobs/{job_id}/parts/{part_index}/download")
+    async def download_part(
+        request: Request, job_id: str, part_index: int
+    ) -> FileResponse:
+        manager = _manager(request)
+        job = manager.jobs.get(job_id)
+        if job is None:
+            raise _reject(404, f"no existe el trabajo {job_id}")
+        if job.status != "done":
+            raise _reject(404, f"el trabajo {job_id} no ha terminado")
+        output = next(
+            (item for item in job.outputs if item.part_index == part_index),
+            None,
+        )
+        if output is None:
+            raise _reject(404, f"el trabajo {job_id} no tiene la parte {part_index}")
+        path = Path(output.path)
+        if not path.is_file():
+            raise _reject(404, f"no se encontró el archivo de la parte {part_index}")
+        return FileResponse(
+            path,
+            media_type="application/epub+zip",
+            filename=output.name,
+        )
 
     @router.post("/jobs/clear")
     async def clear_jobs(request: Request) -> dict[str, int]:

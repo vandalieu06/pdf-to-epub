@@ -535,15 +535,21 @@ web/
   `web` instala FastAPI, Uvicorn y `python-multipart`; la CLI no los importa.
 - **`jobs.py`**: `JobManager` con una cola FIFO y un worker por defecto. Cada job se ejecuta
   con `asyncio.to_thread(run, options)` para no bloquear el event loop. Estados:
-  `pending`, `processing`, `done`, `error`, `cancelled`.
+  `pending`, `processing`, `done`, `error`, `cancelled`. `Job.outputs` guarda un `OutputFile`
+  por EPUB generado (`name`, `path`, `part_index`, `part_total`, `size_bytes`); una parte
+  única cuenta como 1 de 1 y `output_name`/`output_path` siguen apuntando a la primera.
 - **Salida**: al encolar se reserva el nombre (`touch` exclusivo) para que dos workers no
   elijan el mismo EPUB. `run()` recibe `force=True` y reemplaza el hueco de forma atómica.
   Sin `overwrite` se prueban `nombre.epub`, `nombre (1).epub`, etc. El staging vive en
   `output/.staging/<jobid>/` y se borra siempre. Con `keep_intermediate`, el `.docx` y el
   `.clean.pdf` se mueven a `output/.intermediates/<jobid>/`.
 - **`routes.py`**: `GET /api/config`, `POST /api/upload`, `GET /api/jobs`,
-  `POST /api/jobs/cancel-pending` y `POST /api/jobs/clear`. El upload valida extensión,
-  tamaño, modo de capítulos, calidad y carpeta de salida.
+  `POST /api/jobs/cancel-pending`, `POST /api/jobs/clear` y
+  `GET /api/jobs/{job_id}/parts/{part_index}/download`. El upload valida extensión,
+  tamaño, modo de capítulos, calidad y carpeta de salida. La descarga solo sirve el
+  `path` de un `OutputFile` registrado en el job `done` (nunca una ruta del request; 404
+  con `_reject` si el job no existe, no ha terminado o no tiene esa parte) y responde
+  `FileResponse(..., media_type="application/epub+zip", filename=name)`.
 - **UI**: el HTML/CSS/JS parte del prototipo `prototypes/web-demos/dir-1-tankobon.html`.
   Hace polling ligero de `/api/jobs` mientras hay trabajos activos y no usa WebSocket ni
   barra de progreso. La ruta de salida se muestra completa y se puede editar por lote.
@@ -552,8 +558,9 @@ web/
   no escribe archivos para no ensuciar los tests. Un middleware registra los 4xx/5xx y las
   excepciones, y `jobs.py` registra el ciclo de cada trabajo. Los `.log` están ignorados;
   `logs/README.md` explica dónde mirar.
-- **Alcance**: sin descarga, historial, autenticación ni persistencia. Los jobs viven en
-  memoria; al reiniciar se pierde la lista, pero los EPUB siguen en disco.
+- **Alcance**: sin historial, autenticación, descarga combinada en ZIP ni persistencia. Los
+  jobs viven en memoria; al reiniciar se pierde la lista, pero los EPUB siguen en disco. Los
+  jobs `done` sí ofrecen descarga por parte (spec 25).
 - **Arquitectura**: `core/` no importa FastAPI, Starlette ni Uvicorn. El test
   `tests/test_architecture.py` lo verifica.
 
@@ -627,9 +634,10 @@ parte es el pipeline normal sobre una rebanada del PDF.
   se mide como siempre. Así Divine/Myst siguen en el slow test sin `missing`/`extra` falsos.
 - La validación de la spec 13 corre **por parte** con su propio outline; el plan garantiza
   que el rango de capítulos es contiguo y completo. La web llama también a `run_split` con
-  `split_chapters=100` y `auto_cover`; el job guarda la primera ruta en `output_path` y
-  lista todas las partes en el detalle (`N parts · … · rutas`). El JSON de `/api/jobs`
-  expone esa primera ruta y el detalle; la UI sigue sin selector ni descarga de partes.
+  `split_chapters=100` y `auto_cover`; el job guarda la primera ruta en `output_path`, registra
+  cada parte en `outputs` y el detalle multiparte resume `N parts, X capítulos, Y imágenes`
+  (sin rutas). El JSON de `/api/jobs` expone `outputs` con `download_url`, y la UI ofrece
+  descarga por parte (spec 25).
 
 ## Decisiones
 

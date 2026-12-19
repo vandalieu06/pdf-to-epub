@@ -48,6 +48,17 @@ class UploadSettings:
 
 
 @dataclass(slots=True)
+class OutputFile:
+    """One downloadable EPUB of a finished job: the single file or one part."""
+
+    name: str
+    path: str
+    part_index: int
+    part_total: int
+    size_bytes: int | None = None
+
+
+@dataclass(slots=True)
 class Job:
     """A single PDF conversion tracked by the web UI."""
 
@@ -59,6 +70,7 @@ class Job:
     output_name: str | None = None
     output_path: Path | None = None
     output_created: bool = False
+    outputs: list[OutputFile] = field(default_factory=list)
     detail: str = ""
     error: str | None = None
     created_at: float = field(default_factory=time.time)
@@ -88,6 +100,18 @@ class Job:
             "detail": detail,
             "output_name": self.output_name,
             "output_path": str(self.output_path) if self.output_path else None,
+            "outputs": [
+                {
+                    "name": output.name,
+                    "part_index": output.part_index,
+                    "part_total": output.part_total,
+                    "size_bytes": output.size_bytes,
+                    "download_url": (
+                        f"/api/jobs/{self.id}/parts/{output.part_index}/download"
+                    ),
+                }
+                for output in self.outputs
+            ],
             "error": self.error,
             "elapsed_s": round(elapsed, 1) if elapsed is not None else None,
         }
@@ -323,6 +347,11 @@ class JobManager:
             job.output_path = first.output_epub
             if first.output_epub is not None:
                 job.output_name = first.output_epub.name
+            job.outputs = [
+                self._output_file(report)
+                for report in reports
+                if report.output_epub is not None
+            ]
             job.detail = self._format_reports(reports)
             self._keep_intermediates(job, reports)
             logger.info(
@@ -349,10 +378,26 @@ class JobManager:
                 self._discard_output(job)
             shutil.rmtree(job.source.parent, ignore_errors=True)
 
+    @staticmethod
+    def _output_file(report: ConversionReport) -> OutputFile:
+        """Describe one finished EPUB; a single-part run counts as 1 of 1."""
+        path = report.output_epub
+        assert path is not None
+        try:
+            size_bytes: int | None = path.stat().st_size
+        except OSError:
+            size_bytes = None
+        return OutputFile(
+            name=path.name,
+            path=str(path),
+            part_index=report.part_index or 1,
+            part_total=report.part_total or 1,
+            size_bytes=size_bytes,
+        )
+
     def _format_reports(self, reports: list[ConversionReport]) -> str:
         if len(reports) == 1:
             return self._format_report(reports[0])
-        paths = " · ".join(str(report.output_epub) for report in reports)
         parts = [
             f"{len(reports)} parts",
             self._count(
@@ -365,7 +410,6 @@ class JobManager:
                 "imagen",
                 "imágenes",
             ),
-            paths,
         ]
         return ", ".join(parts)
 
