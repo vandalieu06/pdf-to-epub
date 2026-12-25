@@ -197,3 +197,13 @@ Verificación completa (tester, tras aprobación):
 
 Doble clic en `build/macos/PDF a EPUB.app`, elegir `data/pdfs/test-books/…` (Arco 2 o Myst),
 pulsar convertir y abrir el EPUB resultante desde la carpeta de salida (Finder).
+
+## Correcciones posteriores (2026-12-25)
+
+- Modo oscuro (enmienda): colores con tokens del tema; antes las tarjetas fijas claras y los
+  textos se volvían ilegibles.
+- Botón Convertir (prueba manual): faltaba `convert_btn.on_click = convert`; el PDF quedaba «En
+  cola» y no pasaba a «Procesando». Añadido y recompilado; el resto de botones ya estaba
+  conectado. Los tests de `app_logic` no cubren el cableado de la UI (pendiente prueba de
+  integración).
+- El nombre `PDF a EPUB` de arriba quedó renombrado a `EPUB-chan` en la spec 28.

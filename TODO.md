@@ -770,6 +770,9 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   visual/conversión en la UI: pendiente del usuario.
 - **Pendiente**: prueba manual del usuario en su Mac; Android (spec futura), firma Developer
   ID/notarización, cancelar conversión, persistencia de ajustes y opciones avanzadas.
+- **Corrección (2026-12-25)**: faltaba `convert_btn.on_click = convert` en `main.py` (Convertir
+  no hacía nada); añadido y `.app`/`.dmg` recompilados. `tests` no cubría el cableado de botones:
+  conviene una prueba de integración de la UI en el futuro.
 - **Depende de**: 17/26 (troceo y `run_split`).
 
 ### 28 — Marca EPUB-chan e icono de libro mágico

@@ -256,6 +256,7 @@ def main(page: ft.Page) -> None:
 
     pick_btn.on_click = pick_files
     dir_btn.on_click = choose_dir
+    convert_btn.on_click = convert
 
     header = ft.Column(spacing=2, controls=[title, subtitle])
     buttons_row = ft.Row(spacing=10, wrap=True, controls=[pick_btn, dir_btn, convert_btn])
