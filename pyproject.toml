@@ -43,7 +43,7 @@ packages = ["src/pdf_to_epub"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-extend-exclude = ["specs", ".agents", "apps/flet/.venv", "apps/flet/build"]
+extend-exclude = ["specs", ".agents", "apps/epub_chan/.venv", "apps/epub_chan/build"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
@@ -54,7 +54,7 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src", "apps/flet/src"]
+pythonpath = ["src", "apps/epub_chan/src"]
 addopts = "-q"
 markers = [
     "slow: measures the local PDF/EPUB corpus (opt-in with PDF_TO_EPUB_CORPUS=1)",

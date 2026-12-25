@@ -18,7 +18,8 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   desempate de portada por página, `24` portada renderizada para imagen p1 de baja
   resolución, `25` descarga por partes en la web, `26` troceo con margen y capítulos
   detectados en partes cortas, `27` app Flet de escritorio macOS arm64, `28` marca EPUB-chan
-  e icono de libro mágico, `29` PyMuPDF fijado a la rama 1.x.
+  e icono de libro mágico, `29` PyMuPDF fijado a la rama 1.x, `30` carpeta `apps/epub_chan` e
+  icono a mayor escala.
 - Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
   NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
   Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
@@ -115,11 +116,15 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   un solo EPUB (C99/C100/C200 con `<h1>` y nav; 0 `.partNN` obsoletos), Divine sigue 4×100.
   Parte corta con `--split-chapters 2` conserva `<h1>`/nav; corpus 27 libros/69 campos, 0
   invariantes; baseline 204.842 B sha `c6685fc1…`, slow 0 diffs; 455 tests + 1 skipped y ruff.
-- Resultado 27 (app Flet macOS arm64): `apps/flet` reutiliza `core.pipeline.run_split`;
+- Resultado 27 (app Flet macOS arm64): `apps/epub_chan` reutiliza `core.pipeline.run_split`;
   `flet build macos --python-version 3.13 --arch arm64 --yes` exit 0 → `.app` (456 MB, firma
   ad-hoc, módulos Python nativos arm64, Python 3.13, `pdf_to_epub`/`pymupdf`/`pdf2docx`
   embebidos) y `make_dmg.sh` → `.dmg` (237 MB); arranque de humo OK; 461 tests + 1 skipped y
   ruff limpios. Colores de la UI con tokens de tema (modo oscuro/claro legibles).
+- Resultado 30 (apps/epub_chan e icono grande): app movida a `apps/epub_chan` (rutas activas
+  actualizadas); icono B/N escalado ×1,27 (arte 888×965 sobre 1024, 87 %×94 %), `icon.png`
+  regenerado; probado con `flet run`; release `.app`/`.dmg` pendiente de que el usuario lo
+  pida.
 - Resultado 29 (PyMuPDF `<2`): CLI y app con **pymupdf 1.28.2** (sin `onnxruntime`,
   `pymupdf-layout`, `pymupdf4llm` ni `networkx`); `EPUB-chan.app` baja a **304 MB** (antes 456) y
   el `.dmg` a **142 MB** (antes 227); 461 tests + 1 skipped y ruff limpios.
@@ -748,7 +753,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 
 - **Objetivo**: app nativa `.app`/`.dmg` para macOS arm64 que reutiliza `core.pipeline.run_split`
   sin servidor, para uso personal.
-- **Implementación**: `apps/flet/` (proyecto Flet 1.2.0, `requires-python >=3.12,<3.14` → 3.13,
+- **Implementación**: `apps/epub_chan/` (proyecto Flet 1.2.0, `requires-python >=3.12,<3.14` → 3.13,
   `[tool.flet]` con `product="PDF a EPUB"`, `org="dev.pdf2epub"`, `dev_packages` →
   `pdf-to-epub = "../.."`, `[tool.flet.macos] target_arch="arm64"`, `[tool.uv.sources]` local
   para desarrollo). `src/app_logic.py` (sin Flet): `UiSettings`, `build_options` (`force=True`,
@@ -757,9 +762,9 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   salida `~/Documents/PDF-to-EPUB` cambiable, opciones modo/split/calidad/portada/estricto,
   cola secuencial en `asyncio.to_thread(run_split, progress=…)` con `call_soon_threadsafe` para
   la UI, «Mostrar en Finder» con `open -R`, errores por fila). `make_dmg.sh` con `hdiutil`;
-  `README.md`; `tests/test_app_logic.py`; `pythonpath` de pytest con `apps/flet/src`; ruff
+  `README.md`; `tests/test_app_logic.py`; `pythonpath` de pytest con `apps/epub_chan/src`; ruff
   excluye `.venv`/`build` de la app.
-- **Aprendizaje**: `uvx flet` no trae `flet_cli`; se usa el `flet` del venv de `apps/flet`
+- **Aprendizaje**: `uvx flet` no trae `flet_cli`; se usa el `flet` del venv de `apps/epub_chan`
   (`flet-cli` en dev deps). `flet build` pide Flutter 3.50.4 (el del sistema con fvm era 3.47.7)
   y sin TTY hay que pasar `--yes` para que lo descargue. `--arch arm64` deja los módulos Python
   nativos solo `arm64`, pero el runner Flutter queda universal (`x86_64 arm64`); la app es
@@ -781,11 +786,25 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   `--no-compile-packages` y se verificó `cv2/config.py` dentro del `.app`.
 - **Depende de**: 17/26 (troceo y `run_split`).
 
+### 30 — Carpeta apps/epub_chan e icono a mayor escala
+
+- **Objetivo**: nombre de carpeta = producto y icono que llene el tile del Dock.
+- **Implementación**: `apps/flet` → `apps/epub_chan` (`.venv`/`build` se regeneran);
+  `pyproject.toml` raíz (`extend-exclude`, `pythonpath`), docs, README, `make_dmg.sh` y TODO
+  con la ruta nueva; `icon.svg` con el arte escalado ×1,27 (bbox 888×965+68+38 sobre 1024) y
+  `icon.png` regenerado; `icon_background = "#ffffff"` explícito.
+- **Aprendizaje**: Flet añade su propio margen de tile al icono; el arte debe llenar ~90 % del
+  lienzo. El renombrado no cambia `dev_packages = { "pdf-to-epub" = "../.." }`.
+- **Resultado**: `uv run flet run` arranca; 461 tests + 1 skipped y ruff limpios. Release
+  `.app`/`.dmg` no regenerado (se hará cuando el usuario lo pida).
+- **Pendiente**: prueba visual del icono en el próximo release; funcionalidad futura de
+  arrastrar y soltar libros (drag & drop).
+
 ### 29 — Fijar PyMuPDF < 2 en CLI y app
 
 - **Objetivo**: evitar PyMuPDF 2.x en la app (arrastraba `onnxruntime`, `pymupdf-layout`,
   `pymupdf4llm`, `networkx` sin usarlos) y alinear app y CLI en 1.28.2.
-- **Implementación**: `pymupdf>=1.26.7,<2` en `pyproject.toml` raíz y `apps/flet/pyproject.toml`;
+- **Implementación**: `pymupdf>=1.26.7,<2` en `pyproject.toml` raíz y `apps/epub_chan/pyproject.toml`;
   `uv lock` en ambos; rebuild de la app con `--no-compile-packages`.
 - **Aprendizaje**: `uv sync` en raíz sin `--extra web` desinstala fastapi/uvicorn (tests web
   fallan); hay que usar `uv sync --extra web`. El límite `<2` en la app es necesario porque
@@ -798,7 +817,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 ### 28 — Marca EPUB-chan e icono de libro mágico
 
 - **Objetivo**: renombrar la app a **EPUB-chan** e icono propio de libro mágico B/N.
-- **Implementación**: `apps/flet/pyproject.toml` `name = "epub-chan"`, `product = "EPUB-chan"`;
+- **Implementación**: `apps/epub_chan/pyproject.toml` `name = "epub-chan"`, `product = "EPUB-chan"`;
   `main.py` ventana/cabecera `EPUB-chan`; `src/assets/icon.svg` (libro abierto + 3 destellos,
   sin fondo) y `icon.png` 1024×1024 RGBA con `rsvg-convert`; `make_dmg.sh` y docs con el
   nombre nuevo.
@@ -811,7 +830,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   arranque de humo OK; 461 tests + 1 skipped y ruff limpios.
 - **Pendiente**: prueba visual del usuario con el icono y nombre nuevos.
 
-## Problemas residuales por libro (estado tras 29)
+## Problemas residuales por libro (estado tras 30)
 
 | Libro | Estado | Pendiente |
 |---|---|---|

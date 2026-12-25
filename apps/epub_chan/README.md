@@ -7,7 +7,7 @@ red. Icono: libro mágico en blanco y negro (`src/assets/icon.svg`, `icon.png` 1
 ## Desarrollo
 
 ```bash
-cd apps/flet
+cd apps/epub_chan
 uv sync
 uv run flet run
 ```
@@ -25,7 +25,7 @@ La dependencia `pdf-to-epub` apunta al repositorio (`../..`) tanto en desarrollo
 ## Build para macOS (arm64)
 
 ```bash
-cd apps/flet
+cd apps/epub_chan
 uv run flet build macos --python-version 3.13 --arch arm64
 ```
 
@@ -46,10 +46,10 @@ la arquitectura y la versión de Python también de `pyproject.toml` (`target_ar
 ## DMG
 
 ```bash
-apps/flet/make_dmg.sh
+apps/epub_chan/make_dmg.sh
 ```
 
-Crea `apps/flet/build/macos/EPUB-chan.dmg` a partir del `.app`.
+Crea `apps/epub_chan/build/macos/EPUB-chan.dmg` a partir del `.app`.
 
 > Distribuir el `.app` a otros Macs exigiría firmarlo con Developer ID y notarizarlo
 > (fuera del alcance de la spec 27).

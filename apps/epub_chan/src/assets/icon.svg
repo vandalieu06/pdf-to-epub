@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>EPUB-chan</title>
+  <g transform="translate(512 512) scale(1.27) translate(-512 -469)">
+    <g fill="#000000">
+      <path d="M512 96 L566 232 L702 286 L566 340 L512 476 L458 340 L322 286 L458 232 Z"/>
+      <path d="M772 150 L794 204 L848 226 L794 248 L772 302 L750 248 L696 226 L750 204 Z"/>
+      <path d="M252 220 L268 258 L306 274 L268 290 L252 328 L236 290 L198 274 L236 258 Z"/>
+    </g>
+    <g stroke="#000000" stroke-width="26" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M512 520 C440 468 330 454 220 470 L220 792 C330 776 440 790 512 842 Z" fill="#ffffff"/>
+      <path d="M512 520 C584 468 694 454 804 470 L804 792 C694 776 584 790 512 842 Z" fill="#ffffff"/>
+      <path d="M220 470 L176 504 L176 834 L220 800 Z" fill="#000000"/>
+      <path d="M804 470 L848 504 L848 834 L804 800 Z" fill="#000000"/>
+      <path d="M512 520 L512 842" fill="none"/>
+      <path d="M292 572 C360 562 420 572 470 598" fill="none" stroke-width="19"/>
+      <path d="M292 656 C360 646 420 656 470 682" fill="none" stroke-width="19"/>
+      <path d="M554 598 C604 572 664 562 732 572" fill="none" stroke-width="19"/>
+      <path d="M554 682 C604 656 664 646 732 656" fill="none" stroke-width="19"/>
+    </g>
+  </g>
+</svg>

@@ -567,7 +567,7 @@ web/
 ## App de escritorio EPUB-chan (specs 0.3.0/27 y 28)
 
 ```
-apps/flet/
+apps/epub_chan/
   pyproject.toml   proyecto Flet; pdf-to-epub local vía uv.sources / dev_packages
   src/main.py      UI Flet de una página (cola secuencial sobre run_split)
   src/app_logic.py helpers puros (sin Flet): UiSettings, build_options, job_outputs,
@@ -579,7 +579,7 @@ apps/flet/
 - `main.py` llama a `run_split` en `asyncio.to_thread`; el callback `progress` del pipeline se
   traduce a la fila del job con `loop.call_soon_threadsafe`.
 - `app_logic.py` concentra la traducción UI → `ConversionOptions` y se testea en
-  `tests/test_app_logic.py` (el `pythonpath` de pytest incluye `apps/flet/src`).
+  `tests/test_app_logic.py` (el `pythonpath` de pytest incluye `apps/epub_chan/src`).
 - Build: `flet build macos --python-version 3.13 --arch arm64` (solo Apple Silicon); el
   paquete local se resuelve con `[tool.flet].dev_packages`. Flet no es dependencia del
   proyecto Python principal: `core/` no importa Flet. PyMuPDF se fija a `>=1.26.7,<2` en la

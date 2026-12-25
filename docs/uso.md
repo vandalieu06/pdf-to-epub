@@ -444,11 +444,11 @@ La app Flet **EPUB-chan** empaqueta el mismo pipeline en un `.app` local para ma
 Silicon):
 
 ```bash
-cd apps/flet
+cd apps/epub_chan
 uv sync
 uv run flet run                 # desarrollo
 uv run flet build macos --python-version 3.13 --arch arm64
-apps/flet/make_dmg.sh           # crea apps/flet/build/macos/EPUB-chan.dmg
+apps/epub_chan/make_dmg.sh           # crea apps/epub_chan/build/macos/EPUB-chan.dmg
 ```
 
 - Elige uno o varios PDFs, la carpeta de salida (por defecto `~/Documents/PDF-to-EPUB`) y,
@@ -458,7 +458,7 @@ apps/flet/make_dmg.sh           # crea apps/flet/build/macos/EPUB-chan.dmg
   (`base.epub` o `base.partNN.epub`) con «Mostrar en Finder» y un resumen (capítulos,
   imágenes, partes, validación). Los errores se muestran en la fila y la cola continúa.
 - El `.app` queda firmado ad-hoc (válido para este Mac); no abre puertos ni usa red.
-- Detalle de build y DMG en `apps/flet/README.md`.
+- Detalle de build y DMG en `apps/epub_chan/README.md`.
 
 ## Códigos de salida
 
