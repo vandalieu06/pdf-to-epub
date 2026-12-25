@@ -34,6 +34,10 @@ la arquitectura y la versión de Python también de `pyproject.toml` (`target_ar
 `requires-python = ">=3.12,<3.14"`). El icono sale de `src/assets/icon.png` (1024×1024 RGBA);
 `icon.svg` es la fuente editable.
 
+> **PyMuPDF**: dependencia fijada a `<2` (`pymupdf>=1.26.7,<2`, misma versión que la CLI:
+> 1.28.2). Las 2.x arrastraban `onnxruntime`, `pymupdf-layout`, `pymupdf4llm` y `networkx`
+> que no usamos; con el pin el `.app` baja de 456 a 304 MB y el `.dmg` de 227 a ~142 MB.
+
 > **Importante**: el build lleva `--no-compile-packages` (`[tool.flet.compile] packages =
 > false`). Con el `.pyc` de paquetes (valor por defecto), OpenCV (`cv2`, usado por `pdf2docx`)
 > falla al importar porque su loader lee `cv2/config.py` del disco; sin compilar paquetes el

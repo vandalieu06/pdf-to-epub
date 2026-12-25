@@ -582,7 +582,11 @@ apps/flet/
   `tests/test_app_logic.py` (el `pythonpath` de pytest incluye `apps/flet/src`).
 - Build: `flet build macos --python-version 3.13 --arch arm64` (solo Apple Silicon); el
   paquete local se resuelve con `[tool.flet].dev_packages`. Flet no es dependencia del
-  proyecto Python principal: `core/` no importa Flet.
+  proyecto Python principal: `core/` no importa Flet. PyMuPDF se fija a `>=1.26.7,<2` en la
+  CLI y en la app (spec 29) para evitar los extras de 2.x (`onnxruntime`, `pymupdf-layout`,
+  `pymupdf4llm`, `networkx`); el `.app` queda en ~304 MB y el `.dmg` en ~142 MB. El build usa
+  `--no-compile-packages` (`[tool.flet.compile] packages = false`) porque el loader de OpenCV
+  (`cv2`, usado por `pdf2docx`) lee `cv2/config.py` del disco.
 
 ## Métricas de corpus (spec 0.3.0/15)
 

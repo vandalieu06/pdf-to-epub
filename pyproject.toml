@@ -5,7 +5,7 @@ description = "Convert light-novel PDFs to EPUB via an editable DOCX intermediat
 readme = "README.md"
 requires-python = ">=3.12,<3.15"
 dependencies = [
-    "pymupdf>=1.26.7",
+    "pymupdf>=1.26.7,<2",
     "pdf2docx>=0.5.13",
     "python-docx>=1.1.0",
     "ebooklib>=0.18",

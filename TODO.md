@@ -18,7 +18,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   desempate de portada por página, `24` portada renderizada para imagen p1 de baja
   resolución, `25` descarga por partes en la web, `26` troceo con margen y capítulos
   detectados en partes cortas, `27` app Flet de escritorio macOS arm64, `28` marca EPUB-chan
-  e icono de libro mágico.
+  e icono de libro mágico, `29` PyMuPDF fijado a la rama 1.x.
 - Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
   NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
   Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
@@ -120,6 +120,9 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   ad-hoc, módulos Python nativos arm64, Python 3.13, `pdf_to_epub`/`pymupdf`/`pdf2docx`
   embebidos) y `make_dmg.sh` → `.dmg` (237 MB); arranque de humo OK; 461 tests + 1 skipped y
   ruff limpios. Colores de la UI con tokens de tema (modo oscuro/claro legibles).
+- Resultado 29 (PyMuPDF `<2`): CLI y app con **pymupdf 1.28.2** (sin `onnxruntime`,
+  `pymupdf-layout`, `pymupdf4llm` ni `networkx`); `EPUB-chan.app` baja a **304 MB** (antes 456) y
+  el `.dmg` a **142 MB** (antes 227); 461 tests + 1 skipped y ruff limpios.
 - Resultado 28 (EPUB-chan): app renombrada a `EPUB-chan` (`epub-chan`, bundle id
   `dev.pdf2epub.epub-chan`) con icono propio de libro mágico B/N (`icon.svg` →
   `icon.png` 1024×1024 RGBA) y `EPUB-chan.app`/`EPUB-chan.dmg`; 461 tests + 1 skipped y ruff
@@ -778,6 +781,20 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   `--no-compile-packages` y se verificó `cv2/config.py` dentro del `.app`.
 - **Depende de**: 17/26 (troceo y `run_split`).
 
+### 29 — Fijar PyMuPDF < 2 en CLI y app
+
+- **Objetivo**: evitar PyMuPDF 2.x en la app (arrastraba `onnxruntime`, `pymupdf-layout`,
+  `pymupdf4llm`, `networkx` sin usarlos) y alinear app y CLI en 1.28.2.
+- **Implementación**: `pymupdf>=1.26.7,<2` en `pyproject.toml` raíz y `apps/flet/pyproject.toml`;
+  `uv lock` en ambos; rebuild de la app con `--no-compile-packages`.
+- **Aprendizaje**: `uv sync` en raíz sin `--extra web` desinstala fastapi/uvicorn (tests web
+  fallan); hay que usar `uv sync --extra web`. El límite `<2` en la app es necesario porque
+  Flet resuelve las dependencias por su cuenta al empaquetar.
+- **Resultado**: `.app` 304 MB (antes 456), `.dmg` 142 MB (antes 227); `pymupdf 1.28.2` en
+  bundle y venv; `cv2/config.py` sigue presente; 461 tests + 1 skipped, ruff limpio; app
+  relanzada para prueba del usuario.
+- **Pendiente**: confirmar conversión real desde la UI tras el cambio de versión.
+
 ### 28 — Marca EPUB-chan e icono de libro mágico
 
 - **Objetivo**: renombrar la app a **EPUB-chan** e icono propio de libro mágico B/N.
@@ -794,7 +811,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   arranque de humo OK; 461 tests + 1 skipped y ruff limpios.
 - **Pendiente**: prueba visual del usuario con el icono y nombre nuevos.
 
-## Problemas residuales por libro (estado tras 28)
+## Problemas residuales por libro (estado tras 29)
 
 | Libro | Estado | Pendiente |
 |---|---|---|
