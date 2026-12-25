@@ -564,6 +564,25 @@ web/
 - **Arquitectura**: `core/` no importa FastAPI, Starlette ni Uvicorn. El test
   `tests/test_architecture.py` lo verifica.
 
+## App de escritorio Flet (spec 0.3.0/27)
+
+```
+apps/flet/
+  pyproject.toml   proyecto Flet; pdf-to-epub local vía uv.sources / dev_packages
+  src/main.py      UI Flet de una página (cola secuencial sobre run_split)
+  src/app_logic.py helpers puros (sin Flet): UiSettings, build_options, job_outputs,
+                   job_summary, format_elapsed, parse_int
+  make_dmg.sh      .dmg con hdiutil desde build/macos/PDF a EPUB.app
+```
+
+- `main.py` llama a `run_split` en `asyncio.to_thread`; el callback `progress` del pipeline se
+  traduce a la fila del job con `loop.call_soon_threadsafe`.
+- `app_logic.py` concentra la traducción UI → `ConversionOptions` y se testea en
+  `tests/test_app_logic.py` (el `pythonpath` de pytest incluye `apps/flet/src`).
+- Build: `flet build macos --python-version 3.13 --arch arm64` (solo Apple Silicon); el
+  paquete local se resuelve con `[tool.flet].dev_packages`. Flet no es dependencia del
+  proyecto Python principal: `core/` no importa Flet.
+
 ## Métricas de corpus (spec 0.3.0/15)
 
 `core/metrics.py` mide la estructura de un EPUB y de su PDF sin convertir nada:

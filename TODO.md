@@ -17,7 +17,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   `Personajes` con su ilustración y stubs reales, `22` tablas 1×3 de texto partido, `23`
   desempate de portada por página, `24` portada renderizada para imagen p1 de baja
   resolución, `25` descarga por partes en la web, `26` troceo con margen y capítulos
-  detectados en partes cortas.
+  detectados en partes cortas, `27` app Flet de escritorio macOS arm64.
 - Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
   NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
   Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
@@ -114,8 +114,13 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   un solo EPUB (C99/C100/C200 con `<h1>` y nav; 0 `.partNN` obsoletos), Divine sigue 4×100.
   Parte corta con `--split-chapters 2` conserva `<h1>`/nav; corpus 27 libros/69 campos, 0
   invariantes; baseline 204.842 B sha `c6685fc1…`, slow 0 diffs; 455 tests + 1 skipped y ruff.
+- Resultado 27 (app Flet macOS arm64): `apps/flet` reutiliza `core.pipeline.run_split`;
+  `flet build macos --python-version 3.13 --arch arm64 --yes` exit 0 → `.app` (456 MB, firma
+  ad-hoc, módulos Python nativos arm64, Python 3.13, `pdf_to_epub`/`pymupdf`/`pdf2docx`
+  embebidos) y `make_dmg.sh` → `.dmg` (237 MB); arranque de humo OK; 461 tests + 1 skipped y
+  ruff limpios. Colores de la UI con tokens de tema (modo oscuro/claro legibles).
 - Último commit: ver `git log --oneline -5` (cada spec va en un commit).
-- Verificación: `uv run pytest` (**455 passed, 1 skipped**) y `uv run ruff check .` (limpio).
+- Verificación: `uv run pytest` (**461 passed, 1 skipped**) y `uv run ruff check .` (limpio).
 - Documentación autoritativa: `docs/arquitectura.md`, `docs/uso.md`, `docs/features.md`.
 - Portadas: desde la spec 09 la portada se elige con señales del PDF (páginas 1–3, área,
   aspecto, resolución, uniformidad, ocurrencia y texto); la 23 desempata por página más
@@ -731,7 +736,38 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 - **Pendiente**: nada.
 - **Depende de**: 17 (troceo y `run_split`) y 03/07 (detección de capítulos).
 
-## Problemas residuales por libro (estado tras 26)
+### 27 — App de escritorio Flet para macOS (Apple Silicon)
+
+- **Objetivo**: app nativa `.app`/`.dmg` para macOS arm64 que reutiliza `core.pipeline.run_split`
+  sin servidor, para uso personal.
+- **Implementación**: `apps/flet/` (proyecto Flet 1.2.0, `requires-python >=3.12,<3.14` → 3.13,
+  `[tool.flet]` con `product="PDF a EPUB"`, `org="dev.pdf2epub"`, `dev_packages` →
+  `pdf-to-epub = "../.."`, `[tool.flet.macos] target_arch="arm64"`, `[tool.uv.sources]` local
+  para desarrollo). `src/app_logic.py` (sin Flet): `UiSettings`, `build_options` (`force=True`,
+  `output_epub = out/stem.epub`), `job_outputs`, `job_summary`, `format_elapsed`, `parse_int`.
+  `src/main.py`: UI de una página (elegir PDFs múltiples con FilePicker CUSTOM `pdf`, carpeta de
+  salida `~/Documents/PDF-to-EPUB` cambiable, opciones modo/split/calidad/portada/estricto,
+  cola secuencial en `asyncio.to_thread(run_split, progress=…)` con `call_soon_threadsafe` para
+  la UI, «Mostrar en Finder» con `open -R`, errores por fila). `make_dmg.sh` con `hdiutil`;
+  `README.md`; `tests/test_app_logic.py`; `pythonpath` de pytest con `apps/flet/src`; ruff
+  excluye `.venv`/`build` de la app.
+- **Aprendizaje**: `uvx flet` no trae `flet_cli`; se usa el `flet` del venv de `apps/flet`
+  (`flet-cli` en dev deps). `flet build` pide Flutter 3.50.4 (el del sistema con fvm era 3.47.7)
+  y sin TTY hay que pasar `--yes` para que lo descargue. `--arch arm64` deja los módulos Python
+  nativos solo `arm64`, pero el runner Flutter queda universal (`x86_64 arm64`); la app es
+  arm64-only por sus `.so`. Flet 1.x usa `ft.run(main)`, servicios con métodos async
+  (`await FilePicker.pick_files/get_directory_path`) y `ft.Button`/`FilledButton` (no
+  `ElevatedButton`). `ft.FilePickerFileType.CUSTOM` + `allowed_extensions=["pdf"]`.
+- **Resultado**: build exit 0 en 2 min (`.app` 456 MB, `Python.framework` 3.13, 91 paquetes
+  embebidos con `pdf_to_epub`, `pymupdf`, `pdf2docx`, `python-docx`, `ebooklib`, `flet`;
+  `main.pyc`/`app_logic.pyc` en `…/Resources/app/`; firma ad-hoc). DMG 237 MB. Arranque de humo
+  del binario 8 s sin errores. `uv run pytest` 461 passed + 1 skipped; ruff limpio. Prueba
+  visual/conversión en la UI: pendiente del usuario.
+- **Pendiente**: prueba manual del usuario en su Mac; Android (spec futura), firma Developer
+  ID/notarización, cancelar conversión, persistencia de ajustes y opciones avanzadas.
+- **Depende de**: 17/26 (troceo y `run_split`).
+
+## Problemas residuales por libro (estado tras 27)
 
 | Libro | Estado | Pendiente |
 |---|---|---|

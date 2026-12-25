@@ -26,6 +26,9 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
 - **Web local `pdf-to-epub-web`** con el extra `web`: subida de varios PDFs, cola FIFO,
   estados pendiente/procesando/procesado/error y ajustes de lote, reutilizando el mismo
   pipeline que la CLI.
+- **App de escritorio Flet para macOS (spec 27)**: `.app` arm64 y `.dmg` que reutilizan
+  `core.pipeline.run_split` sin servidor; cola secuencial con progreso, opciones básicas
+  (modo, split, calidad, portada, estricto) y salidas con «Mostrar en Finder».
 - **Ruta de salida editable por lote** en la web, con validación en servidor y nombres
   alternativos (`novela (1).epub`) cuando el EPUB existe y no se marca sobrescribir.
 - **Sin historial, autenticación ni descarga combinada**: la web escucha en `127.0.0.1`

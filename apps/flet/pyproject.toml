@@ -1,0 +1,33 @@
+[project]
+name = "pdf-to-epub-app"
+version = "0.1.0"
+description = "App de escritorio Flet para convertir PDF a EPUB"
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "flet>=1.2.0",
+    "pdf-to-epub",
+]
+
+[dependency-groups]
+dev = [
+    "flet-cli>=1.2.0",
+    "flet-desktop>=1.2.0",
+    "pytest>=8.0.0",
+]
+
+[tool.uv.sources]
+pdf-to-epub = { path = "../..", editable = true }
+
+[tool.flet]
+org = "dev.pdf2epub"
+product = "PDF a EPUB"
+company = "pdf-to-epub"
+copyright = "Copyright (C) 2026 pdf-to-epub"
+dev_packages = { "pdf-to-epub" = "../.." }
+
+[tool.flet.app]
+path = "src"
+
+[tool.flet.macos]
+target_arch = "arm64"

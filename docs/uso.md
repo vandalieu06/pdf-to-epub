@@ -438,6 +438,27 @@ fallo, revisa el final del log: ahí está el motivo concreto y la traza si fue 
 La web es para uso local y no tiene autenticación. Déjala en `127.0.0.1`; si la expones en
 la red, añade una capa de acceso.
 
+## App de escritorio (macOS, spec 0.3.0/27)
+
+La app Flet empaqueta el mismo pipeline en un `.app` local para macOS (Apple Silicon):
+
+```bash
+cd apps/flet
+uv sync
+uv run flet run                 # desarrollo
+uv run flet build macos --python-version 3.13 --arch arm64
+apps/flet/make_dmg.sh           # crea apps/flet/build/macos/PDF a EPUB.dmg
+```
+
+- Elige uno o varios PDFs, la carpeta de salida (por defecto `~/Documents/PDF-to-EPUB`) y,
+  si quieres, las opciones visibles: modo de capítulos, capítulos por parte (0 = sin trocear),
+  calidad de imagen (1–100), portada automática y modo estricto de capítulos.
+- La cola convierte de uno en uno con progreso; al terminar muestra las salidas
+  (`base.epub` o `base.partNN.epub`) con «Mostrar en Finder» y un resumen (capítulos,
+  imágenes, partes, validación). Los errores se muestran en la fila y la cola continúa.
+- El `.app` queda firmado ad-hoc (válido para este Mac); no abre puertos ni usa red.
+- Detalle de build y DMG en `apps/flet/README.md`.
+
 ## Códigos de salida
 
 | Código | Significado |
