@@ -207,3 +207,8 @@ pulsar convertir y abrir el EPUB resultante desde la carpeta de salida (Finder).
   conectado. Los tests de `app_logic` no cubren el cableado de la UI (pendiente prueba de
   integración).
 - El nombre `PDF a EPUB` de arriba quedó renombrado a `EPUB-chan` en la spec 28.
+- OpenCV en el bundle: `pdf2docx` depende de `cv2` y su loader lee `cv2/config.py` del disco;
+  Flet compilaba los paquetes a `.pyc` y eliminaba los `.py`, de modo que la conversión fallaba
+  con *OpenCV loader: missing configuration file: ['config.py']*. Solución: build con
+  `--no-compile-packages` y `[tool.flet.compile] packages = false` en `apps/flet/pyproject.toml`;
+  verificado que `cv2/config.py` y `cv2/config-3.py` viajan en el `.app`.

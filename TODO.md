@@ -772,7 +772,10 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   ID/notarización, cancelar conversión, persistencia de ajustes y opciones avanzadas.
 - **Corrección (2026-12-25)**: faltaba `convert_btn.on_click = convert` en `main.py` (Convertir
   no hacía nada); añadido y `.app`/`.dmg` recompilados. `tests` no cubría el cableado de botones:
-  conviene una prueba de integración de la UI en el futuro.
+  conviene una prueba de integración de la UI en el futuro. Corrección 2: `cv2` fallaba al
+  importar en el bundle (*missing configuration file: config.py*) porque Flet compila los
+  paquetes a `.pyc`; se añadió `[tool.flet.compile] packages = false` +
+  `--no-compile-packages` y se verificó `cv2/config.py` dentro del `.app`.
 - **Depende de**: 17/26 (troceo y `run_split`).
 
 ### 28 — Marca EPUB-chan e icono de libro mágico

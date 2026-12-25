@@ -31,3 +31,9 @@ path = "src"
 
 [tool.flet.macos]
 target_arch = "arm64"
+
+# cv2 (OpenCV, used by pdf2docx) reads `cv2/config.py` from disk at import time;
+# Flet's default bytecode-only packaging removes the .py and breaks the loader.
+[tool.flet.compile]
+app = true
+packages = false
