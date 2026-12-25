@@ -98,7 +98,7 @@ def reveal_in_finder(path: Path) -> None:
 
 
 def main(page: ft.Page) -> None:
-    page.title = "PDF a EPUB"
+    page.title = "EPUB-chan"
     page.window.width = 980
     page.window.height = 780
     page.window.min_width = 760
@@ -111,7 +111,7 @@ def main(page: ft.Page) -> None:
         "running": False,
     }
 
-    title = ft.Text("PDF a EPUB", size=26, weight=ft.FontWeight.BOLD)
+    title = ft.Text("EPUB-chan", size=26, weight=ft.FontWeight.BOLD)
     subtitle = ft.Text(
         "Convierte libros PDF a EPUB en local, sin servidor.",
         size=13,

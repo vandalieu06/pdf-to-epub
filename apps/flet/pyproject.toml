@@ -1,5 +1,5 @@
 [project]
-name = "pdf-to-epub-app"
+name = "epub-chan"
 version = "0.1.0"
 description = "App de escritorio Flet para convertir PDF a EPUB"
 readme = "README.md"
@@ -21,7 +21,7 @@ pdf-to-epub = { path = "../..", editable = true }
 
 [tool.flet]
 org = "dev.pdf2epub"
-product = "PDF a EPUB"
+product = "EPUB-chan"
 company = "pdf-to-epub"
 copyright = "Copyright (C) 2026 pdf-to-epub"
 dev_packages = { "pdf-to-epub" = "../.." }

@@ -17,7 +17,8 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   `Personajes` con su ilustración y stubs reales, `22` tablas 1×3 de texto partido, `23`
   desempate de portada por página, `24` portada renderizada para imagen p1 de baja
   resolución, `25` descarga por partes en la web, `26` troceo con margen y capítulos
-  detectados en partes cortas, `27` app Flet de escritorio macOS arm64.
+  detectados en partes cortas, `27` app Flet de escritorio macOS arm64, `28` marca EPUB-chan
+  e icono de libro mágico.
 - Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
   NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
   Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
@@ -119,6 +120,10 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   ad-hoc, módulos Python nativos arm64, Python 3.13, `pdf_to_epub`/`pymupdf`/`pdf2docx`
   embebidos) y `make_dmg.sh` → `.dmg` (237 MB); arranque de humo OK; 461 tests + 1 skipped y
   ruff limpios. Colores de la UI con tokens de tema (modo oscuro/claro legibles).
+- Resultado 28 (EPUB-chan): app renombrada a `EPUB-chan` (`epub-chan`, bundle id
+  `dev.pdf2epub.epub-chan`) con icono propio de libro mágico B/N (`icon.svg` →
+  `icon.png` 1024×1024 RGBA) y `EPUB-chan.app`/`EPUB-chan.dmg`; 461 tests + 1 skipped y ruff
+  limpios.
 - Último commit: ver `git log --oneline -5` (cada spec va en un commit).
 - Verificación: `uv run pytest` (**461 passed, 1 skipped**) y `uv run ruff check .` (limpio).
 - Documentación autoritativa: `docs/arquitectura.md`, `docs/uso.md`, `docs/features.md`.
@@ -767,7 +772,23 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   ID/notarización, cancelar conversión, persistencia de ajustes y opciones avanzadas.
 - **Depende de**: 17/26 (troceo y `run_split`).
 
-## Problemas residuales por libro (estado tras 27)
+### 28 — Marca EPUB-chan e icono de libro mágico
+
+- **Objetivo**: renombrar la app a **EPUB-chan** e icono propio de libro mágico B/N.
+- **Implementación**: `apps/flet/pyproject.toml` `name = "epub-chan"`, `product = "EPUB-chan"`;
+  `main.py` ventana/cabecera `EPUB-chan`; `src/assets/icon.svg` (libro abierto + 3 destellos,
+  sin fondo) y `icon.png` 1024×1024 RGBA con `rsvg-convert`; `make_dmg.sh` y docs con el
+  nombre nuevo.
+- **Aprendizaje**: Flet toma el icono de `src/assets/icon.png` (el `icon.svg` de la plantilla
+  solo era fuente); `rsvg-convert -w 1024 -h 1024` genera el PNG exacto. FVM tenía dos
+  versiones (3.47.7 global y 3.50.1 sin usar); se eliminó la 3.50.1 con `fvm remove` y se
+  mantiene 3.47.7 para el otro proyecto del usuario; Flet usa su propia copia 3.50.4 en
+  `~/flutter/3.50.4`.
+- **Resultado**: `build/macos/EPUB-chan.app` + `EPUB-chan.dmg` con `AppIcon.icns` propio;
+  arranque de humo OK; 461 tests + 1 skipped y ruff limpios.
+- **Pendiente**: prueba visual del usuario con el icono y nombre nuevos.
+
+## Problemas residuales por libro (estado tras 28)
 
 | Libro | Estado | Pendiente |
 |---|---|---|

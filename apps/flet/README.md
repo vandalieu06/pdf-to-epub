@@ -1,7 +1,8 @@
-# PDF a EPUB — app Flet (macOS Apple Silicon)
+# EPUB-chan — app Flet para macOS (Apple Silicon)
 
-App de escritorio local que convierte PDF a EPUB reutilizando el pipeline Python de este
-repositorio (`pdf_to_epub.core.pipeline.run_split`). No necesita servidor ni red.
+**EPUB-chan** es una app de escritorio local que convierte PDF a EPUB reutilizando el pipeline
+Python de este repositorio (`pdf_to_epub.core.pipeline.run_split`). No necesita servidor ni
+red. Icono: libro mágico en blanco y negro (`src/assets/icon.svg`, `icon.png` 1024×1024).
 
 ## Desarrollo
 
@@ -28,9 +29,10 @@ cd apps/flet
 uv run flet build macos --python-version 3.13 --arch arm64
 ```
 
-Genera `build/macos/PDF a EPUB.app` (arm64, firmado ad-hoc: válido para este Mac). Flet toma
+Genera `build/macos/EPUB-chan.app` (arm64, firmado ad-hoc: válido para este Mac). Flet toma
 la arquitectura y la versión de Python también de `pyproject.toml` (`target_arch = "arm64"`,
-`requires-python = ">=3.12,<3.14"`).
+`requires-python = ">=3.12,<3.14"`). El icono sale de `src/assets/icon.png` (1024×1024 RGBA);
+`icon.svg` es la fuente editable.
 
 ## DMG
 
@@ -38,7 +40,7 @@ la arquitectura y la versión de Python también de `pyproject.toml` (`target_ar
 apps/flet/make_dmg.sh
 ```
 
-Crea `apps/flet/build/macos/PDF a EPUB.dmg` a partir del `.app`.
+Crea `apps/flet/build/macos/EPUB-chan.dmg` a partir del `.app`.
 
 > Distribuir el `.app` a otros Macs exigiría firmarlo con Developer ID y notarizarlo
 > (fuera del alcance de la spec 27).

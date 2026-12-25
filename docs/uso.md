@@ -438,16 +438,17 @@ fallo, revisa el final del log: ahí está el motivo concreto y la traza si fue 
 La web es para uso local y no tiene autenticación. Déjala en `127.0.0.1`; si la expones en
 la red, añade una capa de acceso.
 
-## App de escritorio (macOS, spec 0.3.0/27)
+## App de escritorio EPUB-chan (macOS, specs 0.3.0/27 y 28)
 
-La app Flet empaqueta el mismo pipeline en un `.app` local para macOS (Apple Silicon):
+La app Flet **EPUB-chan** empaqueta el mismo pipeline en un `.app` local para macOS (Apple
+Silicon):
 
 ```bash
 cd apps/flet
 uv sync
 uv run flet run                 # desarrollo
 uv run flet build macos --python-version 3.13 --arch arm64
-apps/flet/make_dmg.sh           # crea apps/flet/build/macos/PDF a EPUB.dmg
+apps/flet/make_dmg.sh           # crea apps/flet/build/macos/EPUB-chan.dmg
 ```
 
 - Elige uno o varios PDFs, la carpeta de salida (por defecto `~/Documents/PDF-to-EPUB`) y,

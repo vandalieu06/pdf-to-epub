@@ -188,6 +188,35 @@ wheels = [
 ]
 
 [[package]]
+name = "epub-chan"
+version = "0.1.0"
+source = { virtual = "." }
+dependencies = [
+    { name = "flet" },
+    { name = "pdf-to-epub" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "flet-cli" },
+    { name = "flet-desktop" },
+    { name = "pytest" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "flet", specifier = ">=1.2.0" },
+    { name = "pdf-to-epub", editable = "../../" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "flet-cli", specifier = ">=1.2.0" },
+    { name = "flet-desktop", specifier = ">=1.2.0" },
+    { name = "pytest", specifier = ">=8.0.0" },
+]
+
+[[package]]
 name = "fire"
 version = "0.7.1"
 source = { registry = "https://pypi.org/simple" }
@@ -639,35 +668,6 @@ dev = [
     { name = "pytest", specifier = ">=8.0.0" },
     { name = "pytest-cov", specifier = ">=5.0.0" },
     { name = "ruff", specifier = ">=0.5.0" },
-]
-
-[[package]]
-name = "pdf-to-epub-app"
-version = "0.1.0"
-source = { virtual = "." }
-dependencies = [
-    { name = "flet" },
-    { name = "pdf-to-epub" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "flet-cli" },
-    { name = "flet-desktop" },
-    { name = "pytest" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "flet", specifier = ">=1.2.0" },
-    { name = "pdf-to-epub", editable = "../../" },
-]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "flet-cli", specifier = ">=1.2.0" },
-    { name = "flet-desktop", specifier = ">=1.2.0" },
-    { name = "pytest", specifier = ">=8.0.0" },
 ]
 
 [[package]]

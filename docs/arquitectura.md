@@ -564,7 +564,7 @@ web/
 - **Arquitectura**: `core/` no importa FastAPI, Starlette ni Uvicorn. El test
   `tests/test_architecture.py` lo verifica.
 
-## App de escritorio Flet (spec 0.3.0/27)
+## App de escritorio EPUB-chan (specs 0.3.0/27 y 28)
 
 ```
 apps/flet/
@@ -572,7 +572,8 @@ apps/flet/
   src/main.py      UI Flet de una página (cola secuencial sobre run_split)
   src/app_logic.py helpers puros (sin Flet): UiSettings, build_options, job_outputs,
                    job_summary, format_elapsed, parse_int
-  make_dmg.sh      .dmg con hdiutil desde build/macos/PDF a EPUB.app
+  make_dmg.sh      .dmg con hdiutil desde build/macos/EPUB-chan.app
+  src/assets/icon.svg  icono editable (libro mágico B/N); icon.png 1024×1024 generado con rsvg-convert
 ```
 
 - `main.py` llama a `run_split` en `asyncio.to_thread`; el callback `progress` del pipeline se

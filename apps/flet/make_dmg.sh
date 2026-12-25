@@ -2,8 +2,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-APP="$ROOT/build/macos/PDF a EPUB.app"
-DMG="$ROOT/build/macos/PDF a EPUB.dmg"
+APP="$ROOT/build/macos/EPUB-chan.app"
+DMG="$ROOT/build/macos/EPUB-chan.dmg"
 
 if [ ! -d "$APP" ]; then
   echo "No existe '$APP'. Ejecuta antes: (cd apps/flet && uv run flet build macos --python-version 3.13 --arch arm64)" >&2
@@ -11,5 +11,5 @@ if [ ! -d "$APP" ]; then
 fi
 
 rm -f "$DMG"
-hdiutil create -volname "PDF a EPUB" -srcfolder "$APP" -ov -format UDZO "$DMG"
+hdiutil create -volname "EPUB-chan" -srcfolder "$APP" -ov -format UDZO "$DMG"
 echo "DMG creado: $DMG"
