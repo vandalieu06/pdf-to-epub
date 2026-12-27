@@ -188,4 +188,4 @@ Verificación manual con `cd apps/epub_chan && uv run flet run`:
 - Centrar verticalmente los destinos Inicio/Historial del `NavigationRail`:
   `group_alignment=0.0` y `vertical_alignment=ft.CrossAxisAlignment.STRETCH` en el `Row`
   contenedor para que el rail ocupe toda la altura de la ventana. Sin cambios de lógica.
-- Ancho del `NavigationRail` a `min_width=72` (estándar de Material, antes 88).
+- Ancho del `NavigationRail`: `min_width=64` (72 estándar − 8 px, antes 88).
