@@ -561,7 +561,7 @@ def main(page: ft.Page) -> None:
     nav_rail = ft.NavigationRail(
         selected_index=0,
         label_type=ft.NavigationRailLabelType.ALL,
-        min_width=88,
+        min_width=72,
         group_alignment=0.0,
         on_change=switch_tab,
         destinations=[
