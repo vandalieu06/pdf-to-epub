@@ -182,3 +182,9 @@ Verificación manual con `cd apps/epub_chan && uv run flet run`:
   con Flet 1.2.0 y el `NavigationRail` alterna Inicio/Historial. `flet run` recargó el
   `main.py` nuevo sin errores; prueba manual visual de conversión/historial pendiente del
   usuario.
+
+## Corrección posterior (2026-12-27)
+
+- Centrar verticalmente los destinos Inicio/Historial del `NavigationRail`:
+  `group_alignment=0.0` y `vertical_alignment=ft.CrossAxisAlignment.STRETCH` en el `Row`
+  contenedor para que el rail ocupe toda la altura de la ventana. Sin cambios de lógica.

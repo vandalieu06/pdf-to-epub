@@ -562,6 +562,7 @@ def main(page: ft.Page) -> None:
         selected_index=0,
         label_type=ft.NavigationRailLabelType.ALL,
         min_width=88,
+        group_alignment=0.0,
         on_change=switch_tab,
         destinations=[
             ft.NavigationRailDestination(
@@ -585,6 +586,7 @@ def main(page: ft.Page) -> None:
             content=ft.Row(
                 expand=True,
                 spacing=12,
+                vertical_alignment=ft.CrossAxisAlignment.STRETCH,
                 controls=[
                     nav_rail,
                     ft.VerticalDivider(width=1),

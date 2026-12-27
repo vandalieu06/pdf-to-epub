@@ -126,8 +126,9 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   persistente en `~/Library/Application Support/EPUB-chan/history.json` (atómico, tope 200),
   «Limpiar completados» y «Vaciar historial» con confirmación; `HistoryEntry` y helpers en
   `app_logic.py`; Flet MCP 1.2.0 vía `uvx` en `~/Dev/opencode.jsonc` (sin tocar deps del
-  proyecto); 468 tests + 1 skipped y ruff limpios; prueba manual visual en `flet run`
-  pendiente del usuario.
+  proyecto); 468 tests + 1 skipped y ruff limpios; corrección: destinos del `NavigationRail`
+  centrados verticalmente (`group_alignment=0.0`, `Row` con `CrossAxisAlignment.STRETCH`);
+  prueba manual visual en `flet run` pendiente del usuario.
 - Resultado 31 (alinear estados en la cola): `JobRow` con columna de contenido a la izquierda
   y riel derecho con estado + «Mostrar en Finder» por salida, centrado verticalmente con
   `CrossAxisAlignment.CENTER`; 461 tests + 1 skipped y ruff limpios; revisión visual en
