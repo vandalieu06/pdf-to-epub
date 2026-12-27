@@ -1,14 +1,22 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from app_logic import (
+    HISTORY_LIMIT,
+    HistoryEntry,
     UiSettings,
+    add_history_entry,
     build_options,
+    default_history_path,
     format_elapsed,
+    format_history_date,
     job_outputs,
     job_summary,
+    load_history,
     parse_int,
+    save_history,
 )
 
 from pdf_to_epub.core.models import ConversionReport
@@ -123,3 +131,120 @@ def test_parse_int_falls_back_on_invalid_or_out_of_range() -> None:
     assert parse_int("101", 50, minimum=0, maximum=100) == 50
     assert parse_int("0", 50, minimum=0) == 0
     assert parse_int(None, 50, minimum=0) == 50
+
+
+def _entry(
+    pdf_name: str = "Libro.pdf",
+    *,
+    outputs: tuple[str, ...] = ("/tmp/Libro.epub",),
+    completed_at: str = "2026-12-27T10:30:00-03:00",
+    summary: str = "12 capítulos · 3 imágenes · 5.2 s",
+) -> HistoryEntry:
+    return HistoryEntry(
+        pdf_name=pdf_name,
+        pdf_path=f"/tmp/{pdf_name}",
+        outputs=outputs,
+        completed_at=completed_at,
+        summary=summary,
+    )
+
+
+def test_history_entry_roundtrip_and_validation() -> None:
+    entry = _entry(
+        outputs=("/tmp/Libro.part01.epub", "/tmp/Libro.part02.epub"),
+        summary="2 partes · 101 capítulos · 2 imágenes · 15 s",
+    )
+
+    assert HistoryEntry.from_dict(entry.to_dict()) == entry
+    assert HistoryEntry.from_dict(entry.to_dict() | {"extra": 1}) == entry
+
+    assert HistoryEntry.from_dict(None) is None
+    assert HistoryEntry.from_dict([]) is None
+    assert HistoryEntry.from_dict({}) is None
+    assert HistoryEntry.from_dict({"pdf_name": "x"}) is None
+    assert HistoryEntry.from_dict(entry.to_dict() | {"pdf_name": 1}) is None
+    assert HistoryEntry.from_dict(entry.to_dict() | {"outputs": "no-lista"}) is None
+    assert HistoryEntry.from_dict(entry.to_dict() | {"outputs": [1, 2]}) is None
+    assert HistoryEntry.from_dict(entry.to_dict() | {"summary": None}) is None
+
+
+def test_load_history_missing_corrupt_or_invalid(tmp_path: Path) -> None:
+    path = tmp_path / "history.json"
+
+    assert load_history(path) == []
+
+    path.write_text("{not json", encoding="utf-8")
+    assert load_history(path) == []
+
+    path.write_text('{"entries": []}', encoding="utf-8")
+    assert load_history(path) == []
+
+    first = _entry("Uno.pdf")
+    second = _entry("Dos.pdf", completed_at="2026-12-27T11:00:00-03:00")
+    raw = [
+        first.to_dict(),
+        {"pdf_name": "roto"},
+        "no-es-un-dict",
+        second.to_dict(),
+    ]
+    path.write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
+    assert load_history(path) == [first, second]
+
+
+def test_save_history_creates_dirs_roundtrips_and_is_atomic(tmp_path: Path) -> None:
+    path = tmp_path / "EPUB-chan" / "history.json"
+    first = _entry("Imouto ga Onna Kishi Gakuen LN volumen 02.pdf")
+    second = _entry("Libro con acentos: ¿sí?.pdf", outputs=("/tmp/¿sí?.part01.epub",))
+
+    save_history(path, [first, second])
+
+    assert load_history(path) == [first, second]
+    assert [item.name for item in path.parent.iterdir()] == ["history.json"]
+    text = path.read_text(encoding="utf-8")
+    assert "capítulos" in text
+    assert "¿sí?" in text
+    assert text.endswith("\n")
+
+
+def test_save_history_caps_entries_and_ignores_io_errors(tmp_path: Path) -> None:
+    path = tmp_path / "history.json"
+    entries = [_entry(f"Libro {index}.pdf") for index in range(HISTORY_LIMIT + 5)]
+
+    save_history(path, entries)
+    loaded = load_history(path)
+    assert len(loaded) == HISTORY_LIMIT
+    assert loaded[0] == entries[0]
+    assert loaded[-1] == entries[HISTORY_LIMIT - 1]
+
+    directory = tmp_path / "as-directory"
+    directory.mkdir()
+    save_history(directory, [entries[0]])
+    assert sorted(item.name for item in tmp_path.iterdir()) == [
+        "as-directory",
+        "history.json",
+    ]
+
+
+def test_add_history_entry_inserts_first_without_mutating() -> None:
+    original = [_entry("A.pdf"), _entry("B.pdf")]
+    newest = _entry("C.pdf")
+
+    result = add_history_entry(original, newest)
+
+    assert result == [newest, *original]
+    assert original == [_entry("A.pdf"), _entry("B.pdf")]
+    assert add_history_entry(original, newest, limit=2) == [newest, original[0]]
+    assert add_history_entry(original, newest, limit=0) == []
+
+
+def test_default_history_path_is_in_macos_application_support() -> None:
+    path = default_history_path()
+
+    assert path.is_absolute()
+    assert path.parts[-4:] == ("Library", "Application Support", "EPUB-chan", "history.json")
+
+
+def test_format_history_date() -> None:
+    assert format_history_date("2026-12-27T10:30:00-03:00") == "2026-12-27 10:30"
+    assert format_history_date("sin-fecha") == "sin-fecha"
+    assert format_history_date("2026-12-27") == "2026-12-27"

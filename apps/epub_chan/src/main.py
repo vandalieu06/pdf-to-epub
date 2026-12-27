@@ -6,10 +6,23 @@ import asyncio
 import shutil
 import subprocess
 import tempfile
+from datetime import datetime
 from pathlib import Path
 
 import flet as ft
-from app_logic import UiSettings, build_options, job_outputs, job_summary, parse_int
+from app_logic import (
+    HistoryEntry,
+    UiSettings,
+    add_history_entry,
+    build_options,
+    default_history_path,
+    format_history_date,
+    job_outputs,
+    job_summary,
+    load_history,
+    parse_int,
+    save_history,
+)
 
 from pdf_to_epub.core.pipeline import run_split
 
@@ -26,6 +39,7 @@ class JobRow:
     def __init__(self, pdf: Path, page: ft.Page) -> None:
         self.pdf = pdf
         self.page = page
+        self.outcome = "queued"
         self.status = ft.Text("En cola", size=13, weight=ft.FontWeight.BOLD, color=IDLE)
         self.detail = ft.Text(
             "Esperando turno…",
@@ -81,7 +95,13 @@ class JobRow:
             ),
         )
 
-    def set_status(self, text: str, color: str | ft.Colors) -> None:
+    def set_status(
+        self,
+        text: str,
+        color: str | ft.Colors,
+        outcome: str,
+    ) -> None:
+        self.outcome = outcome
         self.status.value = text
         self.status.color = color
         self.page.update()
@@ -126,9 +146,12 @@ def main(page: ft.Page) -> None:
     page.window.min_height = 600
 
     file_picker = ft.FilePicker()
+    history_path = default_history_path()
+    history_entries: list[HistoryEntry] = load_history(history_path)
     state: dict[str, object] = {
         "output_dir": DEFAULT_OUTPUT_DIR,
         "queue": [],
+        "jobs": [],
         "running": False,
     }
 
@@ -173,6 +196,11 @@ def main(page: ft.Page) -> None:
     pick_btn = ft.Button("Elegir PDFs", icon=ft.Icons.UPLOAD_FILE)
     dir_btn = ft.Button("Cambiar carpeta", icon=ft.Icons.FOLDER_OPEN)
     convert_btn = ft.FilledButton("Convertir", icon=ft.Icons.PICTURE_AS_PDF, disabled=True)
+    clear_btn = ft.TextButton(
+        "Limpiar completados",
+        icon=ft.Icons.DELETE_SWEEP,
+        disabled=True,
+    )
 
     jobs_col = ft.Column(spacing=8, scroll=ft.ScrollMode.AUTO, expand=True)
     empty_note = ft.Text(
@@ -180,6 +208,137 @@ def main(page: ft.Page) -> None:
         size=13,
         color=ft.Colors.ON_SURFACE_VARIANT,
     )
+    history_col = ft.Column(spacing=8, scroll=ft.ScrollMode.AUTO, expand=True)
+    history_empty = ft.Text(
+        "Aún no hay conversiones.",
+        size=13,
+        color=ft.Colors.ON_SURFACE_VARIANT,
+    )
+    clear_history_btn = ft.TextButton(
+        "Vaciar historial",
+        icon=ft.Icons.DELETE_FOREVER,
+        disabled=True,
+    )
+
+    def job_list() -> list[JobRow]:
+        jobs = state["jobs"]
+        assert isinstance(jobs, list)
+        return jobs
+
+    def refresh_clear_button() -> None:
+        clear_btn.disabled = not any(
+            job.outcome in ("done", "error") for job in job_list()
+        )
+
+    def build_history_card(entry: HistoryEntry) -> ft.Container:
+        output_rows = [
+            ft.Row(
+                spacing=8,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=[
+                    ft.Icon(ft.Icons.CHECK_CIRCLE, size=18, color=DONE),
+                    ft.Text(Path(output).name, size=13, selectable=True, expand=True),
+                    ft.TextButton(
+                        "Mostrar en Finder",
+                        icon=ft.Icons.FOLDER,
+                        on_click=lambda e, p=output: reveal_in_finder(Path(p)),
+                    ),
+                ],
+            )
+            for output in entry.outputs
+        ]
+        return ft.Container(
+            padding=12,
+            border_radius=10,
+            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+            content=ft.Column(
+                spacing=4,
+                controls=[
+                    ft.Row(
+                        spacing=8,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                        controls=[
+                            ft.Icon(
+                                ft.Icons.DESCRIPTION,
+                                size=18,
+                                color=ft.Colors.ON_SURFACE_VARIANT,
+                            ),
+                            ft.Text(
+                                entry.pdf_name,
+                                size=14,
+                                weight=ft.FontWeight.W_600,
+                                expand=True,
+                            ),
+                            ft.Text(
+                                format_history_date(entry.completed_at),
+                                size=12,
+                                color=ft.Colors.ON_SURFACE_VARIANT,
+                            ),
+                        ],
+                    ),
+                    ft.Text(
+                        entry.summary,
+                        size=12,
+                        color=ft.Colors.ON_SURFACE_VARIANT,
+                        selectable=True,
+                    ),
+                    *output_rows,
+                ],
+            ),
+        )
+
+    def render_history() -> None:
+        history_col.controls.clear()
+        for entry in history_entries:
+            history_col.controls.append(build_history_card(entry))
+        history_empty.visible = not history_entries
+        clear_history_btn.disabled = not history_entries
+
+    def clear_completed(e: ft.Event[ft.TextButton]) -> None:
+        queue = state["queue"]
+        assert isinstance(queue, list)
+        jobs = job_list()
+        finished = [job for job in jobs if job.outcome in ("done", "error")]
+        if not finished:
+            return
+        for job in finished:
+            jobs.remove(job)
+            if job.container in jobs_col.controls:
+                jobs_col.controls.remove(job.container)
+            if job in queue:
+                queue.remove(job)
+        empty_note.visible = not jobs
+        refresh_clear_button()
+        page.update()
+
+    def confirm_clear_history(e: ft.Event[ft.FilledButton]) -> None:
+        nonlocal history_entries
+        history_entries = []
+        save_history(history_path, history_entries)
+        render_history()
+        page.pop_dialog()
+        page.update()
+
+    def ask_clear_history(e: ft.Event[ft.TextButton]) -> None:
+        if not history_entries:
+            return
+        dialog = ft.AlertDialog(
+            modal=True,
+            title=ft.Text("Vaciar historial"),
+            content=ft.Text(
+                "Se borrarán todas las conversiones del historial. "
+                "Los archivos EPUB no se eliminan del disco."
+            ),
+            actions=[
+                ft.TextButton(
+                    "Cancelar",
+                    on_click=lambda ev: page.pop_dialog(),
+                ),
+                ft.FilledButton("Vaciar", on_click=confirm_clear_history),
+            ],
+            actions_alignment=ft.MainAxisAlignment.END,
+        )
+        page.show_dialog(dialog)
 
     async def pick_files(e: ft.Event[ft.Button]) -> None:
         if state["running"]:
@@ -191,18 +350,21 @@ def main(page: ft.Page) -> None:
             allow_multiple=True,
         )
         added = 0
+        queue = state["queue"]
+        assert isinstance(queue, list)
+        jobs = job_list()
         for picked in files or []:
             if not picked.path:
                 continue
             job = JobRow(Path(picked.path), page)
-            queue = state["queue"]
-            assert isinstance(queue, list)
             queue.append(job)
+            jobs.append(job)
             jobs_col.controls.append(job.container)
             added += 1
         if added:
             empty_note.visible = False
             convert_btn.disabled = False
+            refresh_clear_button()
         page.update()
 
     async def choose_dir(e: ft.Event[ft.Button]) -> None:
@@ -220,12 +382,13 @@ def main(page: ft.Page) -> None:
             page.update()
 
     async def convert(e: ft.Event[ft.Button]) -> None:
+        nonlocal history_entries
         if state["running"]:
             return
         queue = state["queue"]
         assert isinstance(queue, list)
-        jobs = [job for job in queue if isinstance(job, JobRow)]
-        if not jobs:
+        pending_jobs = [job for job in queue if isinstance(job, JobRow)]
+        if not pending_jobs:
             return
 
         state["running"] = True
@@ -246,8 +409,8 @@ def main(page: ft.Page) -> None:
         output_dir.mkdir(parents=True, exist_ok=True)
         loop = asyncio.get_running_loop()
 
-        for job in jobs:
-            job.set_status("Procesando", WORKING)
+        for job in pending_jobs:
+            job.set_status("Procesando", WORKING, "running")
             job.set_detail("Preparando conversión…")
             workdir = Path(tempfile.mkdtemp(prefix="pdf-to-epub-"))
             options = build_options(job.pdf, output_dir, workdir, settings)
@@ -260,11 +423,28 @@ def main(page: ft.Page) -> None:
                 outputs = job_outputs(reports)
                 for path in outputs:
                     job.add_output(path)
-                job.set_detail(job_summary(reports))
-                job.set_status("Hecho", DONE)
+                summary = job_summary(reports)
+                job.set_detail(summary)
+                job.set_status("Hecho", DONE, "done")
+                entry = HistoryEntry(
+                    pdf_name=job.pdf.name,
+                    pdf_path=str(job.pdf),
+                    outputs=tuple(str(path) for path in outputs),
+                    completed_at=datetime.now()
+                    .astimezone()
+                    .isoformat(timespec="seconds"),
+                    summary=summary,
+                )
+                history_entries = add_history_entry(history_entries, entry)
+                save_history(history_path, history_entries)
+                render_history()
+                refresh_clear_button()
+                page.update()
             except Exception as exc:  # noqa: BLE001 - any pipeline failure is shown in the row
-                job.set_status("Error", FAILED)
+                job.set_status("Error", FAILED, "error")
                 job.set_detail(str(exc) or exc.__class__.__name__)
+                refresh_clear_button()
+                page.update()
             finally:
                 shutil.rmtree(workdir, ignore_errors=True)
 
@@ -273,11 +453,14 @@ def main(page: ft.Page) -> None:
         convert_btn.disabled = True
         pick_btn.disabled = False
         dir_btn.disabled = False
+        refresh_clear_button()
         page.update()
 
     pick_btn.on_click = pick_files
     dir_btn.on_click = choose_dir
     convert_btn.on_click = convert
+    clear_btn.on_click = clear_completed
+    clear_history_btn.on_click = ask_clear_history
 
     header = ft.Column(spacing=2, controls=[title, subtitle])
     buttons_row = ft.Row(spacing=10, wrap=True, controls=[pick_btn, dir_btn, convert_btn])
@@ -311,26 +494,102 @@ def main(page: ft.Page) -> None:
             spacing=8,
             expand=True,
             controls=[
-                ft.Text("Cola de conversión", size=14, weight=ft.FontWeight.BOLD),
+                ft.Row(
+                    spacing=8,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    controls=[
+                        ft.Text(
+                            "Cola de conversión",
+                            size=14,
+                            weight=ft.FontWeight.BOLD,
+                            expand=True,
+                        ),
+                        clear_btn,
+                    ],
+                ),
                 empty_note,
                 jobs_col,
             ],
         ),
     )
+    history_card = ft.Container(
+        padding=14,
+        border_radius=12,
+        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+        expand=True,
+        content=ft.Column(
+            spacing=8,
+            expand=True,
+            controls=[
+                ft.Row(
+                    spacing=8,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    controls=[
+                        ft.Text(
+                            "Historial de conversiones",
+                            size=18,
+                            weight=ft.FontWeight.BOLD,
+                            expand=True,
+                        ),
+                        clear_history_btn,
+                    ],
+                ),
+                history_empty,
+                history_col,
+            ],
+        ),
+    )
 
+    home_view = ft.Column(
+        expand=True,
+        spacing=12,
+        controls=[header, buttons_row, options_card, folder_row, jobs_card],
+    )
+    history_view = ft.Column(
+        expand=True,
+        spacing=12,
+        visible=False,
+        controls=[history_card],
+    )
+
+    def switch_tab(e: ft.Event[ft.NavigationRail]) -> None:
+        index = e.control.selected_index
+        home_view.visible = index == 0
+        history_view.visible = index == 1
+        page.update()
+
+    nav_rail = ft.NavigationRail(
+        selected_index=0,
+        label_type=ft.NavigationRailLabelType.ALL,
+        min_width=88,
+        on_change=switch_tab,
+        destinations=[
+            ft.NavigationRailDestination(
+                icon=ft.Icons.HOME_OUTLINED,
+                selected_icon=ft.Icons.HOME,
+                label="Inicio",
+            ),
+            ft.NavigationRailDestination(
+                icon=ft.Icons.HISTORY,
+                selected_icon=ft.Icons.HISTORY,
+                label="Historial",
+            ),
+        ],
+    )
+
+    render_history()
     page.padding = 20
     page.add(
         ft.SafeArea(
             expand=True,
-            content=ft.Column(
+            content=ft.Row(
                 expand=True,
                 spacing=12,
                 controls=[
-                    header,
-                    buttons_row,
-                    options_card,
-                    folder_row,
-                    jobs_card,
+                    nav_rail,
+                    ft.VerticalDivider(width=1),
+                    home_view,
+                    history_view,
                 ],
             ),
         )

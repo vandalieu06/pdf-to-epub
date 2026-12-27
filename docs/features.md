@@ -26,15 +26,18 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
 - **Web local `pdf-to-epub-web`** con el extra `web`: subida de varios PDFs, cola FIFO,
   estados pendiente/procesando/procesado/error y ajustes de lote, reutilizando el mismo
   pipeline que la CLI.
-- **App de escritorio EPUB-chan para macOS (specs 27/28)**: `.app` arm64 y `.dmg` que
-  reutilizan `core.pipeline.run_split` sin servidor; cola secuencial con progreso, opciones
-  básicas (modo, split, calidad, portada, estricto), salidas con «Mostrar en Finder» e icono
-  propio de libro mágico (SVG → PNG 1024×1024).
+- **App de escritorio EPUB-chan para macOS (specs 27/28/31/32)**: `.app` arm64 y `.dmg` que
+  reutilizan `core.pipeline.run_split` sin servidor; `NavigationRail` con Inicio e Historial,
+  cola secuencial con progreso y estados alineados, opciones básicas (modo, split, calidad,
+  portada, estricto), salidas con «Mostrar en Finder», limpieza de completados, historial
+  persistente en JSON (`~/Library/Application Support/EPUB-chan/history.json`) con «Vaciar
+  historial» e icono propio de libro mágico (SVG → PNG 1024×1024).
 - **Ruta de salida editable por lote** en la web, con validación en servidor y nombres
   alternativos (`novela (1).epub`) cuando el EPUB existe y no se marca sobrescribir.
-- **Sin historial, autenticación ni descarga combinada**: la web escucha en `127.0.0.1`
-  y deja los EPUB en la carpeta indicada; los trabajos terminados se descargan por parte
-  desde la propia fila (spec 25).
+- **Sin historial en la web, autenticación ni descarga combinada**: la web escucha en
+  `127.0.0.1` y deja los EPUB en la carpeta indicada; los trabajos terminados se descargan
+  por parte desde la propia fila (spec 25). El historial persistente es solo de la app de
+  escritorio (spec 32).
 - **Logs rotativos de la web** en `logs/web.log` (2 MB por archivo, 5 backups): arranque,
   subidas, estados de job, errores con traza y HTTP 4xx/5xx. La carpeta se versiona, los
   `.log` no.

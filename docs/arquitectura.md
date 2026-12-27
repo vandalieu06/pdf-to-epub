@@ -564,22 +564,32 @@ web/
 - **Arquitectura**: `core/` no importa FastAPI, Starlette ni Uvicorn. El test
   `tests/test_architecture.py` lo verifica.
 
-## App de escritorio EPUB-chan (specs 0.3.0/27 y 28)
+## App de escritorio EPUB-chan (specs 0.3.0/27, 28, 31 y 32)
 
 ```
 apps/epub_chan/
   pyproject.toml   proyecto Flet; pdf-to-epub local vía uv.sources / dev_packages
-  src/main.py      UI Flet de una página (cola secuencial sobre run_split)
+  src/main.py      UI Flet con NavigationRail (Inicio/Historial): cola secuencial sobre
+                   run_split, limpieza de completados y vista de historial
   src/app_logic.py helpers puros (sin Flet): UiSettings, build_options, job_outputs,
-                   job_summary, format_elapsed, parse_int
+                   job_summary, format_elapsed, parse_int, HistoryEntry,
+                   load_history/save_history/add_history_entry, format_history_date
   make_dmg.sh      .dmg con hdiutil desde build/macos/EPUB-chan.app
   src/assets/icon.svg  icono editable (libro mágico B/N); icon.png 1024×1024 generado con rsvg-convert
 ```
 
 - `main.py` llama a `run_split` en `asyncio.to_thread`; el callback `progress` del pipeline se
   traduce a la fila del job con `loop.call_soon_threadsafe`.
-- `app_logic.py` concentra la traducción UI → `ConversionOptions` y se testea en
-  `tests/test_app_logic.py` (el `pythonpath` de pytest incluye `apps/epub_chan/src`).
+- La ventana alterna las vistas Inicio e Historial con `NavigationRail` (visibilidad, sin
+  router ni ventana aparte). Las filas de la cola llevan la columna de contenido y un riel
+  derecho con estado y acciones; «Limpiar completados» quita las filas terminales
+  (`Hecho`/`Error`) y el historial conserva solo los éxitos.
+- El historial vive en `~/Library/Application Support/EPUB-chan/history.json` (tope de 200
+  entradas): `save_history` escribe de forma atómica (temporal + `os.replace`) y tanto una
+  carga corrupta como un fallo de escritura se degradan sin romper la UI.
+- `app_logic.py` concentra la traducción UI → `ConversionOptions` y la lógica del historial;
+  se testea en `tests/test_app_logic.py` (el `pythonpath` de pytest incluye
+  `apps/epub_chan/src`).
 - Build: `flet build macos --python-version 3.13 --arch arm64` (solo Apple Silicon); el
   paquete local se resuelve con `[tool.flet].dev_packages`. Flet no es dependencia del
   proyecto Python principal: `core/` no importa Flet. PyMuPDF se fija a `>=1.26.7,<2` en la

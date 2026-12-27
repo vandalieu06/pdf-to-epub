@@ -438,7 +438,7 @@ fallo, revisa el final del log: ahí está el motivo concreto y la traza si fue 
 La web es para uso local y no tiene autenticación. Déjala en `127.0.0.1`; si la expones en
 la red, añade una capa de acceso.
 
-## App de escritorio EPUB-chan (macOS, specs 0.3.0/27 y 28)
+## App de escritorio EPUB-chan (macOS, specs 0.3.0/27, 28, 31 y 32)
 
 La app Flet **EPUB-chan** empaqueta el mismo pipeline en un `.app` local para macOS (Apple
 Silicon):
@@ -451,12 +451,19 @@ uv run flet build macos --python-version 3.13 --arch arm64
 apps/epub_chan/make_dmg.sh           # crea apps/epub_chan/build/macos/EPUB-chan.dmg
 ```
 
-- Elige uno o varios PDFs, la carpeta de salida (por defecto `~/Documents/PDF-to-EPUB`) y,
-  si quieres, las opciones visibles: modo de capítulos, capítulos por parte (0 = sin trocear),
-  calidad de imagen (1–100), portada automática y modo estricto de capítulos.
-- La cola convierte de uno en uno con progreso; al terminar muestra las salidas
-  (`base.epub` o `base.partNN.epub`) con «Mostrar en Finder» y un resumen (capítulos,
-  imágenes, partes, validación). Los errores se muestran en la fila y la cola continúa.
+- La ventana tiene un `NavigationRail` con dos tabs:
+  - **Inicio**: el conversor. Elige uno o varios PDFs, la carpeta de salida (por defecto
+    `~/Documents/PDF-to-EPUB`) y, si quieres, las opciones visibles: modo de capítulos,
+    capítulos por parte (0 = sin trocear), calidad de imagen (1–100), portada automática y
+    modo estricto de capítulos. La cola convierte de uno en uno con progreso; al terminar
+    muestra las salidas (`base.epub` o `base.partNN.epub`) con «Mostrar en Finder» y un
+    resumen (capítulos, imágenes, partes, validación). Los errores se muestran en la fila y
+    la cola continúa. «Limpiar completados» retira de la cola las filas terminadas
+    (`Hecho`/`Error`) sin borrar los EPUB del disco ni el historial.
+  - **Historial**: lista de conversiones completadas (más reciente primero) con nombre del
+    PDF, fecha/hora, resumen y «Mostrar en Finder» por cada EPUB. Se guarda en
+    `~/Library/Application Support/EPUB-chan/history.json` y sobrevive reinicios; «Vaciar
+    historial» pide confirmación y no borra los archivos del disco.
 - El `.app` queda firmado ad-hoc (válido para este Mac); no abre puertos ni usa red.
 - Detalle de build y DMG en `apps/epub_chan/README.md`.
 
