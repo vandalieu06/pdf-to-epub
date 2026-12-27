@@ -19,7 +19,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   resolución, `25` descarga por partes en la web, `26` troceo con margen y capítulos
   detectados en partes cortas, `27` app Flet de escritorio macOS arm64, `28` marca EPUB-chan
   e icono de libro mágico, `29` PyMuPDF fijado a la rama 1.x, `30` carpeta `apps/epub_chan` e
-  icono a mayor escala.
+  icono a mayor escala, `31` alinear verticalmente estados y acciones en la cola.
 - Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
   NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
   Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
@@ -121,6 +121,10 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   ad-hoc, módulos Python nativos arm64, Python 3.13, `pdf_to_epub`/`pymupdf`/`pdf2docx`
   embebidos) y `make_dmg.sh` → `.dmg` (237 MB); arranque de humo OK; 461 tests + 1 skipped y
   ruff limpios. Colores de la UI con tokens de tema (modo oscuro/claro legibles).
+- Resultado 31 (alinear estados en la cola): `JobRow` con columna de contenido a la izquierda
+  y riel derecho con estado + «Mostrar en Finder» por salida, centrado verticalmente con
+  `CrossAxisAlignment.CENTER`; 461 tests + 1 skipped y ruff limpios; revisión visual en
+  `flet run` pendiente del usuario.
 - Resultado 30 (apps/epub_chan e icono grande): app movida a `apps/epub_chan` (rutas activas
   actualizadas); icono B/N escalado ×1,27 (arte 888×965 sobre 1024, 87 %×94 %), `icon.png`
   regenerado; probado con `flet run`; release `.app`/`.dmg` pendiente de que el usuario lo

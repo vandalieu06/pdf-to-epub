@@ -34,28 +34,49 @@ class JobRow:
             selectable=True,
         )
         self.outputs_col = ft.Column(spacing=4)
+        self.actions_col = ft.Column(
+            spacing=4,
+            horizontal_alignment=ft.CrossAxisAlignment.END,
+        )
         self.container = ft.Container(
             padding=12,
             border_radius=10,
             bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
-            content=ft.Column(
-                spacing=4,
+            content=ft.Row(
+                spacing=12,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
-                    ft.Row(
-                        spacing=8,
-                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    ft.Column(
+                        spacing=4,
+                        expand=True,
                         controls=[
-                            ft.Icon(
-                                ft.Icons.DESCRIPTION,
-                                size=18,
-                                color=ft.Colors.ON_SURFACE_VARIANT,
+                            ft.Row(
+                                spacing=8,
+                                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                                controls=[
+                                    ft.Icon(
+                                        ft.Icons.DESCRIPTION,
+                                        size=18,
+                                        color=ft.Colors.ON_SURFACE_VARIANT,
+                                    ),
+                                    ft.Text(
+                                        pdf.name,
+                                        size=14,
+                                        weight=ft.FontWeight.W_600,
+                                        expand=True,
+                                    ),
+                                ],
                             ),
-                            ft.Text(pdf.name, size=14, weight=ft.FontWeight.W_600, expand=True),
-                            self.status,
+                            self.detail,
+                            self.outputs_col,
                         ],
                     ),
-                    self.detail,
-                    self.outputs_col,
+                    ft.Column(
+                        spacing=6,
+                        tight=True,
+                        horizontal_alignment=ft.CrossAxisAlignment.END,
+                        controls=[self.status, self.actions_col],
+                    ),
                 ],
             ),
         )
@@ -82,10 +103,10 @@ class JobRow:
                 controls=[
                     ft.Icon(ft.Icons.CHECK_CIRCLE, size=18, color=DONE),
                     ft.Text(path.name, size=13, selectable=True, expand=True),
-                    button,
                 ],
             )
         )
+        self.actions_col.controls.append(button)
         self.page.update()
 
 
