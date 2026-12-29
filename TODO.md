@@ -20,7 +20,8 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   detectados en partes cortas, `27` app Flet de escritorio macOS arm64, `28` marca EPUB-chan
   e icono de libro mágico, `29` PyMuPDF fijado a la rama 1.x, `30` carpeta `apps/epub_chan` e
   icono a mayor escala, `31` alinear verticalmente estados y acciones en la cola, `32`
-  historial persistente de conversiones y limpiar completados en EPUB-chan.
+  historial persistente de conversiones y limpiar completados en EPUB-chan, `33` opciones
+  colapsables y autoocultas durante la conversión.
 - Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
   NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
   Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
@@ -122,6 +123,9 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   ad-hoc, módulos Python nativos arm64, Python 3.13, `pdf_to_epub`/`pymupdf`/`pdf2docx`
   embebidos) y `make_dmg.sh` → `.dmg` (237 MB); arranque de humo OK; 461 tests + 1 skipped y
   ruff limpios. Colores de la UI con tokens de tema (modo oscuro/claro legibles).
+- Resultado 33 (opciones colapsables): panel «Opciones» toggle con icono; se colapsa solo
+  al convertir y restaura el estado previo al terminar; 468 tests + 1 skipped y ruff limpios;
+  prueba visual manual pendiente del usuario.
 - Resultado 32 (historial en EPUB-chan): `NavigationRail` con Inicio/Historial, historial
   persistente en `~/Library/Application Support/EPUB-chan/history.json` (atómico, tope 200),
   «Limpiar completados» y «Vaciar historial» con confirmación; `HistoryEntry` y helpers en

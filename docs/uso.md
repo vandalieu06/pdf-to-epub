@@ -455,7 +455,10 @@ apps/epub_chan/make_dmg.sh           # crea apps/epub_chan/build/macos/EPUB-chan
   - **Inicio**: el conversor. Elige uno o varios PDFs, la carpeta de salida (por defecto
     `~/Documents/PDF-to-EPUB`) y, si quieres, las opciones visibles: modo de capítulos,
     capítulos por parte (0 = sin trocear), calidad de imagen (1–100), portada automática y
-    modo estricto de capítulos. La cola convierte de uno en uno con progreso; al terminar
+    modo estricto de capítulos. El panel «Opciones» es un toggle (se muestra u oculta con su
+    cabecera) y se colapsa automáticamente mientras hay una conversión en curso, para dejar
+    la cola como foco; al terminar recupera el estado que tenía. La cola convierte de uno en
+    uno con progreso; al terminar
     muestra las salidas (`base.epub` o `base.partNN.epub`) con «Mostrar en Finder» y un
     resumen (capítulos, imágenes, partes, validación). Los errores se muestran en la fila y
     la cola continúa. «Limpiar completados» retira de la cola las filas terminadas

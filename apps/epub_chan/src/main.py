@@ -153,6 +153,7 @@ def main(page: ft.Page) -> None:
         "queue": [],
         "jobs": [],
         "running": False,
+        "options_was_expanded": True,
     }
 
     title = ft.Text("EPUB-chan", size=26, weight=ft.FontWeight.BOLD)
@@ -219,6 +220,27 @@ def main(page: ft.Page) -> None:
         icon=ft.Icons.DELETE_FOREVER,
         disabled=True,
     )
+    options_body = ft.Column(
+        spacing=10,
+        controls=[
+            ft.Row(spacing=12, wrap=True, controls=[mode_dd, split_field, quality_field]),
+            ft.Row(spacing=18, wrap=True, controls=[cover_cb, strict_cb]),
+        ],
+    )
+    options_btn = ft.TextButton(
+        "Opciones",
+        icon=ft.Icons.EXPAND_LESS,
+    )
+
+    def set_options_expanded(expanded: bool) -> None:
+        options_body.visible = expanded
+        options_btn.icon = ft.Icons.EXPAND_LESS if expanded else ft.Icons.EXPAND_MORE
+
+    def toggle_options(e: ft.Event[ft.TextButton]) -> None:
+        if state["running"]:
+            return
+        set_options_expanded(not options_body.visible)
+        page.update()
 
     def job_list() -> list[JobRow]:
         jobs = state["jobs"]
@@ -392,6 +414,9 @@ def main(page: ft.Page) -> None:
             return
 
         state["running"] = True
+        state["options_was_expanded"] = bool(options_body.visible)
+        set_options_expanded(False)
+        options_btn.disabled = True
         convert_btn.disabled = True
         pick_btn.disabled = True
         dir_btn.disabled = True
@@ -450,6 +475,8 @@ def main(page: ft.Page) -> None:
 
         queue.clear()
         state["running"] = False
+        options_btn.disabled = False
+        set_options_expanded(bool(state["options_was_expanded"]))
         convert_btn.disabled = True
         pick_btn.disabled = False
         dir_btn.disabled = False
@@ -461,6 +488,7 @@ def main(page: ft.Page) -> None:
     convert_btn.on_click = convert
     clear_btn.on_click = clear_completed
     clear_history_btn.on_click = ask_clear_history
+    options_btn.on_click = toggle_options
 
     header = ft.Column(spacing=2, controls=[title, subtitle])
     buttons_row = ft.Row(spacing=10, wrap=True, controls=[pick_btn, dir_btn, convert_btn])
@@ -470,11 +498,7 @@ def main(page: ft.Page) -> None:
         bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
         content=ft.Column(
             spacing=10,
-            controls=[
-                ft.Text("Opciones", size=14, weight=ft.FontWeight.BOLD),
-                ft.Row(spacing=12, wrap=True, controls=[mode_dd, split_field, quality_field]),
-                ft.Row(spacing=18, wrap=True, controls=[cover_cb, strict_cb]),
-            ],
+            controls=[options_btn, options_body],
         ),
     )
     folder_row = ft.Row(
