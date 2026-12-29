@@ -22,6 +22,7 @@ from app_logic import (
     job_summary,
     load_history,
     parse_int,
+    queue_progress,
     resolve_parallel_jobs,
     save_history,
 )
@@ -217,6 +218,12 @@ def main(page: ft.Page) -> None:
     )
 
     jobs_col = ft.Column(spacing=8, scroll=ft.ScrollMode.AUTO, expand=True)
+    progress_text = ft.Text(
+        "0/0",
+        size=14,
+        weight=ft.FontWeight.BOLD,
+        color=ft.Colors.ON_SURFACE_VARIANT,
+    )
     empty_note = ft.Text(
         "Elige uno o varios PDF para empezar.",
         size=13,
@@ -268,6 +275,9 @@ def main(page: ft.Page) -> None:
         clear_btn.disabled = not any(
             job.outcome in ("done", "error") for job in job_list()
         )
+
+    def refresh_queue_progress() -> None:
+        progress_text.value = queue_progress(job.outcome for job in job_list())
 
     def build_history_card(entry: HistoryEntry) -> ft.Container:
         output_rows = [
@@ -348,6 +358,7 @@ def main(page: ft.Page) -> None:
                 queue.remove(job)
         empty_note.visible = not jobs
         refresh_clear_button()
+        refresh_queue_progress()
         page.update()
 
     def confirm_clear_history(e: ft.Event[ft.FilledButton]) -> None:
@@ -404,6 +415,7 @@ def main(page: ft.Page) -> None:
             empty_note.visible = False
             convert_btn.disabled = False
             refresh_clear_button()
+            refresh_queue_progress()
         page.update()
 
     async def choose_dir(e: ft.Event[ft.Button]) -> None:
@@ -489,11 +501,13 @@ def main(page: ft.Page) -> None:
                     save_history(history_path, history_entries)
                     render_history()
                     refresh_clear_button()
+                    refresh_queue_progress()
                     page.update()
                 except Exception as exc:  # noqa: BLE001 - any pipeline failure is shown in the row
                     job.set_status("Error", FAILED, "error")
                     job.set_detail(str(exc) or exc.__class__.__name__)
                     refresh_clear_button()
+                    refresh_queue_progress()
                     page.update()
                 finally:
                     shutil.rmtree(workdir, ignore_errors=True)
@@ -508,6 +522,7 @@ def main(page: ft.Page) -> None:
         pick_btn.disabled = False
         dir_btn.disabled = False
         refresh_clear_button()
+        refresh_queue_progress()
         page.update()
 
     pick_btn.on_click = pick_files
@@ -555,6 +570,7 @@ def main(page: ft.Page) -> None:
                             weight=ft.FontWeight.BOLD,
                             expand=True,
                         ),
+                        progress_text,
                         clear_btn,
                     ],
                 ),
@@ -630,6 +646,7 @@ def main(page: ft.Page) -> None:
     )
 
     render_history()
+    refresh_queue_progress()
     page.padding = 20
     page.add(
         ft.SafeArea(

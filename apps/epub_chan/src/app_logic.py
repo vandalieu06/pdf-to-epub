@@ -6,7 +6,7 @@ import json
 import os
 import subprocess
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -270,3 +270,10 @@ def resolve_parallel_jobs(
     if value in ("1", "2", "3"):
         return int(value)
     return auto_parallel_jobs(cpu_count=cpu_count, memory_bytes=memory_bytes)
+
+
+def queue_progress(outcomes: Iterable[str]) -> str:
+    """Compact completed/total counter for the visible queue."""
+    values = list(outcomes)
+    completed = sum(1 for outcome in values if outcome in ("done", "error"))
+    return f"{completed}/{len(values)}"

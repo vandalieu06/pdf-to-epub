@@ -18,6 +18,7 @@ from app_logic import (
     job_summary,
     load_history,
     parse_int,
+    queue_progress,
     resolve_parallel_jobs,
     save_history,
 )
@@ -275,3 +276,10 @@ def test_resolve_parallel_jobs_accepts_explicit_values_and_auto() -> None:
 
 def test_detect_memory_bytes_positive() -> None:
     assert detect_memory_bytes() > 0
+
+
+def test_queue_progress_counts_terminal_outcomes() -> None:
+    assert queue_progress([]) == "0/0"
+    assert queue_progress(["queued", "running"]) == "0/2"
+    assert queue_progress(["done", "running", "queued"]) == "1/3"
+    assert queue_progress(["done", "error", "done"]) == "3/3"

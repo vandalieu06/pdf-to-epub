@@ -592,6 +592,9 @@ apps/epub_chan/
 - El historial vive en `~/Library/Application Support/EPUB-chan/history.json` (tope de 200
   entradas): `save_history` escribe de forma atómica (temporal + `os.replace`) y tanto una
   carga corrupta como un fallo de escritura se degradan sin romper la UI.
+- La cabecera de la cola muestra `XX/XX` mediante `queue_progress(outcomes)` de
+  `app_logic.py` (cuenta `done` y `error` sobre las filas visibles) y se refresca al añadir
+  PDFs, al terminar o fallar cada fila y al limpiar completados.
 - `app_logic.py` concentra la traducción UI → `ConversionOptions` y la lógica del historial;
   se testea en `tests/test_app_logic.py` (el `pythonpath` de pytest incluye
   `apps/epub_chan/src`).

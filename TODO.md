@@ -22,7 +22,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   icono a mayor escala, `31` alinear verticalmente estados y acciones en la cola, `32`
   historial persistente de conversiones y limpiar completados en EPUB-chan, `33` opciones
   colapsables y autoocultas durante la conversión, `34` conversiones en paralelo con
-  selector y modo automático por hardware.
+  selector y modo automático por hardware, `35` contador `XX/XX` de progreso en la cola.
 - Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
   NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
   Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
@@ -124,6 +124,9 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   ad-hoc, módulos Python nativos arm64, Python 3.13, `pdf_to_epub`/`pymupdf`/`pdf2docx`
   embebidos) y `make_dmg.sh` → `.dmg` (237 MB); arranque de humo OK; 461 tests + 1 skipped y
   ruff limpios. Colores de la UI con tokens de tema (modo oscuro/claro legibles).
+- Resultado 35 (contador de cola): cabecera con `XX/XX` (`queue_progress` cuenta `done` y
+  `error`); se actualiza al añadir, terminar/fallar cada fila y limpiar completados; 472
+  tests + 1 skipped y ruff limpios; prueba manual pendiente del usuario.
 - Resultado 34 (conversiones en paralelo): selector Automático/1/2/3 en Opciones; heurística
   CPU/RAM en `app_logic.py` (`auto_parallel_jobs`; este Mac 10 CPU/24 GiB → 2); scheduler con
   `asyncio.Semaphore` + `asyncio.gather` por fila; 471 tests + 1 skipped y ruff limpios;
@@ -154,7 +157,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   `icon.png` 1024×1024 RGBA) y `EPUB-chan.app`/`EPUB-chan.dmg`; 461 tests + 1 skipped y ruff
   limpios.
 - Último commit: ver `git log --oneline -5` (cada spec va en un commit).
-- Verificación: `uv run pytest` (**468 passed, 1 skipped**) y `uv run ruff check .` (limpio).
+- Verificación: `uv run pytest` (**472 passed, 1 skipped**) y `uv run ruff check .` (limpio).
 - Documentación autoritativa: `docs/arquitectura.md`, `docs/uso.md`, `docs/features.md`.
 - Portadas: desde la spec 09 la portada se elige con señales del PDF (páginas 1–3, área,
   aspecto, resolución, uniformidad, ocurrencia y texto); la 23 desempata por página más

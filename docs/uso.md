@@ -462,7 +462,9 @@ apps/epub_chan/make_dmg.sh           # crea apps/epub_chan/build/macos/EPUB-chan
     este Mac 2), 1, 2 o 3 trabajos a la vez según CPU/RAM, o forzar 1 (secuencial). Al
     terminar
     muestra las salidas (`base.epub` o `base.partNN.epub`) con «Mostrar en Finder» y un
-    resumen (capítulos, imágenes, partes, validación). Los errores se muestran en la fila y
+    resumen (capítulos, imágenes, partes, validación). La cabecera «Cola de conversión»
+    muestra el contador `XX/XX` (terminados/total; `Hecho` y `Error` cuentan como
+    terminados) y se actualiza al terminar cada fila. Los errores se muestran en la fila y
     la cola continúa. «Limpiar completados» retira de la cola las filas terminadas
     (`Hecho`/`Error`) sin borrar los EPUB del disco ni el historial.
   - **Historial**: lista de conversiones completadas (más reciente primero) con nombre del
