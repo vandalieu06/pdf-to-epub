@@ -14,6 +14,7 @@ from app_logic import (
     HistoryEntry,
     UiSettings,
     add_history_entry,
+    auto_parallel_jobs,
     build_options,
     default_history_path,
     format_history_date,
@@ -21,6 +22,7 @@ from app_logic import (
     job_summary,
     load_history,
     parse_int,
+    resolve_parallel_jobs,
     save_history,
 )
 
@@ -193,6 +195,17 @@ def main(page: ft.Page) -> None:
     )
     cover_cb = ft.Checkbox(label="Portada automática", value=True)
     strict_cb = ft.Checkbox(label="Estricto de capítulos", value=False)
+    parallel_dd = ft.Dropdown(
+        label="Conversiones en paralelo",
+        value="auto",
+        width=240,
+        options=[
+            ft.DropdownOption(key="auto", text=f"Automático ({auto_parallel_jobs()})"),
+            ft.DropdownOption(key="1", text="1 (secuencial)"),
+            ft.DropdownOption(key="2", text="2"),
+            ft.DropdownOption(key="3", text="3"),
+        ],
+    )
 
     pick_btn = ft.Button("Elegir PDFs", icon=ft.Icons.UPLOAD_FILE)
     dir_btn = ft.Button("Cambiar carpeta", icon=ft.Icons.FOLDER_OPEN)
@@ -224,7 +237,11 @@ def main(page: ft.Page) -> None:
         spacing=10,
         controls=[
             ft.Row(spacing=12, wrap=True, controls=[mode_dd, split_field, quality_field]),
-            ft.Row(spacing=18, wrap=True, controls=[cover_cb, strict_cb]),
+            ft.Row(
+                spacing=18,
+                wrap=True,
+                controls=[cover_cb, strict_cb, parallel_dd],
+            ),
         ],
     )
     options_btn = ft.TextButton(
@@ -433,45 +450,55 @@ def main(page: ft.Page) -> None:
         assert isinstance(output_dir, Path)
         output_dir.mkdir(parents=True, exist_ok=True)
         loop = asyncio.get_running_loop()
+        workers = resolve_parallel_jobs(parallel_dd.value)
+        semaphore = asyncio.Semaphore(workers)
 
-        for job in pending_jobs:
-            job.set_status("Procesando", WORKING, "running")
-            job.set_detail("Preparando conversión…")
-            workdir = Path(tempfile.mkdtemp(prefix="pdf-to-epub-"))
-            options = build_options(job.pdf, output_dir, workdir, settings)
+        async def convert_job(job: JobRow) -> None:
+            nonlocal history_entries
+            async with semaphore:
+                job.set_status("Procesando", WORKING, "running")
+                job.set_detail("Preparando conversión…")
+                workdir = Path(tempfile.mkdtemp(prefix="pdf-to-epub-"))
+                options = build_options(job.pdf, output_dir, workdir, settings)
 
-            def progress(message: str, row: JobRow = job) -> None:
-                loop.call_soon_threadsafe(row.set_detail, message)
+                def progress(message: str, row: JobRow = job) -> None:
+                    loop.call_soon_threadsafe(row.set_detail, message)
 
-            try:
-                reports = await asyncio.to_thread(run_split, options, progress=progress)
-                outputs = job_outputs(reports)
-                for path in outputs:
-                    job.add_output(path)
-                summary = job_summary(reports)
-                job.set_detail(summary)
-                job.set_status("Hecho", DONE, "done")
-                entry = HistoryEntry(
-                    pdf_name=job.pdf.name,
-                    pdf_path=str(job.pdf),
-                    outputs=tuple(str(path) for path in outputs),
-                    completed_at=datetime.now()
-                    .astimezone()
-                    .isoformat(timespec="seconds"),
-                    summary=summary,
-                )
-                history_entries = add_history_entry(history_entries, entry)
-                save_history(history_path, history_entries)
-                render_history()
-                refresh_clear_button()
-                page.update()
-            except Exception as exc:  # noqa: BLE001 - any pipeline failure is shown in the row
-                job.set_status("Error", FAILED, "error")
-                job.set_detail(str(exc) or exc.__class__.__name__)
-                refresh_clear_button()
-                page.update()
-            finally:
-                shutil.rmtree(workdir, ignore_errors=True)
+                try:
+                    reports = await asyncio.to_thread(
+                        run_split,
+                        options,
+                        progress=progress,
+                    )
+                    outputs = job_outputs(reports)
+                    for path in outputs:
+                        job.add_output(path)
+                    summary = job_summary(reports)
+                    job.set_detail(summary)
+                    job.set_status("Hecho", DONE, "done")
+                    entry = HistoryEntry(
+                        pdf_name=job.pdf.name,
+                        pdf_path=str(job.pdf),
+                        outputs=tuple(str(path) for path in outputs),
+                        completed_at=datetime.now()
+                        .astimezone()
+                        .isoformat(timespec="seconds"),
+                        summary=summary,
+                    )
+                    history_entries = add_history_entry(history_entries, entry)
+                    save_history(history_path, history_entries)
+                    render_history()
+                    refresh_clear_button()
+                    page.update()
+                except Exception as exc:  # noqa: BLE001 - any pipeline failure is shown in the row
+                    job.set_status("Error", FAILED, "error")
+                    job.set_detail(str(exc) or exc.__class__.__name__)
+                    refresh_clear_button()
+                    page.update()
+                finally:
+                    shutil.rmtree(workdir, ignore_errors=True)
+
+        await asyncio.gather(*(convert_job(job) for job in pending_jobs))
 
         queue.clear()
         state["running"] = False

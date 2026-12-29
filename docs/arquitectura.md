@@ -579,7 +579,12 @@ apps/epub_chan/
 ```
 
 - `main.py` llama a `run_split` en `asyncio.to_thread`; el callback `progress` del pipeline se
-  traduce a la fila del job con `loop.call_soon_threadsafe`.
+  traduce a la fila del job con `loop.call_soon_threadsafe`. Las conversiones pendientes se
+  lanzan con `asyncio.gather` y un `asyncio.Semaphore(workers)` limita cuántas corren a la
+  vez; cada una tiene su `workdir` temporal propio. `resolve_parallel_jobs` decide los
+  workers desde el selector (`auto`/1/2/3) y `auto_parallel_jobs` usa CPU y RAM
+  (`detect_memory_bytes`): 1 con <4 CPU o <8 GiB, 3 con ≥12 CPU y ≥32 GiB, 2 en el resto
+  (tope 3).
 - La ventana alterna las vistas Inicio e Historial con `NavigationRail` (visibilidad, sin
   router ni ventana aparte). Las filas de la cola llevan la columna de contenido y un riel
   derecho con estado y acciones; «Limpiar completados» quita las filas terminales

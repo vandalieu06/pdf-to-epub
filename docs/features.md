@@ -26,11 +26,12 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
 - **Web local `pdf-to-epub-web`** con el extra `web`: subida de varios PDFs, cola FIFO,
   estados pendiente/procesando/procesado/error y ajustes de lote, reutilizando el mismo
   pipeline que la CLI.
-- **App de escritorio EPUB-chan para macOS (specs 27/28/31/32/33)**: `.app` arm64 y `.dmg` que
-  reutilizan `core.pipeline.run_split` sin servidor; `NavigationRail` con Inicio e Historial,
-  panel de opciones colapsable y autooculto durante la conversión, cola secuencial con
-  progreso y estados alineados, opciones básicas (modo, split, calidad, portada, estricto),
-  salidas con «Mostrar en Finder», limpieza de completados, historial persistente en JSON
+- **App de escritorio EPUB-chan para macOS (specs 27/28/31/32/33/34)**: `.app` arm64 y `.dmg`
+  que reutilizan `core.pipeline.run_split` sin servidor; `NavigationRail` con Inicio e
+  Historial, panel de opciones colapsable y autooculto durante la conversión, cola con
+  progreso, estados alineados y conversiones en paralelo (selector Automático/1/2/3 con
+  heurística CPU/RAM), opciones básicas (modo, split, calidad, portada, estricto), salidas
+  con «Mostrar en Finder», limpieza de completados, historial persistente en JSON
   (`~/Library/Application Support/EPUB-chan/history.json`) con «Vaciar historial» e icono
   propio de libro mágico (SVG → PNG 1024×1024).
 - **Ruta de salida editable por lote** en la web, con validación en servidor y nombres

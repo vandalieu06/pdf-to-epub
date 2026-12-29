@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -16,6 +17,8 @@ from pdf_to_epub.core.models import ConversionReport
 SplitMode = Literal["auto", "book", "webnovel"]
 SPLIT_MODES: tuple[SplitMode, ...] = ("auto", "book", "webnovel")
 HISTORY_LIMIT = 200
+MAX_PARALLEL_JOBS = 3
+GIB = 1024**3
 
 
 @dataclass(frozen=True, slots=True)
@@ -219,3 +222,51 @@ def format_history_date(completed_at: str) -> str:
     if len(completed_at) >= 16 and completed_at[10] == "T":
         return f"{completed_at[:10]} {completed_at[11:16]}"
     return completed_at
+
+
+def detect_memory_bytes() -> int:
+    """Total physical memory in bytes, or 0 when it cannot be detected."""
+    try:
+        pages = int(os.sysconf("SC_PHYS_PAGES"))
+        page_size = int(os.sysconf("SC_PAGE_SIZE"))
+        if pages > 0 and page_size > 0:
+            return pages * page_size
+    except (AttributeError, OSError, ValueError):
+        pass
+    try:
+        raw = subprocess.check_output(
+            ["sysctl", "-n", "hw.memsize"],
+            text=True,
+        ).strip()
+        if raw.isdigit():
+            return int(raw)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return 0
+
+
+def auto_parallel_jobs(
+    cpu_count: int | None = None,
+    memory_bytes: int | None = None,
+) -> int:
+    """Conservative default for concurrent conversions based on CPU and RAM."""
+    cpu = cpu_count if cpu_count is not None else (os.cpu_count() or 1)
+    memory = memory_bytes if memory_bytes is not None else detect_memory_bytes()
+    if cpu < 4 or memory < 8 * GIB:
+        return 1
+    if cpu >= 12 and memory >= 32 * GIB:
+        return 3
+    return 2
+
+
+def resolve_parallel_jobs(
+    choice: str | None,
+    *,
+    cpu_count: int | None = None,
+    memory_bytes: int | None = None,
+) -> int:
+    """Resolve the parallel selector: `auto`/invalid -> hardware heuristic, else 1..3."""
+    value = str(choice or "").strip()
+    if value in ("1", "2", "3"):
+        return int(value)
+    return auto_parallel_jobs(cpu_count=cpu_count, memory_bytes=memory_bytes)

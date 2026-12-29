@@ -8,14 +8,17 @@ from app_logic import (
     HistoryEntry,
     UiSettings,
     add_history_entry,
+    auto_parallel_jobs,
     build_options,
     default_history_path,
+    detect_memory_bytes,
     format_elapsed,
     format_history_date,
     job_outputs,
     job_summary,
     load_history,
     parse_int,
+    resolve_parallel_jobs,
     save_history,
 )
 
@@ -248,3 +251,27 @@ def test_format_history_date() -> None:
     assert format_history_date("2026-12-27T10:30:00-03:00") == "2026-12-27 10:30"
     assert format_history_date("sin-fecha") == "sin-fecha"
     assert format_history_date("2026-12-27") == "2026-12-27"
+
+
+def test_auto_parallel_jobs_uses_cpu_and_memory_thresholds() -> None:
+    assert auto_parallel_jobs(2, 16 * 1024**3) == 1
+    assert auto_parallel_jobs(8, 4 * 1024**3) == 1
+    assert auto_parallel_jobs(4, 8 * 1024**3) == 2
+    assert auto_parallel_jobs(10, 24 * 1024**3) == 2
+    assert auto_parallel_jobs(11, 64 * 1024**3) == 2
+    assert auto_parallel_jobs(12, 32 * 1024**3) == 3
+    assert auto_parallel_jobs(16, 64 * 1024**3) == 3
+    assert auto_parallel_jobs(1, 0) == 1
+
+
+def test_resolve_parallel_jobs_accepts_explicit_values_and_auto() -> None:
+    assert resolve_parallel_jobs("auto", cpu_count=10, memory_bytes=24 * 1024**3) == 2
+    assert resolve_parallel_jobs("1", cpu_count=16, memory_bytes=64 * 1024**3) == 1
+    assert resolve_parallel_jobs("2", cpu_count=2, memory_bytes=4 * 1024**3) == 2
+    assert resolve_parallel_jobs("3", cpu_count=4, memory_bytes=8 * 1024**3) == 3
+    assert resolve_parallel_jobs("4", cpu_count=10, memory_bytes=24 * 1024**3) == 2
+    assert resolve_parallel_jobs(None, cpu_count=10, memory_bytes=24 * 1024**3) == 2
+
+
+def test_detect_memory_bytes_positive() -> None:
+    assert detect_memory_bytes() > 0
