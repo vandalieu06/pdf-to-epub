@@ -593,8 +593,13 @@ apps/epub_chan/
   entradas): `save_history` escribe de forma atómica (temporal + `os.replace`) y tanto una
   carga corrupta como un fallo de escritura se degradan sin romper la UI.
 - La cabecera de la cola muestra `XX/XX` mediante `queue_progress(outcomes)` de
-  `app_logic.py` (cuenta `done` y `error` sobre las filas visibles) y se refresca al añadir
-  PDFs, al terminar o fallar cada fila y al limpiar completados.
+  `app_logic.py` (cuenta `TERMINAL_OUTCOMES = done/error/cancelled` sobre las filas visibles)
+  y se refresca al añadir PDFs, al terminar o fallar cada fila y al limpiar completados.
+- **Cancelar** activa `state["cancel_requested"]`: las filas `queued` pasan a `cancelled`
+  («Cancelado») sin llamar a `run_split`; las que ya están en `Procesando` terminan su
+  trabajo actual (pdf2docx no es abortable de forma segura desde un hilo) y el lote se cierra
+  al liberar los slots; las canceladas no entran al historial. «Limpiar completados» usa
+  `is_terminal_outcome` y retira también las canceladas.
 - `app_logic.py` concentra la traducción UI → `ConversionOptions` y la lógica del historial;
   se testea en `tests/test_app_logic.py` (el `pythonpath` de pytest incluye
   `apps/epub_chan/src`).

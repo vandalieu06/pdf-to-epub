@@ -18,6 +18,7 @@ from app_logic import (
     build_options,
     default_history_path,
     format_history_date,
+    is_terminal_outcome,
     job_outputs,
     job_summary,
     load_history,
@@ -156,6 +157,7 @@ def main(page: ft.Page) -> None:
         "queue": [],
         "jobs": [],
         "running": False,
+        "cancel_requested": False,
         "options_was_expanded": True,
     }
 
@@ -211,6 +213,7 @@ def main(page: ft.Page) -> None:
     pick_btn = ft.Button("Elegir PDFs", icon=ft.Icons.UPLOAD_FILE)
     dir_btn = ft.Button("Cambiar carpeta", icon=ft.Icons.FOLDER_OPEN)
     convert_btn = ft.FilledButton("Convertir", icon=ft.Icons.PICTURE_AS_PDF, disabled=True)
+    cancel_btn = ft.Button("Cancelar", icon=ft.Icons.CANCEL, disabled=True)
     clear_btn = ft.TextButton(
         "Limpiar completados",
         icon=ft.Icons.DELETE_SWEEP,
@@ -273,7 +276,7 @@ def main(page: ft.Page) -> None:
 
     def refresh_clear_button() -> None:
         clear_btn.disabled = not any(
-            job.outcome in ("done", "error") for job in job_list()
+            is_terminal_outcome(job.outcome) for job in job_list()
         )
 
     def refresh_queue_progress() -> None:
@@ -347,7 +350,7 @@ def main(page: ft.Page) -> None:
         queue = state["queue"]
         assert isinstance(queue, list)
         jobs = job_list()
-        finished = [job for job in jobs if job.outcome in ("done", "error")]
+        finished = [job for job in jobs if is_terminal_outcome(job.outcome)]
         if not finished:
             return
         for job in finished:
@@ -357,6 +360,25 @@ def main(page: ft.Page) -> None:
             if job in queue:
                 queue.remove(job)
         empty_note.visible = not jobs
+        refresh_clear_button()
+        refresh_queue_progress()
+        page.update()
+
+    def request_cancel(e: ft.Event[ft.Button]) -> None:
+        if not state["running"] or state["cancel_requested"]:
+            return
+        state["cancel_requested"] = True
+        cancel_btn.disabled = True
+        cancel_btn.content = "Cancelando…"
+        queue = state["queue"]
+        assert isinstance(queue, list)
+        for job in job_list():
+            if job.outcome != "queued":
+                continue
+            if job in queue:
+                queue.remove(job)
+            job.set_detail("Cancelado antes de empezar")
+            job.set_status("Cancelado", IDLE, "cancelled")
         refresh_clear_button()
         refresh_queue_progress()
         page.update()
@@ -443,12 +465,15 @@ def main(page: ft.Page) -> None:
             return
 
         state["running"] = True
+        state["cancel_requested"] = False
         state["options_was_expanded"] = bool(options_body.visible)
         set_options_expanded(False)
         options_btn.disabled = True
         convert_btn.disabled = True
         pick_btn.disabled = True
         dir_btn.disabled = True
+        cancel_btn.content = "Cancelar"
+        cancel_btn.disabled = False
         page.update()
 
         settings = UiSettings(
@@ -468,6 +493,14 @@ def main(page: ft.Page) -> None:
         async def convert_job(job: JobRow) -> None:
             nonlocal history_entries
             async with semaphore:
+                if state["cancel_requested"] or job.outcome == "cancelled":
+                    if job.outcome != "cancelled":
+                        job.set_detail("Cancelado antes de empezar")
+                        job.set_status("Cancelado", IDLE, "cancelled")
+                        refresh_clear_button()
+                        refresh_queue_progress()
+                        page.update()
+                    return
                 job.set_status("Procesando", WORKING, "running")
                 job.set_detail("Preparando conversión…")
                 workdir = Path(tempfile.mkdtemp(prefix="pdf-to-epub-"))
@@ -516,8 +549,11 @@ def main(page: ft.Page) -> None:
 
         queue.clear()
         state["running"] = False
+        state["cancel_requested"] = False
         options_btn.disabled = False
         set_options_expanded(bool(state["options_was_expanded"]))
+        cancel_btn.disabled = True
+        cancel_btn.content = "Cancelar"
         convert_btn.disabled = True
         pick_btn.disabled = False
         dir_btn.disabled = False
@@ -528,12 +564,17 @@ def main(page: ft.Page) -> None:
     pick_btn.on_click = pick_files
     dir_btn.on_click = choose_dir
     convert_btn.on_click = convert
+    cancel_btn.on_click = request_cancel
     clear_btn.on_click = clear_completed
     clear_history_btn.on_click = ask_clear_history
     options_btn.on_click = toggle_options
 
     header = ft.Column(spacing=2, controls=[title, subtitle])
-    buttons_row = ft.Row(spacing=10, wrap=True, controls=[pick_btn, dir_btn, convert_btn])
+    buttons_row = ft.Row(
+        spacing=10,
+        wrap=True,
+        controls=[pick_btn, dir_btn, convert_btn, cancel_btn],
+    )
     options_card = ft.Container(
         padding=14,
         border_radius=12,

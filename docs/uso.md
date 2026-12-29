@@ -463,10 +463,12 @@ apps/epub_chan/make_dmg.sh           # crea apps/epub_chan/build/macos/EPUB-chan
     terminar
     muestra las salidas (`base.epub` o `base.partNN.epub`) con «Mostrar en Finder» y un
     resumen (capítulos, imágenes, partes, validación). La cabecera «Cola de conversión»
-    muestra el contador `XX/XX` (terminados/total; `Hecho` y `Error` cuentan como
-    terminados) y se actualiza al terminar cada fila. Los errores se muestran en la fila y
-    la cola continúa. «Limpiar completados» retira de la cola las filas terminadas
-    (`Hecho`/`Error`) sin borrar los EPUB del disco ni el historial.
+    muestra el contador `XX/XX` (terminados/total; `Hecho`, `Error` y `Cancelado` cuentan
+    como terminados) y se actualiza al terminar cada fila. Los errores se muestran en la
+    fila y la cola continúa. **Cancelar** detiene las conversiones pendientes al instante
+    (pasan a `Cancelado`) y deja terminar las que ya están `Procesando`; al acabar se
+    rehabilitan los controles. «Limpiar completados» retira de la cola las filas terminadas
+    (`Hecho`/`Error`/`Cancelado`) sin borrar los EPUB del disco ni el historial.
   - **Historial**: lista de conversiones completadas (más reciente primero) con nombre del
     PDF, fecha/hora, resumen y «Mostrar en Finder» por cada EPUB. Se guarda en
     `~/Library/Application Support/EPUB-chan/history.json` y sobrevive reinicios; «Vaciar

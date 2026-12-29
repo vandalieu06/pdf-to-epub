@@ -19,6 +19,11 @@ SPLIT_MODES: tuple[SplitMode, ...] = ("auto", "book", "webnovel")
 HISTORY_LIMIT = 200
 MAX_PARALLEL_JOBS = 3
 GIB = 1024**3
+TERMINAL_OUTCOMES = frozenset({"done", "error", "cancelled"})
+
+def is_terminal_outcome(outcome: str) -> bool:
+    """Whether a job outcome is finished (success, error or cancelled)."""
+    return outcome in TERMINAL_OUTCOMES
 
 
 @dataclass(frozen=True, slots=True)
@@ -275,5 +280,5 @@ def resolve_parallel_jobs(
 def queue_progress(outcomes: Iterable[str]) -> str:
     """Compact completed/total counter for the visible queue."""
     values = list(outcomes)
-    completed = sum(1 for outcome in values if outcome in ("done", "error"))
+    completed = sum(1 for outcome in values if is_terminal_outcome(outcome))
     return f"{completed}/{len(values)}"

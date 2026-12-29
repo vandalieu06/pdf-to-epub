@@ -14,6 +14,7 @@ from app_logic import (
     detect_memory_bytes,
     format_elapsed,
     format_history_date,
+    is_terminal_outcome,
     job_outputs,
     job_summary,
     load_history,
@@ -283,3 +284,16 @@ def test_queue_progress_counts_terminal_outcomes() -> None:
     assert queue_progress(["queued", "running"]) == "0/2"
     assert queue_progress(["done", "running", "queued"]) == "1/3"
     assert queue_progress(["done", "error", "done"]) == "3/3"
+
+
+def test_is_terminal_outcome() -> None:
+    assert is_terminal_outcome("done") is True
+    assert is_terminal_outcome("error") is True
+    assert is_terminal_outcome("cancelled") is True
+    assert is_terminal_outcome("queued") is False
+    assert is_terminal_outcome("running") is False
+
+
+def test_queue_progress_counts_cancelled_as_terminal() -> None:
+    assert queue_progress(["done", "cancelled", "queued"]) == "2/3"
+    assert queue_progress(["cancelled", "cancelled"]) == "2/2"
