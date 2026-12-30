@@ -77,8 +77,18 @@ En `pdf/headers_footers.py`:
    secuencias de dígitos sustituidas por `#` y en minúsculas. Así `"12 | Página"` y
    `"13 | Página"` comparten huella.
 4. Se agrupa por huella; si aparece en al menos `min_ratio` de las páginas (por defecto
-   0.5, mínimo 2 páginas) es candidato.
-5. Los rectángulos candidatos se redactan (`add_redact_annot` + `apply_redactions`, sin
+   0.5, mínimo 2 páginas) es candidato semilla.
+5. **Extensión multilínea** (spec 39): desde cada semilla se mira el bloque inmediatamente
+   siguiente (header) o anterior (footer); se confirma si está a distancia de línea
+   (`gap <= altura de línea`), su centro sigue dentro del 25 % superior/inferior
+   (`MULTILINE_ZONE_RATIO = 0.25`) y su huella repite en ≥ `min_ratio` páginas. La regla es
+   transitiva (hasta 8 bloques) para títulos largos de 3–6 líneas.
+6. **Secuencias canónicas** (spec 39): con los bloques confirmados contiguos anclados en la
+   banda se forma una firma concatenada que debe repetir en ≥ `min_ratio` páginas; las
+   rachas de bloques (≤6, dentro del 25 %, ancladas) cuya firma coincida se eliminan aunque
+   el header venga partido/fusionado distinto en esas páginas (p. ej. 3 bloques en dos
+   páginas y 2 en el resto).
+7. Los rectángulos candidatos se redactan (`add_redact_annot` + `apply_redactions`, sin
    tocar imágenes ni vectores) y se guarda `.clean.pdf`.
 
 Si no hay candidatos se usa el PDF original sin copiarlo. `clean.py` es la red de

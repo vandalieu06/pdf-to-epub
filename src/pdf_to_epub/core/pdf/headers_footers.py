@@ -26,6 +26,9 @@ from ..text import normalize_text
 
 DEFAULT_MARGIN = 0.08
 MAX_BLOCK_AREA_RATIO = 0.15
+MULTILINE_ZONE_RATIO = 0.25
+MAX_MULTILINE_BLOCKS = 8
+MAX_CANONICAL_BLOCKS = 6
 
 Block = tuple[float, float, float, float, str]
 
@@ -53,6 +56,21 @@ class DetectionResult:
     removals: list[tuple[int, float, float, float, float]] = field(default_factory=list)
 
 
+def _center_y(block: Block) -> float:
+    return (block[1] + block[3]) / 2.0
+
+
+def _area_ok(
+    page: PageGeometry, block: Block, max_block_area_ratio: float
+) -> bool:
+    page_area = page.width * page.height
+    if page_area <= 0:
+        return True
+    x0, y0, x1, y1, _text = block
+    block_area = max(0.0, x1 - x0) * max(0.0, y1 - y0)
+    return block_area / page_area <= max_block_area_ratio
+
+
 def detect_headers_footers(
     pages: list[PageGeometry],
     *,
@@ -61,51 +79,278 @@ def detect_headers_footers(
     min_ratio: float = 0.5,
     max_block_area_ratio: float = MAX_BLOCK_AREA_RATIO,
 ) -> DetectionResult:
-    """Find repeated/page-number-like blocks inside the top and bottom margin bands."""
-    page_count = len(pages)
+    """Find repeated/page-number-like blocks inside the top and bottom bands.
+
+    Multi-line headers/footers are grown from the margin band: a block immediately
+    below a confirmed header (or above a confirmed footer) joins it when its text
+    repeats on enough pages and it stays inside the top/bottom 25 % zone. A final
+    canonical-sequence pass absorbs pages where the same repeated header is wrapped
+    into a different number of blocks (e.g. two blocks on most pages, three on a few).
+    """
     result = DetectionResult()
+    page_count = len(pages)
     if page_count == 0:
         return result
 
     min_pages = max(2, math.ceil(page_count * min_ratio))
-    band_blocks: list[tuple[int, Block, str, str, str]] = []
-
+    entries_by_page: list[list[tuple[Block, str, str, bool]]] = []
     for page in pages:
-        page_area = page.width * page.height
-        top_limit = page.height * header_margin
-        bottom_limit = page.height * (1.0 - footer_margin)
+        entries: list[tuple[Block, str, str, bool]] = []
         for block in page.blocks:
-            x0, y0, x1, y1, text = block
-            normalized = normalize_text(text)
+            normalized = normalize_text(block[4])
             if not normalized:
                 continue
-            center_y = (y0 + y1) / 2.0
-            if center_y <= top_limit:
-                kind = "header"
-            elif center_y >= bottom_limit:
-                kind = "footer"
-            else:
-                continue
-            block_area = max(0.0, x1 - x0) * max(0.0, y1 - y0)
-            if page_area > 0 and block_area / page_area > max_block_area_ratio:
-                continue
-            band_blocks.append(
-                (page.index, block, normalized, kind, fingerprint(normalized))
+            entries.append(
+                (
+                    block,
+                    normalized,
+                    fingerprint(normalized),
+                    _area_ok(page, block, max_block_area_ratio),
+                )
             )
+        entries.sort(key=lambda item: (item[0][1], item[0][0], item[0][3], item[0][2]))
+        entries_by_page.append(entries)
 
-    occurrences: dict[str, list[tuple[int, Block, str, str]]] = defaultdict(list)
-    for page_index, block, normalized, kind, key in band_blocks:
-        occurrences[key].append((page_index, block, normalized, kind))
+    confirmed: dict[str, dict[str, object]] = {}
+    seed_occ: dict[str, list[tuple[int, int]]] = defaultdict(list)
+    seed_text: dict[str, str] = {}
+    for page_index, page in enumerate(pages):
+        top_limit = page.height * header_margin
+        bottom_limit = page.height * (1.0 - footer_margin)
+        for position, (block, normalized, key, area_ok) in enumerate(
+            entries_by_page[page_index]
+        ):
+            if not area_ok:
+                continue
+            center_y = _center_y(block)
+            if center_y <= top_limit or center_y >= bottom_limit:
+                seed_occ[key].append((page_index, position))
+                seed_text.setdefault(key, normalized)
 
-    for _key, entries in occurrences.items():
-        pages_found = sorted({entry[0] for entry in entries})
-        if len(pages_found) >= min_pages:
-            result.candidates.append(
-                HeaderFooterCandidate(text=entries[0][2], kind=entries[0][3], pages=pages_found)
+    for key, occ in seed_occ.items():
+        pages_found = {page_index for page_index, _pos in occ}
+        if len(pages_found) < min_pages:
+            continue
+        first_page, first_pos = occ[0]
+        first_block = entries_by_page[first_page][first_pos][0]
+        kind = "header" if _center_y(first_block) < pages[first_page].height / 2 else "footer"
+        confirmed[key] = {
+            "text": seed_text[key],
+            "kind": kind,
+            "occ": set(occ),
+            "pages": set(pages_found),
+        }
+
+    for _ in range(MAX_MULTILINE_BLOCKS):
+        neighbor_occ: dict[str, set[tuple[int, int]]] = defaultdict(set)
+        neighbor_meta: dict[str, tuple[str, str]] = {}
+        for info in confirmed.values():
+            for page_index, position in info["occ"]:  # type: ignore[union-attr]
+                page = pages[page_index]
+                entries = entries_by_page[page_index]
+                block = entries[position][0]
+                is_header = _center_y(block) < page.height / 2
+                neighbor_pos = position + 1 if is_header else position - 1
+                if not 0 <= neighbor_pos < len(entries):
+                    continue
+                neighbor, normalized, key, area_ok = entries[neighbor_pos]
+                if not area_ok:
+                    continue
+                center_y = _center_y(neighbor)
+                if is_header:
+                    if center_y > page.height * MULTILINE_ZONE_RATIO:
+                        continue
+                    gap = neighbor[1] - block[3]
+                    kind = "header"
+                else:
+                    if center_y < page.height * (1.0 - MULTILINE_ZONE_RATIO):
+                        continue
+                    gap = block[1] - neighbor[3]
+                    kind = "footer"
+                line_height = max(
+                    block[3] - block[1],
+                    neighbor[3] - neighbor[1],
+                    1.0,
+                )
+                if gap > line_height:
+                    continue
+                neighbor_occ[key].add((page_index, neighbor_pos))
+                neighbor_meta.setdefault(key, (normalized, kind))
+        added = False
+        for key, occ in neighbor_occ.items():
+            if key in confirmed:
+                continue
+            pages_found = {page_index for page_index, _pos in occ}
+            if len(pages_found) < min_pages:
+                continue
+            normalized, kind = neighbor_meta[key]
+            confirmed[key] = {
+                "text": normalized,
+                "kind": kind,
+                "occ": set(occ),
+                "pages": set(pages_found),
+            }
+            added = True
+        if not added:
+            break
+
+    # Canonical sequences of confirmed blocks anchored in the original margin band.
+    signatures: dict[str, dict[str, object]] = {}
+    for page_index, page in enumerate(pages):
+        entries = entries_by_page[page_index]
+        height = page.height
+        for kind in ("header", "footer"):
+            run: list[int] = []
+            for position, (block, _normalized, key, area_ok) in enumerate(entries):
+                center_y = _center_y(block)
+                in_zone = (
+                    center_y <= height * MULTILINE_ZONE_RATIO
+                    if kind == "header"
+                    else center_y >= height * (1.0 - MULTILINE_ZONE_RATIO)
+                )
+                info = confirmed.get(key)
+                if (
+                    area_ok
+                    and in_zone
+                    and info is not None
+                    and info["kind"] == kind
+                ):
+                    run.append(position)
+                    continue
+                if run:
+                    _add_signature(
+                        run,
+                        kind,
+                        page,
+                        entries,
+                        signatures,
+                        header_margin,
+                        footer_margin,
+                    )
+                    run = []
+            if run:
+                _add_signature(
+                    run,
+                    kind,
+                    page,
+                    entries,
+                    signatures,
+                    header_margin,
+                    footer_margin,
+                )
+
+    valid_signatures = {
+        key: info
+        for key, info in signatures.items()
+        if len(info["pages"]) >= min_pages  # type: ignore[arg-type]
+    }
+
+    matched_occ: dict[str, set[tuple[int, int]]] = defaultdict(set)
+    matched_text: dict[str, str] = {}
+    matched_kind: dict[str, str] = {}
+    for page_index, page in enumerate(pages):
+        entries = entries_by_page[page_index]
+        height = page.height
+        # Header runs anchored at the top band, growing downwards.
+        for start, (block, _normalized, _key, area_ok) in enumerate(entries):
+            if not area_ok or _center_y(block) > height * header_margin:
+                continue
+            parts: list[tuple[int, str]] = []
+            for end in range(start, min(start + MAX_CANONICAL_BLOCKS, len(entries))):
+                cand, normalized, _ckey, ok = entries[end]
+                if not ok or _center_y(cand) > height * MULTILINE_ZONE_RATIO:
+                    break
+                parts.append((end, normalized))
+                sig = fingerprint(" ".join(text for _pos, text in parts))
+                info = valid_signatures.get(sig)
+                if info is not None and info["kind"] == "header":
+                    for pos, text in parts:
+                        key = entries[pos][2]
+                        matched_occ[key].add((page_index, pos))
+                        matched_text.setdefault(key, text)
+                        matched_kind.setdefault(key, "header")
+                    break
+        # Footer runs anchored at the bottom band, growing upwards.
+        for end, (block, _normalized, _key, area_ok) in enumerate(entries):
+            if not area_ok or _center_y(block) < height * (1.0 - footer_margin):
+                continue
+            parts: list[tuple[int, str]] = []
+            for start in range(end, max(end - MAX_CANONICAL_BLOCKS, -1), -1):
+                cand, normalized, _ckey, ok = entries[start]
+                if (
+                    not ok
+                    or _center_y(cand)
+                    < height * (1.0 - MULTILINE_ZONE_RATIO)
+                ):
+                    break
+                parts.append((start, normalized))
+                sig = fingerprint(" ".join(text for _pos, text in reversed(parts)))
+                info = valid_signatures.get(sig)
+                if info is not None and info["kind"] == "footer":
+                    for pos, text in parts:
+                        key = entries[pos][2]
+                        matched_occ[key].add((page_index, pos))
+                        matched_text.setdefault(key, text)
+                        matched_kind.setdefault(key, "footer")
+                    break
+
+    all_occ: dict[str, set[tuple[int, int]]] = {}
+    candidate_text: dict[str, str] = {}
+    candidate_kind: dict[str, str] = {}
+    for key, info in confirmed.items():
+        all_occ[key] = set(info["occ"])  # type: ignore[arg-type]
+        candidate_text[key] = str(info["text"])
+        candidate_kind[key] = str(info["kind"])
+    for key, occ in matched_occ.items():
+        all_occ.setdefault(key, set()).update(occ)
+        candidate_text.setdefault(key, matched_text[key])
+        candidate_kind.setdefault(key, matched_kind[key])
+
+    for key, occ in all_occ.items():
+        pages_found = sorted({page_index for page_index, _pos in occ})
+        result.candidates.append(
+            HeaderFooterCandidate(
+                text=candidate_text[key],
+                kind=candidate_kind[key],
+                pages=pages_found,
             )
-            result.removals.extend(_removal(entry[1], entry[0]) for entry in entries)
+        )
+
+    removal_occ: dict[tuple[int, int], Block] = {}
+    for occ in all_occ.values():
+        for page_index, position in occ:
+            removal_occ[(page_index, position)] = entries_by_page[page_index][position][0]
+    for (page_index, _position), block in sorted(
+        removal_occ.items(), key=lambda item: (item[0][0], item[1][1], item[1][0])
+    ):
+        result.removals.append(_removal(block, page_index))
 
     return result
+
+
+def _add_signature(
+    run: list[int],
+    kind: str,
+    page: PageGeometry,
+    entries: list[tuple[Block, str, str, bool]],
+    signatures: dict[str, dict[str, object]],
+    header_margin: float,
+    footer_margin: float,
+) -> None:
+    if len(run) > MAX_CANONICAL_BLOCKS:
+        return
+    height = page.height
+    first_block = entries[run[0]][0]
+    last_block = entries[run[-1]][0]
+    if kind == "header":
+        anchored = _center_y(first_block) <= height * header_margin
+    else:
+        anchored = _center_y(last_block) >= height * (1.0 - footer_margin)
+    if not anchored:
+        return
+    signature = fingerprint(" ".join(entries[pos][1] for pos in run))
+    info = signatures.setdefault(signature, {"kind": kind, "pages": set()})
+    info["pages"].add(page.index)  # type: ignore[union-attr]
 
 
 def _removal(block: Block, page_index: int) -> tuple[int, float, float, float, float]:

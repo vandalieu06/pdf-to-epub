@@ -74,6 +74,113 @@ def test_detect_oversized_block_is_skipped() -> None:
     assert result.removals == []
 
 
+def test_detect_multiline_header_beyond_margin() -> None:
+    pages = [
+        _page(
+            i,
+            [
+                (72, 30, 500, 48, "Vida Relajada en una Isla Desierta en Otro Mundo"),
+                (72, 50, 500, 68, "Creación Durante la Transferencia de Clase"),
+                (72, 70, 500, 88, "Tranquila con las Chicas Hermosas – Volumen 01"),
+                (72, 120, 500, 140, f"Body {i}"),
+            ],
+        )
+        for i in range(8)
+    ]
+    result = detect_headers_footers(pages)
+    texts = {candidate.text for candidate in result.candidates}
+    assert "Tranquila con las Chicas Hermosas – Volumen 01" in texts
+    assert len(result.removals) == 24
+    assert all(removal[2] < 100 for removal in result.removals)
+
+
+def test_detect_multiline_header_split_variant_is_removed() -> None:
+    pages: list[PageGeometry] = []
+    for i in range(8):
+        if i < 6:
+            blocks = [
+                (
+                    72,
+                    30,
+                    520,
+                    68,
+                    "Vida Relajada en una Isla Desierta en Otro Mundo: "
+                    "Creación Durante la Transferencia",
+                ),
+                (
+                    72,
+                    70,
+                    500,
+                    88,
+                    "Tranquila con las Chicas Hermosas – Volumen 01",
+                ),
+                (72, 120, 500, 140, f"Body {i}"),
+            ]
+        else:
+            blocks = [
+                (
+                    72,
+                    30,
+                    520,
+                    48,
+                    "Vida Relajada en una Isla Desierta en Otro Mundo:",
+                ),
+                (
+                    72,
+                    50,
+                    520,
+                    68,
+                    "Creación Durante la Transferencia",
+                ),
+                (
+                    72,
+                    70,
+                    500,
+                    88,
+                    "Tranquila con las Chicas Hermosas – Volumen 01",
+                ),
+                (72, 120, 500, 140, f"Body {i}"),
+            ]
+        pages.append(_page(i, blocks))
+    result = detect_headers_footers(pages)
+    assert len(result.removals) == 18
+    assert all(removal[2] < 100 for removal in result.removals)
+
+
+def test_detect_multiline_does_not_cross_zone_or_gap() -> None:
+    pages = [
+        _page(
+            i,
+            [
+                (72, 30, 300, 48, "Header"),
+                (72, 300, 300, 318, "Repeated line in the body"),
+                (72, 400, 300, 420, f"Body {i}"),
+            ],
+        )
+        for i in range(8)
+    ]
+    result = detect_headers_footers(pages)
+    assert len(result.removals) == 8
+    assert all(removal[2] < 100 for removal in result.removals)
+
+
+def test_detect_multiline_footer_extends_upwards() -> None:
+    pages = [
+        _page(
+            i,
+            [
+                (72, 120, 500, 140, f"Body {i}"),
+                (72, 760, 500, 778, "Pie de página largo parte 2"),
+                (72, 780, 500, 798, "Pie de página largo parte 1"),
+            ],
+        )
+        for i in range(8)
+    ]
+    result = detect_headers_footers(pages)
+    assert len(result.removals) == 16
+    assert all(removal[2] > 700 for removal in result.removals)
+
+
 def test_clean_pdf_removes_noise_and_keeps_body(repeated_pdf: Path) -> None:
     clean_path, report = clean_pdf(repeated_pdf)
     assert report.applied is True

@@ -24,7 +24,8 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   colapsables y autoocultas durante la conversión, `34` conversiones en paralelo con
   selector y modo automático por hardware, `35` contador `XX/XX` de progreso en la cola,
   `36` cancelar conversiones pendientes, `37` conversiones en procesos aislados y UI
-  fluida en EPUB-chan, `38` lectura única del outline en el pipeline.
+  fluida en EPUB-chan, `38` lectura única del outline en el pipeline, `39` headers y
+  footers multilínea.
 - Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
   NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
   Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
@@ -126,6 +127,17 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   ad-hoc, módulos Python nativos arm64, Python 3.13, `pdf_to_epub`/`pymupdf`/`pdf2docx`
   embebidos) y `make_dmg.sh` → `.dmg` (237 MB); arranque de humo OK; 461 tests + 1 skipped y
   ruff limpios. Colores de la UI con tokens de tema (modo oscuro/claro legibles).
+- Resultado 39 (headers/footers multilínea): `detect_headers_footers` extiende las semillas
+  de la banda del 8 % al bloque contiguo (gap ≤ altura de línea) dentro del 25 %
+  superior/inferior si repite ≥ `min_ratio` páginas, de forma transitiva (hasta 8 bloques),
+  y una pasada de firmas canónicas concatenadas elimina variantes partidas/fusionadas
+  ancladas en banda. Chillin’ 01–04 reconvertidos en paralelo: 953/1068/1000/956 líneas
+  eliminadas; 0 residuos repetidos del header en EPUB (solo 1 título legítimo en la
+  portadilla); se mantienen 7/8/7/7 capítulos y 12/13/12/13 imágenes. En Vol. 03 se expone
+  un `empty_chapter` preexistente («Extra Especial de la Edición Digital» sin cuerpo tras
+  limpiar su última línea de header). Tests nuevos de multilínea, variante partida,
+  zona/línea y footer; 488 passed + 1 skipped y ruff limpios. Validación visual en la app
+  pendiente del usuario.
 - Resultado 38 (lectura única del outline): `plan_chunks(..., chapters=None)` reutiliza la
   lista si se la pasan; `run_split` lee `read_pdf_chapters(options.input_pdf)` una vez y la
   pasa a `plan_chunks` y a `run(..., detected_chapters=...)` en una parte (modo `auto` con

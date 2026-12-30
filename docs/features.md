@@ -72,7 +72,10 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   archivo).
 - **Eliminación de cabeceras/pies/pies de página** en dos pasadas: redacción geométrica en
   el PDF (huella con dígitos enmascarados) y limpieza de `section.header/footer` en el
-  DOCX.
+  DOCX. Soporta **headers/footers multilínea** (spec 39): extiende la detección desde los
+  bloques de la banda del 8 % hasta el 25 % superior/inferior, con distancia de línea y
+  repetición ≥ `min_ratio`, y absorbe variantes partidas/fusionadas con firmas canónicas
+  (p. ej. títulos largos en español de 3 líneas repetidos en cada página).
 - **Preservación de imágenes** PDF -> DOCX -> EPUB, con deduplicación por hash, filtro de
   decorativas y portada elegida por señales del PDF (páginas 1–3) o `--cover`.
 - **Uso de las imágenes originales del PDF** en vez de los rasters de página de pdf2docx
