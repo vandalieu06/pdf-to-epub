@@ -24,7 +24,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   colapsables y autoocultas durante la conversión, `34` conversiones en paralelo con
   selector y modo automático por hardware, `35` contador `XX/XX` de progreso en la cola,
   `36` cancelar conversiones pendientes, `37` conversiones en procesos aislados y UI
-  fluida en EPUB-chan.
+  fluida en EPUB-chan, `38` lectura única del outline en el pipeline.
 - Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
   NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
   Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
@@ -126,6 +126,13 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   ad-hoc, módulos Python nativos arm64, Python 3.13, `pdf_to_epub`/`pymupdf`/`pdf2docx`
   embebidos) y `make_dmg.sh` → `.dmg` (237 MB); arranque de humo OK; 461 tests + 1 skipped y
   ruff limpios. Colores de la UI con tokens de tema (modo oscuro/claro legibles).
+- Resultado 38 (lectura única del outline): `plan_chunks(..., chapters=None)` reutiliza la
+  lista si se la pasan; `run_split` lee `read_pdf_chapters(options.input_pdf)` una vez y la
+  pasa a `plan_chunks` y a `run(..., detected_chapters=...)` en una parte (modo `auto` con
+  umbral 3/1 y modo `book` explícito), manteniendo multiparte; tests nuevos en
+  `test_chunk.py`/`test_pipeline.py`; perfilado DUAL 101–200 55,96→50,5–51,5 s, Haburare
+  33,5→31,3 s, Imouto 05 39,2→35,1 s, Incubus 56,1→51,2 s, `reads=1` en los 4; A/B DUAL
+  601–650 paridad exacta; suite completa y ruff limpios.
 - Resultado 37 (procesos aislados en EPUB-chan): `conversion_worker.py` nuevo (sin Flet) con
   `build_job_payload`/`options_from_payload`/`outcome_from_reports`/`run_job`; `main.py`
   sustituye `asyncio.to_thread(run_split)` por un proceso `multiprocessing` spawn por

@@ -174,6 +174,95 @@ def test_typography_detection_forces_book_mode(
     assert report.pdf_chapters == 3
 
 
+def test_detected_chapters_skip_outline_read(
+    tmp_path: Path, repeated_pdf: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    chapters = [
+        PdfChapterStart(page=1, title="Capítulo 1"),
+        PdfChapterStart(page=2, title="Capítulo 2"),
+        PdfChapterStart(page=3, title="Capítulo 3"),
+    ]
+
+    def fail_read(*args, **kwargs):
+        raise AssertionError("read_pdf_chapters should not be called")
+
+    monkeypatch.setattr(
+        "pdf_to_epub.core.pipeline.count_heading_paragraphs", lambda document: 25
+    )
+    monkeypatch.setattr("pdf_to_epub.core.pipeline.read_pdf_chapters", fail_read)
+    options = ConversionOptions(
+        input_pdf=repeated_pdf,
+        output_epub=tmp_path / "book.epub",
+        workdir=tmp_path / "work",
+    )
+
+    report = run(options, detected_chapters=chapters)
+
+    assert report.split_mode == "book"
+    assert report.pdf_chapters == 3
+
+
+@pytest.mark.parametrize("part_of_split", [False, True])
+def test_detected_chapters_respect_auto_threshold(
+    tmp_path: Path,
+    repeated_pdf: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    part_of_split: bool,
+) -> None:
+    chapters = [
+        PdfChapterStart(page=1, title="Capítulo 1"),
+        PdfChapterStart(page=2, title="Capítulo 2"),
+    ]
+
+    def fail_read(*args, **kwargs):
+        raise AssertionError("read_pdf_chapters should not be called")
+
+    monkeypatch.setattr(
+        "pdf_to_epub.core.pipeline.count_heading_paragraphs", lambda document: 5
+    )
+    monkeypatch.setattr("pdf_to_epub.core.pipeline.read_pdf_chapters", fail_read)
+    monkeypatch.setattr(
+        "pdf_to_epub.core.pipeline.inject_missing_headings",
+        lambda document, chapters, **kwargs: 0,
+    )
+    options = ConversionOptions(
+        input_pdf=repeated_pdf,
+        output_epub=tmp_path / "book.epub",
+        workdir=tmp_path / "work",
+        part_of_split=part_of_split,
+    )
+
+    report = run(options, detected_chapters=chapters)
+
+    assert report.pdf_chapters == (2 if part_of_split else 0)
+
+
+def test_book_mode_uses_detected_chapters_without_reading_pdf(
+    tmp_path: Path, repeated_pdf: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    chapters = [
+        PdfChapterStart(page=1, title="Capítulo 1"),
+        PdfChapterStart(page=2, title="Capítulo 2"),
+        PdfChapterStart(page=3, title="Capítulo 3"),
+    ]
+
+    def fail_read(*args, **kwargs):
+        raise AssertionError("read_pdf_chapters should not be called")
+
+    monkeypatch.setattr("pdf_to_epub.core.pipeline.read_pdf_chapters", fail_read)
+    options = ConversionOptions(
+        input_pdf=repeated_pdf,
+        output_epub=tmp_path / "book.epub",
+        workdir=tmp_path / "work",
+        split_mode="book",
+    )
+
+    report = run(options, detected_chapters=chapters)
+
+    assert report.split_mode == "book"
+    assert report.pdf_chapters == 3
+
+
 def test_explicit_webnovel_ignores_the_outline(
     tmp_path: Path, repeated_pdf: Path
 ) -> None:
@@ -1047,15 +1136,27 @@ def test_run_split_with_one_chunk_calls_run_unchanged(
     tmp_path: Path, repeated_pdf: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     captured: list[ConversionOptions] = []
+    captured_chapters: list[object] = []
+    plan_chapters: list[list[PdfChapterStart]] = []
+    chapters = [
+        PdfChapterStart(page=1, title="Capítulo 1"),
+        PdfChapterStart(page=2, title="Capítulo 2"),
+        PdfChapterStart(page=3, title="Capítulo 3"),
+    ]
 
-    def fake_run(options, *, progress=None):  # type: ignore[no-untyped-def]
+    def fake_run(options, *, progress=None, detected_chapters=None):  # type: ignore[no-untyped-def]
         captured.append(options)
+        captured_chapters.append(detected_chapters)
         return ConversionReport(input_pdf=options.input_pdf)
 
+    def fake_plan(pdf, *, max_chapters=100, max_pages=0, chapters=None):  # type: ignore[no-untyped-def]
+        plan_chapters.append(list(chapters or []))
+        return [_chunks(1)[0]]
+
     monkeypatch.setattr(
-        "pdf_to_epub.core.pipeline.plan_chunks",
-        lambda *args, **kwargs: [_chunks(1)[0]],
+        "pdf_to_epub.core.pipeline.read_pdf_chapters", lambda *args, **kwargs: chapters
     )
+    monkeypatch.setattr("pdf_to_epub.core.pipeline.plan_chunks", fake_plan)
     monkeypatch.setattr("pdf_to_epub.core.pipeline.run", fake_run)
     options = ConversionOptions(
         input_pdf=repeated_pdf,
@@ -1067,6 +1168,8 @@ def test_run_split_with_one_chunk_calls_run_unchanged(
 
     assert len(reports) == 1
     assert captured == [options]
+    assert plan_chapters == [chapters]
+    assert captured_chapters == [chapters]
 
 
 def _single_chunk_case(
@@ -1081,7 +1184,7 @@ def _single_chunk_case(
     for path in stale:
         path.write_bytes(b"old")
 
-    def fake_run(options, *, progress=None):  # type: ignore[no-untyped-def]
+    def fake_run(options, *, progress=None, detected_chapters=None):  # type: ignore[no-untyped-def]
         assert options.output_epub is not None
         options.output_epub.write_bytes(b"epub")
         return ConversionReport(

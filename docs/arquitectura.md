@@ -669,7 +669,8 @@ Los libros que superan el límite de capítulos se convierten en **EPUB independ
 cortando solo en inicio de capítulo. No hay EPUB fusionado ni refactor de las etapas: cada
 parte es el pipeline normal sobre una rebanada del PDF.
 
-- `core/chunk.py` (`plan_chunks`, `slice_pdf`): `read_pdf_chapters` da los inicios; los
+- `core/chunk.py` (`plan_chunks`, `slice_pdf`): `read_pdf_chapters` da los inicios (o se
+  pasan ya leídos con `plan_chunks(..., chapters=...)`, spec 38); los
   capítulos que comparten página se agrupan y nunca se separan. Un libro se queda en **un
   solo rango** si su presupuesto de capítulos cabe en `max_chapters + SPLIT_MARGIN`
   (`100 + 30 = 130` por defecto) y respeta `max_pages` (si >0); así un libro de 101–130
@@ -679,8 +680,12 @@ parte es el pipeline normal sobre una rebanada del PDF.
   matter) y el último termina en `page_count`; sin solapes ni huecos. Sin capítulos o dentro
   del límite → **un solo rango**. `slice_pdf` usa `doc.select` y escribe
   `workdir/<name>.partNN.pdf` conservando metadatos.
-- `pipeline.run_split(options)`: con un rango llama a `run(options)` sin cambios (mismo
-  nombre y comportamiento). Con varios, por cada rango crea la rebanada temporal y llama a
+- `pipeline.run_split(options)`: lee los capítulos **una sola vez** con
+  `read_pdf_chapters(options.input_pdf)`, se los pasa a `plan_chunks` y, si hay un solo
+  rango, a `run(..., detected_chapters=...)` (spec 38), que así no vuelve a escanear el PDF
+  para el modo `auto`/`book`; con varios rangos cada parte sigue leyendo su propia rebanada.
+  Con un rango llama a `run(options, ...)` con el mismo nombre y comportamiento. Con varios,
+  por cada rango crea la rebanada temporal y llama a
   `run` con un `ConversionOptions.model_copy`: `output_epub=<base>.partNN.epub`,
   `split_chapters=0` (evita recursión), `part_of_split=True`, `workdir/partNN`,
   `title='<título> — Parte N'` y `auto_cover` solo en la parte 1. `--cover` externo se

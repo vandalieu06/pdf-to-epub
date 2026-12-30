@@ -9,12 +9,14 @@ kept in the same chunk.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 import pymupdf
 
 from .epub.split import chapter_number
+from .models import PdfChapterStart
 from .pdf.chapters import read_pdf_chapters
 
 # Extra chapters tolerated before splitting (spec 26): up to 130 chapters stay in a
@@ -62,17 +64,25 @@ def _groups(pages: list[int]) -> list[list[int]]:
 
 
 def plan_chunks(
-    pdf_path: str | Path, *, max_chapters: int = 100, max_pages: int = 0
+    pdf_path: str | Path,
+    *,
+    max_chapters: int = 100,
+    max_pages: int = 0,
+    chapters: Sequence[PdfChapterStart] | None = None,
 ) -> list[ChunkRange]:
     """Return the output parts for `pdf_path`, cutting only at chapter starts.
 
     `max_chapters <= 0` disables splitting. A book whose chapter budget is within
     `max_chapters + SPLIT_MARGIN` yields a single range covering the whole PDF
     (front matter included). Chapters that start on the same page are never
-    separated.
+    separated. When `chapters` is provided, it is used instead of reading the PDF
+    outline again.
     """
     page_count = _page_count(pdf_path)
-    chapters = sorted(read_pdf_chapters(pdf_path), key=lambda chapter: chapter.page)
+    source_chapters = (
+        chapters if chapters is not None else read_pdf_chapters(pdf_path)
+    )
+    chapters = sorted(source_chapters, key=lambda chapter: chapter.page)
     if not chapters:
         return [_single(page_count)]
     if max_chapters <= 0:

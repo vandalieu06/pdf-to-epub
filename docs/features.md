@@ -102,6 +102,10 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   página, soldado al cuerpo o desfasado ±1 página (así los capítulos no arrastran el final
   del anterior), ignora las páginas de índice y descarta los stubs vacíos repetidos;
   `webnovel` descarta capítulos vacíos y líneas de TOC/breadcrumb duplicadas.
+- **Lectura única del outline** (spec 38): en conversiones de una parte,
+  `run_split` lee el outline una vez y lo reutiliza en `plan_chunks` y en `run`
+  (`detected_chapters`), ahorrando ~2–5 s por libro sin cambiar la salida; las partes de un
+  libro multiparte siguen leyendo su propio PDF recortado.
 - **Detección de capítulos por tipografía**: sin outline, detecta headings por tamaño,
   negrita y posición (banda superior), ignorando drop caps, TOC, portadillas, front matter
   y running headers. Cuando el PDF aporta capítulos, no se vuelven a trocear los

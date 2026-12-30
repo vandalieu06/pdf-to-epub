@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from docx import Document
@@ -27,7 +27,7 @@ from .errors import (
     ValidationError,
 )
 from .image_filter import filter_assets
-from .models import ConversionReport
+from .models import ConversionReport, PdfChapterStart
 from .pdf.chapters import read_pdf_chapters
 from .pdf.headers_footers import clean_pdf
 from .pdf.images import PdfImage, extract_pdf_images
@@ -89,8 +89,13 @@ def run(
     options: ConversionOptions,
     *,
     progress: ProgressCallback | None = None,
+    detected_chapters: Sequence[PdfChapterStart] | None = None,
 ) -> ConversionReport:
-    """Run the full pipeline and return a conversion report."""
+    """Run the full pipeline and return a conversion report.
+
+    `detected_chapters` lets `run_split` reuse the outline it already read for a
+    single-part conversion instead of scanning the PDF again.
+    """
     start = time.monotonic()
     _validate(options)
 
@@ -157,8 +162,11 @@ def run(
         heading_count = count_heading_paragraphs(document)
         detected = []
         if options.split_mode == "auto":
-            outline = read_pdf_chapters(clean_path, allow_hidden=False)
-            candidates = outline or read_pdf_chapters(clean_path, allow_hidden=True)
+            if detected_chapters is not None:
+                candidates = list(detected_chapters)
+            else:
+                outline = read_pdf_chapters(clean_path, allow_hidden=False)
+                candidates = outline or read_pdf_chapters(clean_path, allow_hidden=True)
             minimum = 1 if options.part_of_split else 3
             detected = candidates if len(candidates) >= minimum else []
         split_mode = resolve_split_mode(
@@ -170,7 +178,11 @@ def run(
             if detected:
                 pdf_chapters = detected
             elif options.split_mode == "book":
-                pdf_chapters = read_pdf_chapters(clean_path, allow_hidden=True)
+                pdf_chapters = (
+                    list(detected_chapters)
+                    if detected_chapters is not None
+                    else read_pdf_chapters(clean_path, allow_hidden=True)
+                )
             if pdf_chapters:
                 inject_missing_headings(
                     document, pdf_chapters, textual_headings=False
@@ -349,8 +361,11 @@ def run_split(
     if input_pdf.suffix.lower() != ".pdf":
         raise ValidationError(f"input is not a PDF: {input_pdf}")
     try:
+        chapters = read_pdf_chapters(input_pdf)
         chunks = plan_chunks(
-            input_pdf, max_chapters=options.split_chapters
+            input_pdf,
+            max_chapters=options.split_chapters,
+            chapters=chapters,
         )
     except Exception as exc:  # noqa: BLE001
         raise PdfStageError(f"cannot plan PDF chunks: {exc}") from exc
@@ -365,7 +380,7 @@ def run_split(
             stale.unlink(missing_ok=True)
             stale.with_name(stale.name + ".tmp").unlink(missing_ok=True)
     if len(chunks) <= 1:
-        return [run(options, progress=progress)]
+        return [run(options, progress=progress, detected_chapters=chapters)]
 
     try:
         metadata = read_metadata(options.input_pdf)

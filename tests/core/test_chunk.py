@@ -5,6 +5,7 @@ from pathlib import Path
 import pymupdf
 
 from pdf_to_epub.core.chunk import ChunkRange, plan_chunks, slice_pdf
+from pdf_to_epub.core.models import PdfChapterStart
 
 
 def _pdf(
@@ -143,6 +144,25 @@ def test_max_pages_can_split_below_the_chapter_limit(tmp_path: Path) -> None:
     assert all(
         chunk.last_page - chunk.first_page + 1 <= 20 for chunk in chunks
     )
+
+
+def test_plan_chunks_uses_provided_chapters_without_reading_pdf(
+    tmp_path: Path, monkeypatch
+) -> None:
+    pdf = _numbered_pdf(tmp_path / "book.pdf", 36)
+    chapters = [
+        PdfChapterStart(page=index, title=f"Capítulo {index}")
+        for index in range(1, 37)
+    ]
+    expected = plan_chunks(pdf, max_chapters=2)
+
+    def fail_read(*args, **kwargs):
+        raise AssertionError("read_pdf_chapters should not be called")
+
+    monkeypatch.setattr("pdf_to_epub.core.chunk.read_pdf_chapters", fail_read)
+    chunks = plan_chunks(pdf, max_chapters=2, chapters=chapters)
+
+    assert chunks == expected
 
 
 def test_slice_pdf_keeps_metadata_and_page_count(tmp_path: Path) -> None:
