@@ -438,7 +438,7 @@ fallo, revisa el final del log: ahí está el motivo concreto y la traza si fue 
 La web es para uso local y no tiene autenticación. Déjala en `127.0.0.1`; si la expones en
 la red, añade una capa de acceso.
 
-## App de escritorio EPUB-chan (macOS, specs 0.3.0/27, 28, 31 y 32)
+## App de escritorio EPUB-chan (macOS, specs 0.3.0/27, 28, 31, 32 y 37)
 
 La app Flet **EPUB-chan** empaqueta el mismo pipeline en un `.app` local para macOS (Apple
 Silicon):
@@ -459,7 +459,10 @@ apps/epub_chan/make_dmg.sh           # crea apps/epub_chan/build/macos/EPUB-chan
     cabecera) y se colapsa automáticamente mientras hay una conversión en curso, para dejar
     la cola como foco; al terminar recupera el estado que tenía. La cola convierte con
     progreso; en «Conversiones en paralelo» puedes elegir **Automático** (por defecto; en
-    este Mac 2), 1, 2 o 3 trabajos a la vez según CPU/RAM, o forzar 1 (secuencial). Al
+    este Mac 2), 1, 2 o 3 trabajos a la vez según CPU/RAM, o forzar 1 (secuencial). Cada
+    trabajo corre en un proceso aislado: las conversiones en paralelo van de verdad más
+    rápido (dos libros de ~1 min acaban en ~1 min, no en ~2) y la ventana sigue respondiendo
+    sin cursor de cargando mientras trabajan. Al
     terminar
     muestra las salidas (`base.epub` o `base.partNN.epub`) con «Mostrar en Finder» y un
     resumen (capítulos, imágenes, partes, validación). La cabecera «Cola de conversión»

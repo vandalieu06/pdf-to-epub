@@ -23,7 +23,8 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   historial persistente de conversiones y limpiar completados en EPUB-chan, `33` opciones
   colapsables y autoocultas durante la conversión, `34` conversiones en paralelo con
   selector y modo automático por hardware, `35` contador `XX/XX` de progreso en la cola,
-  `36` cancelar conversiones pendientes.
+  `36` cancelar conversiones pendientes, `37` conversiones en procesos aislados y UI
+  fluida en EPUB-chan.
 - Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
   NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
   Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
@@ -125,6 +126,15 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   ad-hoc, módulos Python nativos arm64, Python 3.13, `pdf_to_epub`/`pymupdf`/`pdf2docx`
   embebidos) y `make_dmg.sh` → `.dmg` (237 MB); arranque de humo OK; 461 tests + 1 skipped y
   ruff limpios. Colores de la UI con tokens de tema (modo oscuro/claro legibles).
+- Resultado 37 (procesos aislados en EPUB-chan): `conversion_worker.py` nuevo (sin Flet) con
+  `build_job_payload`/`options_from_payload`/`outcome_from_reports`/`run_job`; `main.py`
+  sustituye `asyncio.to_thread(run_split)` por un proceso `multiprocessing` spawn por
+  trabajo (`Pipe` + `_collect_worker_messages` en hilo, semáforo de workers y limpieza del
+  `workdir`), historial con `asyncio.Lock`, `save_history` en `asyncio.to_thread` e
+  inserción incremental de tarjeta; `tests/test_conversion_worker.py`. Medido con DUAL
+  101–200 e Incubus: cada job 58,3/58,5 s y total 58,5 s (antes con hilos 105,1/103,5 s y
+  105,1 s) con heartbeat del event loop ≤0,05 s; 480 tests + 1 skipped y ruff limpios;
+  validación manual en la app y build `.app` pendientes del usuario.
 - Resultado 36 (cancelar pendientes): botón «Cancelar» en el lote; `queued` → `Cancelado`
   al instante y las activas terminan su conversión; `TERMINAL_OUTCOMES` incluye `cancelled`
   para contador y limpieza; 474 tests + 1 skipped y ruff limpios; prueba manual de

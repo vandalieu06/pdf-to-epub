@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import multiprocessing
 import shutil
 import subprocess
 import tempfile
@@ -15,20 +16,16 @@ from app_logic import (
     UiSettings,
     add_history_entry,
     auto_parallel_jobs,
-    build_options,
     default_history_path,
     format_history_date,
     is_terminal_outcome,
-    job_outputs,
-    job_summary,
     load_history,
     parse_int,
     queue_progress,
     resolve_parallel_jobs,
     save_history,
 )
-
-from pdf_to_epub.core.pipeline import run_split
+from conversion_worker import build_job_payload, run_job
 
 DEFAULT_OUTPUT_DIR = Path.home() / "Documents" / "PDF-to-EPUB"
 IDLE = ft.Colors.ON_SURFACE_VARIANT
@@ -142,6 +139,42 @@ def reveal_in_finder(path: Path) -> None:
         pass
 
 
+def _collect_worker_messages(
+    conn,
+    process: multiprocessing.Process,
+    loop: asyncio.AbstractEventLoop,
+    job: JobRow,
+) -> tuple[dict | None, str | None, int]:
+    """Read worker messages and join the process without blocking the event loop."""
+    outcome: dict | None = None
+    error: str | None = None
+    try:
+        while True:
+            kind, data = conn.recv()
+            if kind == "progress":
+                loop.call_soon_threadsafe(job.set_detail, data)
+            elif kind == "done":
+                outcome = data
+            elif kind == "error":
+                error = str(data)
+    except EOFError:
+        pass
+    except (OSError, ValueError) as exc:
+        error = str(exc) or exc.__class__.__name__
+    finally:
+        try:
+            conn.close()
+        except OSError:
+            pass
+    process.join()
+    exitcode = process.exitcode if process.exitcode is not None else -1
+    try:
+        process.close()
+    except ValueError:
+        pass
+    return outcome, error, exitcode
+
+
 def main(page: ft.Page) -> None:
     page.title = "EPUB-chan"
     page.window.width = 980
@@ -152,6 +185,7 @@ def main(page: ft.Page) -> None:
     file_picker = ft.FilePicker()
     history_path = default_history_path()
     history_entries: list[HistoryEntry] = load_history(history_path)
+    history_lock = asyncio.Lock()
     state: dict[str, object] = {
         "output_dir": DEFAULT_OUTPUT_DIR,
         "queue": [],
@@ -353,6 +387,11 @@ def main(page: ft.Page) -> None:
         history_empty.visible = not history_entries
         clear_history_btn.disabled = not history_entries
 
+    def prepend_history_card(entry: HistoryEntry) -> None:
+        history_col.controls.insert(0, build_history_card(entry))
+        history_empty.visible = False
+        clear_history_btn.disabled = False
+
     def clear_completed(e: ft.Event[ft.TextButton]) -> None:
         queue = state["queue"]
         assert isinstance(queue, list)
@@ -390,11 +429,13 @@ def main(page: ft.Page) -> None:
         refresh_queue_progress()
         page.update()
 
-    def confirm_clear_history(e: ft.Event[ft.FilledButton]) -> None:
+    async def confirm_clear_history(e: ft.Event[ft.FilledButton]) -> None:
         nonlocal history_entries
-        history_entries = []
-        save_history(history_path, history_entries)
-        render_history()
+        async with history_lock:
+            history_entries = []
+            render_history()
+            page.update()
+            await asyncio.to_thread(save_history, history_path, history_entries)
         page.pop_dialog()
         page.update()
 
@@ -511,21 +552,35 @@ def main(page: ft.Page) -> None:
                 job.set_status("Procesando", WORKING, "running")
                 job.set_detail("Preparando conversión…")
                 workdir = Path(tempfile.mkdtemp(prefix="pdf-to-epub-"))
-                options = build_options(job.pdf, output_dir, workdir, settings)
-
-                def progress(message: str, row: JobRow = job) -> None:
-                    loop.call_soon_threadsafe(row.set_detail, message)
+                payload = build_job_payload(job.pdf, output_dir, workdir, settings)
+                ctx = multiprocessing.get_context("spawn")
+                parent_conn, child_conn = ctx.Pipe(duplex=False)
+                process = ctx.Process(
+                    target=run_job,
+                    args=(payload, child_conn),
+                    daemon=True,
+                )
 
                 try:
-                    reports = await asyncio.to_thread(
-                        run_split,
-                        options,
-                        progress=progress,
+                    process.start()
+                    child_conn.close()
+                    outcome, error, exitcode = await asyncio.to_thread(
+                        _collect_worker_messages,
+                        parent_conn,
+                        process,
+                        loop,
+                        job,
                     )
-                    outputs = job_outputs(reports)
+                    if error is not None:
+                        raise RuntimeError(error)
+                    if outcome is None:
+                        raise RuntimeError(
+                            f"El proceso de conversión terminó sin resultado (código {exitcode})"
+                        )
+                    outputs = [Path(path) for path in outcome.get("outputs", [])]
                     for path in outputs:
                         job.add_output(path)
-                    summary = job_summary(reports)
+                    summary = str(outcome.get("summary") or "Sin resultados")
                     job.set_detail(summary)
                     job.set_status("Hecho", DONE, "done")
                     entry = HistoryEntry(
@@ -537,12 +592,15 @@ def main(page: ft.Page) -> None:
                         .isoformat(timespec="seconds"),
                         summary=summary,
                     )
-                    history_entries = add_history_entry(history_entries, entry)
-                    save_history(history_path, history_entries)
-                    render_history()
-                    refresh_clear_button()
-                    refresh_queue_progress()
-                    page.update()
+                    async with history_lock:
+                        history_entries = add_history_entry(history_entries, entry)
+                        prepend_history_card(entry)
+                        refresh_clear_button()
+                        refresh_queue_progress()
+                        page.update()
+                        await asyncio.to_thread(
+                            save_history, history_path, history_entries
+                        )
                 except Exception as exc:  # noqa: BLE001 - any pipeline failure is shown in the row
                     job.set_status("Error", FAILED, "error")
                     job.set_detail(str(exc) or exc.__class__.__name__)
@@ -550,6 +608,14 @@ def main(page: ft.Page) -> None:
                     refresh_queue_progress()
                     page.update()
                 finally:
+                    try:
+                        parent_conn.close()
+                    except OSError:
+                        pass
+                    try:
+                        child_conn.close()
+                    except OSError:
+                        pass
                     shutil.rmtree(workdir, ignore_errors=True)
 
         await asyncio.gather(*(convert_job(job) for job in pending_jobs))

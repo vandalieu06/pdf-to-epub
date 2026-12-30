@@ -564,45 +564,58 @@ web/
 - **Arquitectura**: `core/` no importa FastAPI, Starlette ni Uvicorn. El test
   `tests/test_architecture.py` lo verifica.
 
-## App de escritorio EPUB-chan (specs 0.3.0/27, 28, 31 y 32)
+## App de escritorio EPUB-chan (specs 0.3.0/27, 28, 31, 32 y 37)
 
 ```
 apps/epub_chan/
   pyproject.toml   proyecto Flet; pdf-to-epub local vía uv.sources / dev_packages
-  src/main.py      UI Flet con NavigationRail (Inicio/Historial): cola secuencial sobre
-                   run_split, limpieza de completados y vista de historial
+  src/main.py      UI Flet con NavigationRail (Inicio/Historial): cola con procesos
+                   aislados sobre run_split, limpieza de completados y vista de historial
   src/app_logic.py helpers puros (sin Flet): UiSettings, build_options, job_outputs,
                    job_summary, format_elapsed, parse_int, HistoryEntry,
                    load_history/save_history/add_history_entry, format_history_date
+  src/conversion_worker.py  worker sin Flet: payload/opciones, outcome y run_job
+                   (run_split + mensajes por Connection al proceso padre)
   make_dmg.sh      .dmg con hdiutil desde build/macos/EPUB-chan.app
   src/assets/icon.svg  icono editable (libro mágico B/N); icon.png 1024×1024 generado con rsvg-convert
 ```
 
-- `main.py` llama a `run_split` en `asyncio.to_thread`; el callback `progress` del pipeline se
-  traduce a la fila del job con `loop.call_soon_threadsafe`. Las conversiones pendientes se
-  lanzan con `asyncio.gather` y un `asyncio.Semaphore(workers)` limita cuántas corren a la
-  vez; cada una tiene su `workdir` temporal propio. `resolve_parallel_jobs` decide los
-  workers desde el selector (`auto`/1/2/3) y `auto_parallel_jobs` usa CPU y RAM
-  (`detect_memory_bytes`): 1 con <4 CPU o <8 GiB, 3 con ≥12 CPU y ≥32 GiB, 2 en el resto
-  (tope 3).
+- `main.py` ejecuta cada conversión en un **proceso hijo** (`multiprocessing` con contexto
+  `spawn`): `ctx.Pipe(duplex=False)` para progreso/resultado y `ctx.Process` con
+  `daemon=True`; `conversion_worker.run_job` reconstruye `ConversionOptions` desde un payload
+  de primitivas y llama a `run_split`, cerrando `conn` siempre. El padre lee los mensajes en
+  un hilo auxiliar (`_collect_worker_messages`, `conn.recv()` bloqueante) que traduce los
+  `progress` a la fila con `loop.call_soon_threadsafe` y hace `proc.join()`; el event loop de
+  Flet no espera a la conversión ni comparte GIL con ella. Las conversiones pendientes se
+  lanzan con `asyncio.gather` y un `asyncio.Semaphore(workers)` limita cuántos procesos
+  corren a la vez; cada uno tiene su `workdir` temporal propio, que se borra al terminar.
+  `resolve_parallel_jobs` decide los workers desde el selector (`auto`/1/2/3) y
+  `auto_parallel_jobs` usa CPU y RAM (`detect_memory_bytes`): 1 con <4 CPU o <8 GiB, 3 con
+  ≥12 CPU y ≥32 GiB, 2 en el resto (tope 3). Medido el 2026-12-30 con dos PDFs de ~55 s:
+  2 procesos hacen 58 s cada uno y 58,5 s de pared (antes con hilos: 105 s y 103 s) con el
+  event loop sin bloqueos >0,05 s.
 - La ventana alterna las vistas Inicio e Historial con `NavigationRail` (visibilidad, sin
   router ni ventana aparte). Las filas de la cola llevan la columna de contenido y un riel
   derecho con estado y acciones; «Limpiar completados» quita las filas terminales
-  (`Hecho`/`Error`) y el historial conserva solo los éxitos.
+  (`Hecho`/`Error`/`Cancelado`) y el historial conserva solo los éxitos.
 - El historial vive en `~/Library/Application Support/EPUB-chan/history.json` (tope de 200
   entradas): `save_history` escribe de forma atómica (temporal + `os.replace`) y tanto una
-  carga corrupta como un fallo de escritura se degradan sin romper la UI.
+  carga corrupta como un fallo de escritura se degradan sin romper la UI. Un
+  `asyncio.Lock` serializa la actualización de `history_entries` y el guardado (para que dos
+  finalizaciones simultáneas no se pisen); `save_history` corre con
+  `await asyncio.to_thread(...)` fuera del event loop y el éxito inserta solo la tarjeta
+  nueva al principio de `history_col` (`prepend_history_card`) en vez de reconstruir todo.
 - La cabecera de la cola muestra `XX/XX` mediante `queue_progress(outcomes)` de
   `app_logic.py` (cuenta `TERMINAL_OUTCOMES = done/error/cancelled` sobre las filas visibles)
   y se refresca al añadir PDFs, al terminar o fallar cada fila y al limpiar completados.
 - **Cancelar** activa `state["cancel_requested"]`: las filas `queued` pasan a `cancelled`
-  («Cancelado») sin llamar a `run_split`; las que ya están en `Procesando` terminan su
-  trabajo actual (pdf2docx no es abortable de forma segura desde un hilo) y el lote se cierra
-  al liberar los slots; las canceladas no entran al historial. «Limpiar completados» usa
-  `is_terminal_outcome` y retira también las canceladas.
+  («Cancelado») sin arrancar proceso; los procesos ya activos terminan su conversión actual
+  (no se aborta `pdf2docx` a mitad) y el lote se cierra al liberar los slots; las canceladas
+  no entran al historial. «Limpiar completados» usa `is_terminal_outcome` y retira también
+  las canceladas.
 - `app_logic.py` concentra la traducción UI → `ConversionOptions` y la lógica del historial;
-  se testea en `tests/test_app_logic.py` (el `pythonpath` de pytest incluye
-  `apps/epub_chan/src`).
+  se testea en `tests/test_app_logic.py` y `tests/test_conversion_worker.py` (el
+  `pythonpath` de pytest incluye `apps/epub_chan/src`).
 - Build: `flet build macos --python-version 3.13 --arch arm64` (solo Apple Silicon); el
   paquete local se resuelve con `[tool.flet].dev_packages`. Flet no es dependencia del
   proyecto Python principal: `core/` no importa Flet. PyMuPDF se fija a `>=1.26.7,<2` en la
