@@ -257,6 +257,13 @@ def main(page: ft.Page) -> None:
     options_btn = ft.TextButton(
         "Opciones",
         icon=ft.Icons.EXPAND_LESS,
+        height=32,
+        style=ft.ButtonStyle(
+            padding=ft.Padding.symmetric(horizontal=8, vertical=2),
+            visual_density=ft.VisualDensity.COMPACT,
+            icon_size=16,
+            text_style=ft.TextStyle(size=13),
+        ),
     )
 
     def set_options_expanded(expanded: bool) -> None:
@@ -576,11 +583,11 @@ def main(page: ft.Page) -> None:
         controls=[pick_btn, dir_btn, convert_btn, cancel_btn],
     )
     options_card = ft.Container(
-        padding=14,
+        padding=8,
         border_radius=12,
         bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
         content=ft.Column(
-            spacing=10,
+            spacing=8,
             controls=[options_btn, options_body],
         ),
     )

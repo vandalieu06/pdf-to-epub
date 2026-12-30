@@ -138,6 +138,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   prueba manual con 4 PDFs pendiente del usuario.
 - Resultado 33 (opciones colapsables): panel «Opciones» toggle con icono; se colapsa solo
   al convertir y restaura el estado previo al terminar; 468 tests + 1 skipped y ruff limpios;
+  corrección: botón compacto (`height=32`, densidad compacta, icono 16, tarjeta padding 8);
   prueba visual manual pendiente del usuario.
 - Resultado 32 (historial en EPUB-chan): `NavigationRail` con Inicio/Historial, historial
   persistente en `~/Library/Application Support/EPUB-chan/history.json` (atómico, tope 200),

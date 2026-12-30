@@ -86,3 +86,9 @@ Dar prioridad a la cola durante la conversión: el panel «Opciones» pasa a ser
 - Verificado: `uv run pytest -o addopts="" -q` = **468 passed, 1 skipped**, `ruff` limpio y
   smoke de UI con Flet 1.2.0 (toggle cambia visibilidad e icono). Prueba visual manual del
   colapso automático pendiente del usuario.
+
+## Corrección posterior (2026-12-30)
+
+- Botón «Opciones» más compacto: `height=32`, `ButtonStyle` con
+  `visual_density=COMPACT`, `icon_size=16`, texto 13 y padding horizontal 8/vertical 2;
+  la tarjeta reduce su padding a 8 y spacing a 8.
