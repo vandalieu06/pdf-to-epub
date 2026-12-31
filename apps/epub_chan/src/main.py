@@ -315,7 +315,7 @@ def _collect_worker_messages(
     return outcome, error, exitcode
 
 
-def main(page: ft.Page) -> None:
+async def main(page: ft.Page) -> None:
     page.title = "EPUB-chan"
     page.window.width = 980
     page.window.height = 780
@@ -904,6 +904,9 @@ def main(page: ft.Page) -> None:
             ),
         )
     )
+    page.update()
+    await page.window.wait_until_ready_to_show()
+    await page.window.center()
 
 
 if __name__ == "__main__":

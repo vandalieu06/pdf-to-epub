@@ -438,7 +438,7 @@ fallo, revisa el final del log: ahí está el motivo concreto y la traza si fue 
 La web es para uso local y no tiene autenticación. Déjala en `127.0.0.1`; si la expones en
 la red, añade una capa de acceso.
 
-## App de escritorio EPUB-chan (macOS, specs 0.3.0/27, 28, 31, 32, 37 y 40)
+## App de escritorio EPUB-chan (macOS, specs 0.3.0/27, 28, 31, 32, 37, 40 y 41)
 
 La app Flet **EPUB-chan** empaqueta el mismo pipeline en un `.app` local para macOS (Apple
 Silicon):
@@ -474,6 +474,8 @@ apps/epub_chan/make_dmg.sh           # crea apps/epub_chan/build/macos/EPUB-chan
     con sus botones de carpeta. Se guarda en
     `~/Library/Application Support/EPUB-chan/history.json` y sobrevive reinicios; «Vaciar
     historial» pide confirmación y no borra los archivos del disco.
+- La ventana abre a 980×780 y centrada en la pantalla (el centrado se aplica después de
+  fijar el tamaño para evitar el desplazamiento al arrancar).
 - El `.app` queda firmado ad-hoc (válido para este Mac); no abre puertos ni usa red.
 - Detalle de build y DMG en `apps/epub_chan/README.md`.
 

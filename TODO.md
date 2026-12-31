@@ -25,7 +25,8 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   selector y modo automático por hardware, `35` contador `XX/XX` de progreso en la cola,
   `36` cancelar conversiones pendientes, `37` conversiones en procesos aislados y UI
   fluida en EPUB-chan, `38` lectura única del outline en el pipeline, `39` headers y
-  footers multilínea, `40` UI compacta con filas desplegables en EPUB-chan.
+  footers multilínea, `40` UI compacta con filas desplegables en EPUB-chan, `41` ventana
+  inicial centrada.
 - Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
   NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
   Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
@@ -127,6 +128,10 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   ad-hoc, módulos Python nativos arm64, Python 3.13, `pdf_to_epub`/`pymupdf`/`pdf2docx`
   embebidos) y `make_dmg.sh` → `.dmg` (237 MB); arranque de humo OK; 461 tests + 1 skipped y
   ruff limpios. Colores de la UI con tokens de tema (modo oscuro/claro legibles).
+- Resultado 41 (ventana centrada): `main(page)` async, `page.update()` +
+  `await page.window.wait_until_ready_to_show()` + `await page.window.center()` tras montar
+  la UI; mantiene 980×780 y mínimos 760×600. `488 passed + 1 skipped` y ruff limpios;
+  build `.app`/`.dmg` regenerado y validación visual pendiente del usuario.
 - Resultado 40 (UI compacta en EPUB-chan): `ConversionRow` reutilizada en cola (`JobRow`) e
   historial con fila de una línea (icono, nombre con elipsis/tooltip, píldora de estado con
   `ProgressRing` en `Procesando`, botón carpeta y chevron) y detalle desplegable

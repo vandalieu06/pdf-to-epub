@@ -574,7 +574,7 @@ web/
 - **Arquitectura**: `core/` no importa FastAPI, Starlette ni Uvicorn. El test
   `tests/test_architecture.py` lo verifica.
 
-## App de escritorio EPUB-chan (specs 0.3.0/27, 28, 31, 32, 37 y 40)
+## App de escritorio EPUB-chan (specs 0.3.0/27, 28, 31, 32, 37, 40 y 41)
 
 ```
 apps/epub_chan/
@@ -604,6 +604,11 @@ apps/epub_chan/
   ≥12 CPU y ≥32 GiB, 2 en el resto (tope 3). Medido el 2026-12-30 con dos PDFs de ~55 s:
   2 procesos hacen 58 s cada uno y 58,5 s de pared (antes con hilos: 105 s y 103 s) con el
   event loop sin bloqueos >0,05 s.
+- `main(page)` es `async`: fija `page.window` (980×780, mínimos 760×600), monta la UI con
+  `page.add(...)`, llama a `page.update()`, espera `await page.window.wait_until_ready_to_show()`
+  y ejecuta `await page.window.center()` para que la ventana quede centrada con su tamaño
+  final (spec 41), sin el desplazamiento que produce redimensionar tras el tamaño por
+  defecto.
 - La ventana alterna las vistas Inicio e Historial con `NavigationRail` (visibilidad, sin
   router ni ventana aparte). La UI compacta (spec 40) tiene: cabecera solo `EPUB-chan`; una
   fila de acciones (`Elegir PDFs`, `Cambiar carpeta`, `Convertir`, `Cancelar`) con
