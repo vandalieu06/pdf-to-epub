@@ -27,7 +27,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   fluida en EPUB-chan, `38` lectura única del outline en el pipeline, `39` headers y
   footers multilínea, `40` UI compacta con filas desplegables en EPUB-chan, `41` ventana
   inicial centrada, `42` icono de carpeta único que abre el directorio de salida, `43`
-  checkbox «Sin partes» por fila en la cola.
+  checkbox «Sin partes» por fila en la cola, `44` icono «Del PDF al libro».
 - Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
   NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
   Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
@@ -129,6 +129,10 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   ad-hoc, módulos Python nativos arm64, Python 3.13, `pdf_to_epub`/`pymupdf`/`pdf2docx`
   embebidos) y `make_dmg.sh` → `.dmg` (237 MB); arranque de humo OK; 461 tests + 1 skipped y
   ruff limpios. Colores de la UI con tokens de tema (modo oscuro/claro legibles).
+- Resultado 44 (icono «Del PDF al libro»): elegida la dirección C entre las propuestas de
+  `prototypes/epub-chan-icon/`; `icon.svg`/`icon.png` 1024×1024 opaco actualizados,
+  `icon_background="#e8462f"`, docs/README ajustados; `AppIcon.icns` y `.dmg` regenerados;
+  pendiente de validación visual del usuario en el Dock.
 - Resultado 43 («Sin partes» por fila): `with_single_epub` en `app_logic.py`;
   `ConversionRow`/`JobRow` con checkbox compacto en la fila de cola, deshabilitado al
   convertir y ausente en historial; `convert()` construye el payload con el `split_chapters`

@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EPUB-chan · fusión A + C</title>
+<style>
+  :root { --ink:#141416; --muted:#6d6c68; --paper:#f2f1ed; --card:#fbfbf9; --line:#dedcd5; --radius:22.5%; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; background:var(--paper); color:var(--ink); }
+  body { font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif; -webkit-font-smoothing:antialiased; line-height:1.4; }
+  .wrap { max-width:1260px; margin:0 auto; padding:44px 40px 72px; }
+  .mono { font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace; font-size:11px; letter-spacing:.09em; text-transform:uppercase; }
+  header { border-bottom:1px solid var(--ink); padding-bottom:20px; display:flex; justify-content:space-between; align-items:flex-end; gap:24px; }
+  h1 { margin:8px 0 8px; font-size:clamp(38px,5vw,64px); line-height:.95; letter-spacing:-.045em; }
+  header p { margin:0; max-width:560px; color:var(--muted); font-size:14px; }
+  .meta { text-align:right; color:var(--muted); white-space:nowrap; }
+
+  .hero { display:grid; grid-template-columns:1fr 1fr; gap:24px; padding:34px 0; align-items:stretch; }
+  .panel { border-radius:18px; border:1px solid var(--line); background:var(--card); padding:24px; display:flex; flex-direction:column; }
+  .stage { flex:1; min-height:390px; display:grid; place-items:center; border-radius:12px; overflow:hidden; position:relative; }
+  .stage.light { background:radial-gradient(circle at 18% 12%,#fff 0%,transparent 48%),linear-gradient(145deg,#e9e7e0,#d7d4cb); }
+  .stage.dark { background:radial-gradient(circle at 20% 14%,#394058 0%,transparent 50%),linear-gradient(145deg,#1b1f34,#111225); }
+  .tile { width:var(--size,280px); height:var(--size,280px); border-radius:var(--radius); overflow:hidden; flex:none; box-shadow:0 18px 38px rgba(0,0,0,.26),0 2px 5px rgba(0,0,0,.26),0 1px 0 rgba(255,255,255,.3) inset; }
+  .tile img { width:100%; height:100%; display:block; }
+  .panel h2 { margin:18px 0 6px; font-size:24px; letter-spacing:-.03em; }
+  .panel p { margin:0; font-size:13px; color:var(--muted); }
+  .kicker { color:var(--muted); display:flex; justify-content:space-between; }
+
+  .sources { display:grid; grid-template-columns:1fr 1fr; gap:16px; align-items:center; padding:6px 0 30px; border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+  .source { display:flex; align-items:center; gap:14px; }
+  .source .tile { --size:64px; box-shadow:0 4px 10px rgba(0,0,0,.18); }
+  .source b { display:block; font-size:14px; }
+  .source span { font-size:12px; color:var(--muted); }
+  .plus { text-align:center; color:var(--faint); font-size:22px; }
+  .palette { display:flex; gap:8px; align-items:center; margin-top:14px; }
+  .swatch { width:22px; height:22px; border-radius:7px; border:1px solid rgba(0,0,0,.12); }
+  .palette code { margin-left:auto; font-size:10px; color:var(--muted); }
+
+  .strip { margin-top:30px; border-top:1px solid var(--ink); padding-top:24px; display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  .dockcase { border-radius:18px; padding:26px 22px 20px; display:flex; flex-direction:column; align-items:center; gap:16px; }
+  .dockcase.light { background:radial-gradient(circle at 28% 22%,#f7d7c8 0%,transparent 45%),radial-gradient(circle at 80% 75%,#c8d8f2 0%,transparent 50%),linear-gradient(140deg,#d9e1ea,#f0e6da); border:1px solid var(--line); }
+  .dockcase.dark { background:radial-gradient(circle at 28% 20%,#364060 0%,transparent 50%),radial-gradient(circle at 78% 82%,#4a2f40 0%,transparent 50%),linear-gradient(145deg,#1d2029,#0f1014); border:1px solid #2a2c34; }
+  .dock { display:flex; align-items:flex-end; gap:14px; padding:12px 15px; border-radius:22px; }
+  .dock.light { background:rgba(255,255,255,.42); border:1px solid rgba(255,255,255,.75); backdrop-filter:blur(10px); box-shadow:0 12px 30px rgba(40,50,65,.16); }
+  .dock.dark { background:rgba(38,40,48,.55); border:1px solid rgba(255,255,255,.14); backdrop-filter:blur(12px); box-shadow:0 14px 34px rgba(0,0,0,.45); }
+  .dock .tile { --size:58px; box-shadow:0 3px 8px rgba(0,0,0,.22); }
+  .dockname { font-size:10px; color:var(--muted); margin-top:6px; text-align:center; }
+  .dockcase.dark .dockname { color:#9da0ac; }
+  .dockitem { display:flex; flex-direction:column; align-items:center; }
+  .sizes { display:flex; align-items:flex-end; gap:16px; margin-top:16px; }
+  .sizes .tile { box-shadow:0 4px 10px rgba(0,0,0,.2); }
+  .s1 { --size:96px; } .s2 { --size:64px; } .s3 { --size:44px; } .s4 { --size:30px; } .s5 { --size:18px; }
+  footer { margin-top:34px; border-top:1px solid var(--line); padding-top:16px; display:flex; justify-content:space-between; gap:20px; color:var(--muted); font-size:12px; }
+  @media (max-width:900px){ .hero{grid-template-columns:1fr;} .sources{grid-template-columns:1fr;} .plus{display:none;} .strip{grid-template-columns:1fr;} header{flex-direction:column;align-items:flex-start;} .meta{text-align:left;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="mono">EPUB-chan · fusión de direcciones</div>
+      <h1>Libro-chan<br>editorial.</h1>
+      <p>La personalidad de A con el lenguaje editorial de C: el libro-mascota con carita sobre bermellón, lomo amarillo y la esquina doblada de la hoja como guiño a la conversión PDF → EPUB.</p>
+    </div>
+    <div class="meta mono">Dirección D<br>1024 × 1024 · SVG</div>
+  </header>
+
+  <section class="hero">
+    <div class="panel">
+      <div class="kicker mono"><span>Dirección D · Fusión</span><span>Mascota + Editorial</span></div>
+      <div class="stage dark">
+        <div class="tile"><img src="direction-d-libro-chan-editorial.svg" alt="Fusión Libro-chan editorial"></div>
+      </div>
+      <h2>Libro-chan editorial</h2>
+      <p>Conserva la cara mínima y la inclinación de A; cambia el fondo azul por el bermellón de C, el lomo coral por amarillo y añade la esquina doblada amarilla sobre la cubierta. Una página que se convierte en libro, con carácter.</p>
+      <div class="palette">
+        <span class="swatch" style="background:#E8462F"></span>
+        <span class="swatch" style="background:#FFF4DD"></span>
+        <span class="swatch" style="background:#FFD25A"></span>
+        <span class="swatch" style="background:#1D1716"></span>
+        <code>#E8462F · #FFF4DD · #FFD25A · #1D1716</code>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="kicker mono"><span>Prueba</span><span>Tamaños y claridad</span></div>
+      <div class="stage light">
+        <div class="tile"><img src="direction-d-libro-chan-editorial.svg" alt="Fusión sobre fondo claro"></div>
+      </div>
+      <h2>A tamaños reales</h2>
+      <p>La carita y la esquina doblada se mantienen legibles hasta 32 px; a 16 px queda la silueta crema/amarilla con lomo y esquina sobre rojo.</p>
+      <div class="sizes">
+        <div class="tile s1"><img src="direction-d-libro-chan-editorial.svg" alt=""></div>
+        <div class="tile s2"><img src="direction-d-libro-chan-editorial.svg" alt=""></div>
+        <div class="tile s3"><img src="direction-d-libro-chan-editorial.svg" alt=""></div>
+        <div class="tile s4"><img src="direction-d-libro-chan-editorial.svg" alt=""></div>
+        <div class="tile s5"><img src="direction-d-libro-chan-editorial.svg" alt=""></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sources">
+    <div class="source">
+      <div class="tile" style="background:#161A33"><img src="direction-a-libro-chan.svg" alt="A"></div>
+      <div><b>A · Libro-chan</b><span>Aporta el personaje: libro inclinado, carita, lomo y páginas al dorso.</span></div>
+    </div>
+    <div class="source">
+      <div class="tile"><img src="direction-c-pagina-al-libro.svg" alt="C"></div>
+      <div><b>C · Del PDF al libro</b><span>Aporta paleta bermellón/crema/tinta, trazo editorial y la hoja con esquina doblada.</span></div>
+    </div>
+  </section>
+
+  <section class="strip">
+    <div class="dockcase light">
+      <div class="dock light">
+        <div class="dockitem"><div class="tile"><img src="direction-a-libro-chan.svg" alt="A"></div><span class="dockname">A</span></div>
+        <div class="dockitem"><div class="tile"><img src="direction-c-pagina-al-libro.svg" alt="C"></div><span class="dockname">C</span></div>
+        <div class="dockitem"><div class="tile"><img src="direction-d-libro-chan-editorial.svg" alt="D"></div><span class="dockname">D · Fusión</span></div>
+      </div>
+      <div class="mono" style="color:#6d6c68">Dock claro · A / C / D</div>
+    </div>
+    <div class="dockcase dark">
+      <div class="dock dark">
+        <div class="dockitem"><div class="tile"><img src="direction-a-libro-chan.svg" alt="A"></div><span class="dockname">A</span></div>
+        <div class="dockitem"><div class="tile"><img src="direction-c-pagina-al-libro.svg" alt="C"></div><span class="dockname">C</span></div>
+        <div class="dockitem"><div class="tile"><img src="direction-d-libro-chan-editorial.svg" alt="D"></div><span class="dockname">D · Fusión</span></div>
+      </div>
+      <div class="mono" style="color:#9da0ac">Dock oscuro · A / C / D</div>
+    </div>
+  </section>
+
+  <footer>
+    <span>Archivos editables: <code>prototypes/epub-chan-icon/</code></span>
+    <span>Fusión D = cara/lomo/páginas de A + paleta/pliegue de C.</span>
+  </footer>
+</div>
+</body>
+</html>

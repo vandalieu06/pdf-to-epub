@@ -2,7 +2,7 @@
 
 **EPUB-chan** es una app de escritorio local que convierte PDF a EPUB reutilizando el pipeline
 Python de este repositorio (`pdf_to_epub.core.pipeline.run_split`). No necesita servidor ni
-red. Icono: libro mágico en blanco y negro (`src/assets/icon.svg`, `icon.png` 1024×1024).
+red. Icono: libro abierto crema con hoja amarilla de esquina doblada sobre bermellón (`src/assets/icon.svg`, `icon.png` 1024×1024, spec 44).
 
 ## Desarrollo
 

@@ -574,7 +574,7 @@ web/
 - **Arquitectura**: `core/` no importa FastAPI, Starlette ni Uvicorn. El test
   `tests/test_architecture.py` lo verifica.
 
-## App de escritorio EPUB-chan (specs 0.3.0/27, 28, 31, 32, 37, 40, 41, 42 y 43)
+## App de escritorio EPUB-chan (specs 0.3.0/27, 28, 31, 32, 37, 40, 41, 42, 43 y 44)
 
 ```
 apps/epub_chan/
@@ -587,7 +587,8 @@ apps/epub_chan/
   src/conversion_worker.py  worker sin Flet: payload/opciones, outcome y run_job
                    (run_split + mensajes por Connection al proceso padre)
   make_dmg.sh      .dmg con hdiutil desde build/macos/EPUB-chan.app
-  src/assets/icon.svg  icono editable (libro mágico B/N); icon.png 1024×1024 generado con rsvg-convert
+  src/assets/icon.svg  icono editable (libro crema + hoja PDF amarilla doblada sobre bermellón, spec 44);
+                   icon.png 1024×1024 RGBA opaco generado con rsvg-convert
 ```
 
 - `main.py` ejecuta cada conversión en un **proceso hijo** (`multiprocessing` con contexto

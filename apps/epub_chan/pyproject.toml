@@ -26,7 +26,7 @@ product = "EPUB-chan"
 company = "pdf-to-epub"
 copyright = "Copyright (C) 2026 pdf-to-epub"
 dev_packages = { "pdf-to-epub" = "../.." }
-icon_background = "#ffffff"
+icon_background = "#e8462f"
 
 [tool.flet.app]
 path = "src"

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>EPUB-chan — Dirección B: Pila E</title>
+  <defs>
+    <linearGradient id="bgB" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#355CFF"/>
+      <stop offset="1" stop-color="#1C34D4"/>
+    </linearGradient>
+    <linearGradient id="pageB" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFF8E8"/>
+      <stop offset="1" stop-color="#F5E7C8"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1024" height="1024" fill="url(#bgB)"/>
+  <path d="M-80 760 L1104 120 L1104 260 L-80 900 Z" fill="#4468FF" opacity="0.35"/>
+
+  <!-- subtle offset shadow of the E stack -->
+  <g transform="translate(0 20)" fill="#12279C" opacity="0.65">
+    <rect x="222" y="238" width="140" height="548" rx="70"/>
+    <rect x="222" y="238" width="536" height="142" rx="71"/>
+    <rect x="222" y="441" width="454" height="142" rx="71"/>
+    <rect x="222" y="644" width="580" height="142" rx="71"/>
+  </g>
+
+  <!-- E built from three page bars and one spine -->
+  <g fill="url(#pageB)">
+    <rect x="222" y="238" width="140" height="548" rx="70"/>
+    <rect x="222" y="238" width="536" height="142" rx="71"/>
+    <rect x="222" y="441" width="454" height="142" rx="71"/>
+    <rect x="222" y="644" width="580" height="142" rx="71"/>
+  </g>
+
+  <!-- coral page-turn arrow carved into the top bar -->
+  <path d="M605 282 L742 335 Q758 342 742 349 L605 402 Q590 409 590 392 V292 Q590 275 605 282 Z" fill="#FF7657"/>
+
+  <!-- lime spark -->
+  <path d="M824 196 L838 236 L878 250 L838 264 L824 304 L810 264 L770 250 L810 236 Z" fill="#D8FF5A"/>
+
+  <!-- bookmark notch at the bottom of the last bar -->
+  <path d="M686 786 V690 H752 V786 L719 756 Z" fill="#FF7657"/>
+</svg>

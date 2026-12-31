@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>EPUB-chan — Dirección A: Libro-chan</title>
+  <defs>
+    <linearGradient id="bgA" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2A325E"/>
+      <stop offset="1" stop-color="#11142B"/>
+    </linearGradient>
+    <radialGradient id="glowA" cx="50%" cy="42%" r="55%">
+      <stop offset="0" stop-color="#FFD166" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#FFD166" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="coverClipA">
+      <rect x="238" y="238" width="520" height="576" rx="88"/>
+    </clipPath>
+  </defs>
+
+  <rect width="1024" height="1024" fill="url(#bgA)"/>
+  <circle cx="512" cy="470" r="430" fill="url(#glowA)"/>
+
+  <ellipse cx="512" cy="880" rx="255" ry="32" fill="#07091A" opacity="0.5"/>
+
+  <g transform="rotate(-6 512 520)">
+    <!-- pages block behind cover -->
+    <rect x="300" y="258" width="500" height="570" rx="76" fill="#E6D3AF" stroke="#1B1633" stroke-width="24"/>
+
+    <!-- bookmark ribbon above cover -->
+    <path d="M606 270 V126 L646 164 L686 126 V270 Z" fill="#FFD166" stroke="#1B1633" stroke-width="24" stroke-linejoin="round"/>
+
+    <!-- cover -->
+    <rect x="238" y="238" width="520" height="576" rx="88" fill="#FFF3D5" stroke="#1B1633" stroke-width="26"/>
+
+    <!-- coral spine clipped to cover shape -->
+    <g clip-path="url(#coverClipA)">
+      <rect x="238" y="238" width="132" height="576" fill="#FF6B5E"/>
+      <path d="M370 238 V814" stroke="#1B1633" stroke-width="24"/>
+    </g>
+    <rect x="238" y="238" width="520" height="576" rx="88" fill="none" stroke="#1B1633" stroke-width="26"/>
+
+    <!-- face -->
+    <ellipse cx="482" cy="488" rx="19" ry="28" fill="#1B1633"/>
+    <circle cx="488" cy="478" r="6.5" fill="#FFF3D5"/>
+    <ellipse cx="608" cy="488" rx="19" ry="28" fill="#1B1633"/>
+    <circle cx="614" cy="478" r="6.5" fill="#FFF3D5"/>
+    <circle cx="432" cy="562" r="27" fill="#FF6B5E" opacity="0.72"/>
+    <circle cx="658" cy="562" r="27" fill="#FF6B5E" opacity="0.72"/>
+    <path d="M520 552 Q545 596 570 552" fill="none" stroke="#1B1633" stroke-width="18" stroke-linecap="round"/>
+  </g>
+
+  <!-- sparkles -->
+  <path d="M206 246 L220 286 L260 300 L220 314 L206 354 L192 314 L152 300 L192 286 Z" fill="#FFD166"/>
+  <path d="M822 356 L832 384 L860 394 L832 404 L822 432 L812 404 L784 394 L812 384 Z" fill="#FFF3D5" opacity="0.92"/>
+</svg>

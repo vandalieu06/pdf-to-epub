@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EPUB-chan · direcciones de icono</title>
+<style>
+  :root {
+    --ink: #141416;
+    --muted: #6d6c68;
+    --faint: #a5a39d;
+    --paper: #f2f1ed;
+    --card: #fbfbf9;
+    --line: #dedcd5;
+    --radius: 22.5%;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--paper); color: var(--ink); }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.4;
+  }
+  .mono {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 11px;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+  }
+  .wrap { max-width: 1360px; margin: 0 auto; padding: 48px 44px 80px; }
+
+  header.masthead {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 32px;
+    border-bottom: 1px solid var(--ink);
+    padding-bottom: 22px;
+  }
+  .brand h1 {
+    margin: 8px 0 10px;
+    font-size: clamp(40px, 5.2vw, 72px);
+    letter-spacing: -0.045em;
+    line-height: .95;
+    font-weight: 700;
+  }
+  .brand p { margin: 0; max-width: 560px; font-size: 15px; color: var(--muted); }
+  .meta { text-align: right; color: var(--muted); white-space: nowrap; }
+  .meta strong { color: var(--ink); font-weight: 600; }
+
+  .reference {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 28px 0 36px;
+    border-bottom: 1px solid var(--line);
+  }
+  .reference .label { width: 130px; flex: none; color: var(--muted); }
+  .tile {
+    width: var(--size, 96px);
+    height: var(--size, 96px);
+    flex: none;
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: 0 1px 0 rgba(255,255,255,.35) inset, 0 8px 18px rgba(0,0,0,.18), 0 1px 2px rgba(0,0,0,.25);
+    background: #fff;
+  }
+  .tile img { width: 100%; height: 100%; display: block; }
+  .reference .old { width: 64px; height: 64px; padding: 10px; background: #fff; }
+  .reference p { margin: 0; max-width: 500px; font-size: 13px; color: var(--muted); }
+
+  main.directions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+    padding: 36px 0 44px;
+  }
+  .direction {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 22px 22px 20px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .stage {
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: 292px;
+    border-radius: 12px;
+    margin-bottom: 22px;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 20% 15%, #ffffff 0%, transparent 45%),
+      linear-gradient(145deg, #e8e6df, #d7d4cb);
+  }
+  .stage.dark {
+    background:
+      radial-gradient(circle at 22% 12%, #3c3e48 0%, transparent 48%),
+      linear-gradient(145deg, #22242b, #121318);
+  }
+  .stage .big { --size: 206px; }
+  .stage .glow {
+    position: absolute; inset: 0;
+    pointer-events: none;
+    background: linear-gradient(180deg, transparent 55%, rgba(0,0,0,.07));
+  }
+  .kicker { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); }
+  .direction h2 {
+    margin: 8px 0 10px;
+    font-size: 27px;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+  }
+  .direction .lead { margin: 0 0 16px; font-size: 14px; color: #3c3b38; }
+  .palette { display: flex; gap: 8px; align-items: center; margin-bottom: 18px; }
+  .swatch {
+    width: 22px; height: 22px; border-radius: 7px;
+    border: 1px solid rgba(0,0,0,.12);
+    box-shadow: 0 1px 0 rgba(255,255,255,.35) inset;
+  }
+  .palette code { font-size: 10px; color: var(--muted); margin-left: auto; }
+  .notes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: auto; }
+  .notes h3 { margin: 0 0 5px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink); }
+  .notes p { margin: 0; font-size: 12px; color: var(--muted); }
+  .sizes {
+    display: flex; align-items: flex-end; gap: 14px;
+    padding-top: 18px; margin-top: 18px;
+    border-top: 1px solid var(--line);
+  }
+  .sizes .tile { box-shadow: 0 3px 8px rgba(0,0,0,.18), 0 1px 1px rgba(0,0,0,.2); }
+  .sizes .s128 { --size: 64px; }
+  .sizes .s64 { --size: 44px; }
+  .sizes .s32 { --size: 30px; }
+  .sizes .s16 { --size: 18px; }
+  .sizes figcaption { margin-left: auto; color: var(--faint); font-size: 10px; }
+
+  .dock-section {
+    border-top: 1px solid var(--ink);
+    padding-top: 28px;
+  }
+  .dock-section h2 { margin: 0 0 6px; font-size: 22px; letter-spacing: -0.02em; }
+  .dock-section > p { margin: 0 0 22px; font-size: 13px; color: var(--muted); }
+  .docks { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .dock-case {
+    border-radius: 18px;
+    padding: 30px 24px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+  }
+  .dock-case.light {
+    background:
+      radial-gradient(circle at 30% 25%, #f7d7c8 0%, transparent 45%),
+      radial-gradient(circle at 80% 75%, #c8d8f2 0%, transparent 50%),
+      linear-gradient(140deg, #d9e1ea, #f0e6da);
+    border: 1px solid var(--line);
+  }
+  .dock-case.dark {
+    background:
+      radial-gradient(circle at 30% 20%, #364060 0%, transparent 50%),
+      radial-gradient(circle at 78% 82%, #4a2f40 0%, transparent 50%),
+      linear-gradient(145deg, #1d2029, #0f1014);
+    border: 1px solid #2a2c34;
+  }
+  .dock {
+    display: flex; align-items: flex-end; gap: 12px;
+    padding: 12px 14px;
+    border-radius: 22px;
+  }
+  .dock.light { background: rgba(255,255,255,.42); border: 1px solid rgba(255,255,255,.75); box-shadow: 0 12px 30px rgba(40,50,65,.16); backdrop-filter: blur(10px); }
+  .dock.dark { background: rgba(38,40,48,.55); border: 1px solid rgba(255,255,255,.14); box-shadow: 0 14px 34px rgba(0,0,0,.45); backdrop-filter: blur(12px); }
+  .dock .tile { --size: 56px; }
+  .dock .cap { text-align: center; font-size: 10px; color: var(--muted); margin-top: 8px; }
+  .dock-case.dark .cap { color: #9da0ac; }
+  .dock-item { display: flex; flex-direction: column; align-items: center; }
+  .dock-case .note { margin: 0; font-size: 11px; color: var(--muted); }
+  .dock-case.dark .note { color: #9da0ac; }
+
+  footer {
+    display: flex; justify-content: space-between; gap: 24px;
+    margin-top: 44px; padding-top: 18px; border-top: 1px solid var(--line);
+    color: var(--muted); font-size: 12px;
+  }
+  footer a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--ink); }
+  .pick { color: var(--ink); font-weight: 600; }
+
+  @media (max-width: 1080px) {
+    main.directions { grid-template-columns: 1fr; }
+    .direction { display: grid; grid-template-columns: 300px 1fr; gap: 22px; }
+    .stage { margin: 0; height: 100%; min-height: 300px; }
+    .direction > .body { display: flex; flex-direction: column; }
+    .docks { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 720px) {
+    .wrap { padding: 28px 20px 56px; }
+    header.masthead { flex-direction: column; align-items: flex-start; }
+    .meta { text-align: left; }
+    .direction { display: flex; }
+    .stage { min-height: 260px; }
+    .notes { grid-template-columns: 1fr; }
+    .reference { align-items: flex-start; flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="masthead">
+    <div class="brand">
+      <div class="mono">EPUB-chan · macOS app</div>
+      <h1>Un icono con<br>más carácter.</h1>
+      <p>Tres direcciones para reemplazar el libro mágico genérico. Todas están pensadas para leerse a 16 px, vivir en el Dock de macOS y hablar de novelas ligeras y conversión PDF → EPUB sin tener que explicarlo.</p>
+    </div>
+    <div class="meta mono">
+      <strong>Propuestas</strong><br>
+      Direcciones A / B / C<br>
+      1024 × 1024 · SVG
+    </div>
+  </header>
+
+  <section class="reference">
+    <div class="label mono">Actual</div>
+    <div class="tile old"><img src="../../apps/epub_chan/src/assets/icon.svg" alt="Icono actual"></div>
+    <p>Libro abierto en blanco y negro con tres destellos (specs 28 y 30). Correcto, pero se pierde entre iconos de lectores y notas: no dice «EPUB-chan» ni «conversión».</p>
+  </section>
+
+  <main class="directions">
+
+    <article class="direction">
+      <div class="stage dark">
+        <div class="tile big"><img src="direction-a-libro-chan.svg" alt="Dirección A: Libro-chan"></div>
+        <div class="glow"></div>
+      </div>
+      <div class="body">
+        <div class="kicker mono"><span>Dirección A</span><span>Mascota</span></div>
+        <h2>Libro-chan</h2>
+        <p class="lead">El nombre de la app, convertido en personaje: un libro de tapa crema con lomo coral, marcapáginas amarillo y una cara mínima. `-chan` deja de ser una palabra rara y pasa a ser una protagonista.</p>
+        <div class="palette">
+          <span class="swatch" style="background:#161A33"></span>
+          <span class="swatch" style="background:#FFF3D5"></span>
+          <span class="swatch" style="background:#FF6B5E"></span>
+          <span class="swatch" style="background:#FFD166"></span>
+          <code>#161A33 · #FFF3D5 · #FF6B5E · #FFD166</code>
+        </div>
+        <div class="notes">
+          <div>
+            <h3>A favor</h3>
+            <p>Máxima personalidad y memoria de marca; encaja con el público de novelas ligeras y con el tono cercano de «EPUB-chan». La silueta del libro inclinado se lee incluso a 16 px.</p>
+          </div>
+          <div>
+            <h3>A cuidar</h3>
+            <p>Puede leerse como una app infantil si se abusa de brillos o degradados. Conviene mantener el trazo grueso y los colores planos; no necesita más ojos ni boca.</p>
+          </div>
+        </div>
+        <div class="sizes">
+          <div class="tile s128"><img src="direction-a-libro-chan.svg" alt=""></div>
+          <div class="tile s64"><img src="direction-a-libro-chan.svg" alt=""></div>
+          <div class="tile s32"><img src="direction-a-libro-chan.svg" alt=""></div>
+          <div class="tile s16"><img src="direction-a-libro-chan.svg" alt=""></div>
+          <figcaption class="mono">128 · 64 · 32 · 16</figcaption>
+        </div>
+      </div>
+    </article>
+
+    <article class="direction">
+      <div class="stage">
+        <div class="tile big"><img src="direction-b-pila-e.svg" alt="Dirección B: Pila E"></div>
+        <div class="glow"></div>
+      </div>
+      <div class="body">
+        <div class="kicker mono"><span>Dirección B</span><span>Producto</span></div>
+        <h2>Pila E</h2>
+        <p class="lead">Una E construida con tres páginas apiladas sobre un lomo; la esquina superior se dobla en una flecha coral que apunta a la derecha. La «E» de EPUB y de editar, el pliegue de PDF y el salto a EPUB en una sola forma.</p>
+        <div class="palette">
+          <span class="swatch" style="background:#2A49F5"></span>
+          <span class="swatch" style="background:#FFF6E3"></span>
+          <span class="swatch" style="background:#FF7657"></span>
+          <span class="swatch" style="background:#D8FF5A"></span>
+          <code>#2A49F5 · #FFF6E3 · #FF7657 · #D8FF5A</code>
+        </div>
+        <div class="notes">
+          <div>
+            <h3>A favor</h3>
+            <p>Es la más nítida como herramienta: pocas formas, contraste fuerte, lectura instantánea a cualquier tamaño y un azul que destaca en el Dock sin parecer un lector más. La flecha y el marcapáginas cuentan la conversión.</p>
+          </div>
+          <div>
+            <h3>A cuidar</h3>
+            <p>La E puede leerse como logo de una app de notas o de ofimática; el vínculo con novelas es más débil. Si se elige, conviene reservar la mascota para la web y la pantalla de bienvenida.</p>
+          </div>
+        </div>
+        <div class="sizes">
+          <div class="tile s128"><img src="direction-b-pila-e.svg" alt=""></div>
+          <div class="tile s64"><img src="direction-b-pila-e.svg" alt=""></div>
+          <div class="tile s32"><img src="direction-b-pila-e.svg" alt=""></div>
+          <div class="tile s16"><img src="direction-b-pila-e.svg" alt=""></div>
+          <figcaption class="mono">128 · 64 · 32 · 16</figcaption>
+        </div>
+      </div>
+    </article>
+
+    <article class="direction">
+      <div class="stage">
+        <div class="tile big"><img src="direction-c-pagina-al-libro.svg" alt="Dirección C: Del PDF al libro"></div>
+        <div class="glow"></div>
+      </div>
+      <div class="body">
+        <div class="kicker mono"><span>Dirección C</span><span>Editorial</span></div>
+        <h2>Del PDF al libro</h2>
+        <p class="lead">Un libro abierto y una hoja amarilla con la esquina doblada que se levanta de sus páginas: la hoja PDF que se convierte en libro. Fondo bermellón de sello editorial, páginas crema y tinta negra; la mezcla de novela ligera japonesa y libro impreso en español, sin dibujar un personaje.</p>
+        <div class="palette">
+          <span class="swatch" style="background:#E8462F"></span>
+          <span class="swatch" style="background:#FFF4DD"></span>
+          <span class="swatch" style="background:#FFD25A"></span>
+          <span class="swatch" style="background:#1D1716"></span>
+          <code>#E8462F · #FFF4DD · #FFD25A · #1D1716</code>
+        </div>
+        <div class="notes">
+          <div>
+            <h3>A favor</h3>
+            <p>La hoja con esquina doblada y el libro abierto cuentan la conversión PDF → EPUB sin usar una flecha genérica. El rojo editorial es raro en el Dock y muy propio; la pareja amarillo/crema se distingue a 16 px. Mantiene el tono cálido y «-chan» sin volverse infantil.</p>
+          </div>
+          <div>
+            <h3>A cuidar</h3>
+            <p>Son dos objetos y muchas líneas de texto: a 16 px conviene simplificar la hoja a una sola línea o quitar las líneas. Es la dirección más editorial y menos «herramienta»; compite con B en claridad de conversión.</p>
+          </div>
+        </div>
+        <div class="sizes">
+          <div class="tile s128"><img src="direction-c-pagina-al-libro.svg" alt=""></div>
+          <div class="tile s64"><img src="direction-c-pagina-al-libro.svg" alt=""></div>
+          <div class="tile s32"><img src="direction-c-pagina-al-libro.svg" alt=""></div>
+          <div class="tile s16"><img src="direction-c-pagina-al-libro.svg" alt=""></div>
+          <figcaption class="mono">128 · 64 · 32 · 16</figcaption>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <section class="dock-section">
+    <h2>Prueba en el Dock</h2>
+    <p>Mismo icono a tamaño real de Dock, sobre fondo claro y oscuro. A la izquierda, el actual como referencia.</p>
+    <div class="docks">
+      <div class="dock-case light">
+        <div class="dock light">
+          <div class="dock-item"><div class="tile"><img src="../../apps/epub_chan/src/assets/icon.svg" style="padding:8px;background:#fff" alt="Actual"></div><span class="cap">Actual</span></div>
+          <div class="dock-item"><div class="tile"><img src="direction-a-libro-chan.svg" alt="A"></div><span class="cap">A · Libro-chan</span></div>
+          <div class="dock-item"><div class="tile"><img src="direction-b-pila-e.svg" alt="B"></div><span class="cap">B · Pila E</span></div>
+          <div class="dock-item"><div class="tile"><img src="direction-c-pagina-al-libro.svg" alt="C"></div><span class="cap">C · Del PDF al libro</span></div>
+        </div>
+        <p class="note">Fondo claro · macOS</p>
+      </div>
+      <div class="dock-case dark">
+        <div class="dock dark">
+          <div class="dock-item"><div class="tile"><img src="../../apps/epub_chan/src/assets/icon.svg" style="padding:8px;background:#fff" alt="Actual"></div><span class="cap">Actual</span></div>
+          <div class="dock-item"><div class="tile"><img src="direction-a-libro-chan.svg" alt="A"></div><span class="cap">A · Libro-chan</span></div>
+          <div class="dock-item"><div class="tile"><img src="direction-b-pila-e.svg" alt="B"></div><span class="cap">B · Pila E</span></div>
+          <div class="dock-item"><div class="tile"><img src="direction-c-pagina-al-libro.svg" alt="C"></div><span class="cap">C · Del PDF al libro</span></div>
+        </div>
+        <p class="note">Fondo oscuro · macOS</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>Archivos SVG editables en <code>prototypes/epub-chan-icon/</code></span>
+    <span class="pick">Para un conversor PDF → EPUB, la más directa es B · Pila E. C tiene más alma editorial; A es la más «mascota».</span>
+  </footer>
+</div>
+</body>
+</html>
