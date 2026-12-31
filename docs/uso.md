@@ -438,7 +438,7 @@ fallo, revisa el final del log: ahí está el motivo concreto y la traza si fue 
 La web es para uso local y no tiene autenticación. Déjala en `127.0.0.1`; si la expones en
 la red, añade una capa de acceso.
 
-## App de escritorio EPUB-chan (macOS, specs 0.3.0/27, 28, 31, 32, 37, 40 y 41)
+## App de escritorio EPUB-chan (macOS, specs 0.3.0/27, 28, 31, 32, 37, 40, 41, 42 y 43)
 
 La app Flet **EPUB-chan** empaqueta el mismo pipeline en un `.app` local para macOS (Apple
 Silicon):
@@ -460,7 +460,11 @@ apps/epub_chan/make_dmg.sh           # crea apps/epub_chan/build/macos/EPUB-chan
     terminar. La carpeta de salida se muestra en una barra redondeada bajo las opciones.
     La cola tiene una fila compacta por PDF: icono, nombre (con elipsis), píldora de estado
     (`En cola`, `Procesando`, `Hecho`, `Error`, `Cancelado`), icono de carpeta y chevron
-    desplegable. El único icono de carpeta de la fila abre la **carpeta de salida** sin
+    desplegable. Cada fila de la cola tiene además el checkbox **«Sin partes»**: si lo
+    marcas, ese PDF concreto se convierte en un único EPUB aunque «Capítulos por parte» sea
+    mayor que 0; el resto del lote sigue la opción global (se deshabilita al convertir y las
+    filas nuevas nacen desmarcadas; con la opción global en 0 todos salen ya en un único
+    EPUB). El único icono de carpeta de la fila abre la **carpeta de salida** sin
     seleccionar ningún EPUB (tanto si hay una salida como varias partes); al desplegar la
     fila se ve el resumen (partes, capítulos, imágenes, validación y tiempo), el progreso
     en vivo o el error, y una línea por EPUB con su nombre. Los errores se auto-despliegan y la fila

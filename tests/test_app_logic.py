@@ -22,6 +22,7 @@ from app_logic import (
     queue_progress,
     resolve_parallel_jobs,
     save_history,
+    with_single_epub,
 )
 
 from pdf_to_epub.core.models import ConversionReport
@@ -80,6 +81,44 @@ def test_build_options_defaults(tmp_path: Path) -> None:
     assert options.image_quality == 85
     assert options.auto_cover is True
     assert options.strict_chapters is False
+
+
+def test_with_single_epub_false_keeps_global_split() -> None:
+    settings = UiSettings(
+        split_mode="book",
+        split_chapters=100,
+        image_quality=70,
+        auto_cover=False,
+        strict_chapters=True,
+    )
+
+    assert with_single_epub(settings, False) == settings
+
+
+def test_with_single_epub_true_forces_split_zero_and_preserves_rest() -> None:
+    settings = UiSettings(
+        split_mode="book",
+        split_chapters=100,
+        image_quality=72,
+        auto_cover=False,
+        strict_chapters=True,
+    )
+
+    result = with_single_epub(settings, True)
+
+    assert result.split_chapters == 0
+    assert result.split_mode == "book"
+    assert result.image_quality == 72
+    assert result.auto_cover is False
+    assert result.strict_chapters is True
+    assert settings.split_chapters == 100
+
+
+def test_with_single_epub_with_global_zero() -> None:
+    settings = UiSettings(split_chapters=0)
+
+    assert with_single_epub(settings, False).split_chapters == 0
+    assert with_single_epub(settings, True).split_chapters == 0
 
 
 def test_job_outputs_keeps_order_and_skips_empty(tmp_path: Path) -> None:

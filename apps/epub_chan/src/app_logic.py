@@ -7,7 +7,7 @@ import os
 import subprocess
 import tempfile
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
 
@@ -54,6 +54,13 @@ def parse_int(
     if maximum is not None and value > maximum:
         return default
     return value
+
+
+def with_single_epub(settings: UiSettings, single_epub: bool) -> UiSettings:
+    """Apply a per-row override to force a single EPUB (no parts)."""
+    if not single_epub:
+        return settings
+    return replace(settings, split_chapters=0)
 
 
 def build_options(

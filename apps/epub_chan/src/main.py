@@ -24,6 +24,7 @@ from app_logic import (
     queue_progress,
     resolve_parallel_jobs,
     save_history,
+    with_single_epub,
 )
 from conversion_worker import build_job_payload, run_job
 
@@ -49,11 +50,13 @@ class ConversionRow:
         date_text: str | None = None,
         outputs: tuple[str, ...] | list[str] = (),
         expanded: bool = False,
+        single_epub: bool | None = None,
     ) -> None:
         self.page = page
         self.outcome = outcome
         self.expanded = expanded
         self.outputs = [Path(path) for path in outputs]
+        self.single_epub = bool(single_epub) if single_epub is not None else False
 
         self.status_text = ft.Text(
             status_text,
@@ -122,6 +125,23 @@ class ConversionRow:
             tooltip="Ocultar detalles" if expanded else "Ver detalles",
             on_click=self.toggle_expanded,
         )
+        self.single_cb: ft.Checkbox | None = None
+        if single_epub is not None:
+            self.single_cb = ft.Checkbox(
+                label="Sin partes",
+                value=self.single_epub,
+                visual_density=ft.VisualDensity.COMPACT,
+                label_style=ft.TextStyle(size=12),
+                tooltip=(
+                    "Convertir este PDF en un único EPUB (sin trocear en partes) "
+                    "aunque «Capítulos por parte» sea mayor que 0"
+                ),
+                on_change=self._on_single_change,
+            )
+        row_controls: list[ft.Control] = [icon_box, title_container]
+        if self.single_cb is not None:
+            row_controls.append(self.single_cb)
+        row_controls.extend([self.status_box, self.folder_btn, self.chevron_btn])
 
         self.date_text = ft.Text(
             date_text or "",
@@ -161,13 +181,7 @@ class ConversionRow:
                     ft.Row(
                         spacing=10,
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        controls=[
-                            icon_box,
-                            title_container,
-                            self.status_box,
-                            self.folder_btn,
-                            self.chevron_btn,
-                        ],
+                        controls=row_controls,
                     ),
                     self.detail_container,
                 ],
@@ -193,6 +207,9 @@ class ConversionRow:
                 ],
             )
         )
+
+    def _on_single_change(self, e: ft.Event[ft.Checkbox]) -> None:
+        self.single_epub = bool(e.control.value)
 
     def _open_folder(self, e: object) -> None:
         if self.outputs:
@@ -229,6 +246,8 @@ class ConversionRow:
         )
         if outcome == "error":
             self.set_expanded(True)
+        if self.single_cb is not None and outcome != "queued":
+            self.single_cb.disabled = True
         self.page.update()
 
     def set_detail(self, text: str) -> None:
@@ -253,6 +272,7 @@ class JobRow(ConversionRow):
             status_text="En cola",
             color=IDLE,
             detail="Esperando turno…",
+            single_epub=False,
         )
         self.pdf = pdf
 
@@ -623,6 +643,9 @@ async def main(page: ft.Page) -> None:
         dir_btn.disabled = True
         cancel_btn.content = "Cancelar"
         cancel_btn.disabled = False
+        for job in pending_jobs:
+            if job.single_cb is not None:
+                job.single_cb.disabled = True
         page.update()
 
         settings = UiSettings(
@@ -653,7 +676,10 @@ async def main(page: ft.Page) -> None:
                 job.set_status("Procesando", WORKING, "running")
                 job.set_detail("Preparando conversión…")
                 workdir = Path(tempfile.mkdtemp(prefix="pdf-to-epub-"))
-                payload = build_job_payload(job.pdf, output_dir, workdir, settings)
+                job_settings = with_single_epub(settings, job.single_epub)
+                payload = build_job_payload(
+                    job.pdf, output_dir, workdir, job_settings
+                )
                 ctx = multiprocessing.get_context("spawn")
                 parent_conn, child_conn = ctx.Pipe(duplex=False)
                 process = ctx.Process(

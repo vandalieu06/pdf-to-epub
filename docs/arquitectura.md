@@ -574,7 +574,7 @@ web/
 - **Arquitectura**: `core/` no importa FastAPI, Starlette ni Uvicorn. El test
   `tests/test_architecture.py` lo verifica.
 
-## App de escritorio EPUB-chan (specs 0.3.0/27, 28, 31, 32, 37, 40 y 41)
+## App de escritorio EPUB-chan (specs 0.3.0/27, 28, 31, 32, 37, 40, 41, 42 y 43)
 
 ```
 apps/epub_chan/
@@ -618,7 +618,11 @@ apps/epub_chan/
   elipsis, píldora de estado (`En cola`/`Procesando`/`Hecho`/`Error`/`Cancelado`, con
   `ProgressRing` al procesar), `IconButton` de carpeta y chevron; panel de detalle
   desplegable (`detail_container`) con fecha (historial), detalle/resumen/error y una fila
-  por salida (check + nombre, sin botón de carpeta repetido, spec 42). El único botón de
+  por salida (check + nombre, sin botón de carpeta repetido, spec 42). `JobRow` añade un
+  checkbox «Sin partes» (`single_epub`, deshabilitado al iniciar/terminar el lote, ausente
+  en historial); al construir el payload de cada job se aplica
+  `with_single_epub(settings, job.single_epub)` de `app_logic.py`, que devuelve
+  `split_chapters=0` solo para esa fila (spec 43). El único botón de
   carpeta de la fila llama a `reveal_folder` (`open <carpeta>`) y abre el **directorio**
   de salida sin seleccionar ningún EPUB, tanto con una salida como con partes. Los errores
   autodespliegan la fila y el detalle se muestra en color `ERROR`. «Limpiar completados»
