@@ -618,11 +618,12 @@ apps/epub_chan/
   elipsis, píldora de estado (`En cola`/`Procesando`/`Hecho`/`Error`/`Cancelado`, con
   `ProgressRing` al procesar), `IconButton` de carpeta y chevron; panel de detalle
   desplegable (`detail_container`) con fecha (historial), detalle/resumen/error y una fila
-  por salida con su propio botón `reveal_in_finder`. El botón de carpeta de la fila
-  colapsada llama a `reveal_folder` y abre el **directorio** de salida; el de cada salida
-  selecciona el archivo concreto (`open -R`). Los errores autodespliegan la fila y el
-  detalle se muestra en color `ERROR`. «Limpiar completados» quita las filas terminales
-  (`Hecho`/`Error`/`Cancelado`) y el historial conserva solo los éxitos.
+  por salida (check + nombre, sin botón de carpeta repetido, spec 42). El único botón de
+  carpeta de la fila llama a `reveal_folder` (`open <carpeta>`) y abre el **directorio**
+  de salida sin seleccionar ningún EPUB, tanto con una salida como con partes. Los errores
+  autodespliegan la fila y el detalle se muestra en color `ERROR`. «Limpiar completados»
+  quita las filas terminales (`Hecho`/`Error`/`Cancelado`) y el historial conserva solo
+  los éxitos.
 - El historial vive en `~/Library/Application Support/EPUB-chan/history.json` (tope de 200
   entradas): `save_history` escribe de forma atómica (temporal + `os.replace`) y tanto una
   carga corrupta como un fallo de escritura se degradan sin romper la UI. Un

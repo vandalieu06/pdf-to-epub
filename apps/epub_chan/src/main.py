@@ -190,12 +190,6 @@ class ConversionRow:
                         overflow=ft.TextOverflow.ELLIPSIS,
                         tooltip=str(path),
                     ),
-                    ft.IconButton(
-                        icon=ft.Icons.FOLDER,
-                        icon_size=16,
-                        tooltip="Mostrar en Finder",
-                        on_click=lambda e, p=path: reveal_in_finder(p),
-                    ),
                 ],
             )
         )
@@ -263,16 +257,8 @@ class JobRow(ConversionRow):
         self.pdf = pdf
 
 
-def reveal_in_finder(path: Path) -> None:
-    """Reveal a generated EPUB in Finder (macOS `open -R`)."""
-    try:
-        subprocess.Popen(["open", "-R", str(path)])
-    except OSError:
-        pass
-
-
 def reveal_folder(path: Path) -> None:
-    """Open a folder in Finder (used by the output-folder icon)."""
+    """Open the output folder in Finder without selecting an EPUB."""
     try:
         subprocess.Popen(["open", str(path)])
     except OSError:

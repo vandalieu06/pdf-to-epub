@@ -35,8 +35,8 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   reales en procesos aislados (selector Automático/1/2/3 con heurística CPU/RAM; la UI no
   comparte GIL con las conversiones), botón Cancelar (cancela pendientes y deja terminar
   las activas), opciones básicas (modo, split, calidad, portada, estricto), icono de
-  carpeta que abre el directorio de salida y botón por salida que selecciona el EPUB exacto
-  en Finder, limpieza de completados, historial persistente en JSON
+  carpeta único por fila que abre el directorio de salida sin seleccionar ningún EPUB,
+  limpieza de completados, historial persistente en JSON
   (`~/Library/Application Support/EPUB-chan/history.json`) con la misma fila compacta y
   «Vaciar historial», ventana 980×780 centrada al abrir (spec 41) e icono propio de libro
   mágico (SVG → PNG 1024×1024).

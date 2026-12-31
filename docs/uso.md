@@ -460,18 +460,18 @@ apps/epub_chan/make_dmg.sh           # crea apps/epub_chan/build/macos/EPUB-chan
     terminar. La carpeta de salida se muestra en una barra redondeada bajo las opciones.
     La cola tiene una fila compacta por PDF: icono, nombre (con elipsis), píldora de estado
     (`En cola`, `Procesando`, `Hecho`, `Error`, `Cancelado`), icono de carpeta y chevron
-    desplegable. El icono de carpeta abre la **carpeta de salida** (útil cuando el libro se
-    trocea en varias partes); al desplegar la fila se ve el resumen (partes, capítulos,
-    imágenes, validación y tiempo), el progreso en vivo o el error, y una línea por EPUB con
-    su propio botón para seleccionarlo en Finder. Los errores se auto-despliegan y la fila
+    desplegable. El único icono de carpeta de la fila abre la **carpeta de salida** sin
+    seleccionar ningún EPUB (tanto si hay una salida como varias partes); al desplegar la
+    fila se ve el resumen (partes, capítulos, imágenes, validación y tiempo), el progreso
+    en vivo o el error, y una línea por EPUB con su nombre. Los errores se auto-despliegan y la fila
     no desaparece del lote. La cabecera «Cola de conversión» muestra el contador `XX/XX`
     (terminados/total; `Hecho`, `Error` y `Cancelado` cuentan como terminados).
     **Cancelar** detiene las conversiones pendientes al instante (pasan a `Cancelado`) y
     deja terminar las que ya están `Procesando`; «Limpiar completados» retira de la cola las
     filas terminadas sin borrar los EPUB del disco ni el historial.
   - **Historial**: lista de conversiones completadas (más reciente primero) con la misma
-    fila compacta desplegable: al desplegar muestra la fecha/hora, el resumen y las salidas
-    con sus botones de carpeta. Se guarda en
+    fila compacta desplegable: al desplegar muestra la fecha/hora, el resumen y los nombres
+    de las salidas; el icono de carpeta de la fila abre la carpeta de salida. Se guarda en
     `~/Library/Application Support/EPUB-chan/history.json` y sobrevive reinicios; «Vaciar
     historial» pide confirmación y no borra los archivos del disco.
 - La ventana abre a 980×780 y centrada en la pantalla (el centrado se aplica después de

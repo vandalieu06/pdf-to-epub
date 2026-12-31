@@ -26,7 +26,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   `36` cancelar conversiones pendientes, `37` conversiones en procesos aislados y UI
   fluida en EPUB-chan, `38` lectura única del outline en el pipeline, `39` headers y
   footers multilínea, `40` UI compacta con filas desplegables en EPUB-chan, `41` ventana
-  inicial centrada.
+  inicial centrada, `42` icono de carpeta único que abre el directorio de salida.
 - Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
   NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
   Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
@@ -128,6 +128,10 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   ad-hoc, módulos Python nativos arm64, Python 3.13, `pdf_to_epub`/`pymupdf`/`pdf2docx`
   embebidos) y `make_dmg.sh` → `.dmg` (237 MB); arranque de humo OK; 461 tests + 1 skipped y
   ruff limpios. Colores de la UI con tokens de tema (modo oscuro/claro legibles).
+- Resultado 42 (icono de carpeta único): eliminado el botón de carpeta por salida del
+  desplegable y `reveal_in_finder`; único `folder_btn` por fila llama a `reveal_folder`
+  (`open <carpeta>`) sin seleccionar EPUB, igual para una salida o multiparte. 488 passed
+  + 1 skipped y ruff limpios; `.app`/`.dmg` regenerados y pendiente de validación visual.
 - Resultado 41 (ventana centrada): `main(page)` async, `page.update()` +
   `await page.window.wait_until_ready_to_show()` + `await page.window.center()` tras montar
   la UI; mantiene 980×780 y mínimos 760×600. `488 passed + 1 skipped` y ruff limpios;
