@@ -49,7 +49,8 @@ la arquitectura y la versión de Python también de `pyproject.toml` (`target_ar
 apps/epub_chan/make_dmg.sh
 ```
 
-Crea `apps/epub_chan/build/macos/EPUB-chan.dmg` a partir del `.app`.
+Crea `apps/epub_chan/build/macos/EPUB-chan.dmg` a partir del `.app` con un acceso directo
+`Applications -> /Applications` dentro del volumen para arrastrar la app a Aplicaciones.
 
 > Distribuir el `.app` a otros Macs exigiría firmarlo con Developer ID y notarizarlo
 > (fuera del alcance de la spec 27).

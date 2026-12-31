@@ -586,7 +586,7 @@ apps/epub_chan/
                    load_history/save_history/add_history_entry, format_history_date
   src/conversion_worker.py  worker sin Flet: payload/opciones, outcome y run_job
                    (run_split + mensajes por Connection al proceso padre)
-  make_dmg.sh      .dmg con hdiutil desde build/macos/EPUB-chan.app
+  make_dmg.sh      .dmg con hdiutil desde staging (EPUB-chan.app + symlink Applications)
   src/assets/icon.svg  icono editable (libro crema + hoja PDF amarilla doblada sobre bermellón, spec 44);
                    icon.png 1024×1024 RGBA opaco generado con rsvg-convert
 ```

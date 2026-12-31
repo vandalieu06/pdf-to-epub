@@ -10,6 +10,11 @@ if [ ! -d "$APP" ]; then
   exit 1
 fi
 
+STAGING="$(mktemp -d "${TMPDIR:-/tmp}/epub-chan-dmg.XXXXXX")"
+trap 'rm -rf "$STAGING"' EXIT
+ditto "$APP" "$STAGING/EPUB-chan.app"
+ln -s /Applications "$STAGING/Applications"
+
 rm -f "$DMG"
-hdiutil create -volname "EPUB-chan" -srcfolder "$APP" -ov -format UDZO "$DMG"
+hdiutil create -volname "EPUB-chan" -srcfolder "$STAGING" -ov -format UDZO "$DMG"
 echo "DMG creado: $DMG"
