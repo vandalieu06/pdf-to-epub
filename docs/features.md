@@ -26,16 +26,19 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
 - **Web local `pdf-to-epub-web`** con el extra `web`: subida de varios PDFs, cola FIFO,
   estados pendiente/procesando/procesado/error y ajustes de lote, reutilizando el mismo
   pipeline que la CLI.
-- **App de escritorio EPUB-chan para macOS (specs 27/28/31/32/33/34/35/36/37)**: `.app` arm64 y
+- **App de escritorio EPUB-chan para macOS (specs 27/28/31/32/33/34/35/36/37/40)**: `.app` arm64 y
   `.dmg` que reutilizan `core.pipeline.run_split` sin servidor; `NavigationRail` con Inicio e
-  Historial, panel de opciones colapsable y autooculto durante la conversión, cola con
-  progreso (`XX/XX` en la cabecera), estados alineados y conversiones en paralelo reales en
-  procesos aislados (selector Automático/1/2/3 con heurística CPU/RAM; la UI no comparte GIL
-  con las conversiones), botón Cancelar (cancela pendientes y deja terminar las activas),
-  opciones básicas (modo, split, calidad, portada, estricto), salidas
-  con «Mostrar en Finder», limpieza de completados, historial persistente en JSON
-  (`~/Library/Application Support/EPUB-chan/history.json`) con «Vaciar historial» e icono
-  propio de libro mágico (SVG → PNG 1024×1024).
+  Historial, cabecera sin subtítulo, botón «Opciones» a la derecha de la fila de acciones con
+  panel desplegable autooculto durante la conversión, cola compacta de una línea por PDF
+  (icono, nombre, píldora de estado, carpeta y chevron) con **detalle desplegable inline**
+  (resumen, progreso/error, salidas), barra de carpeta redondeada, conversiones en paralelo
+  reales en procesos aislados (selector Automático/1/2/3 con heurística CPU/RAM; la UI no
+  comparte GIL con las conversiones), botón Cancelar (cancela pendientes y deja terminar
+  las activas), opciones básicas (modo, split, calidad, portada, estricto), icono de
+  carpeta que abre el directorio de salida y botón por salida que selecciona el EPUB exacto
+  en Finder, limpieza de completados, historial persistente en JSON
+  (`~/Library/Application Support/EPUB-chan/history.json`) con la misma fila compacta y
+  «Vaciar historial» e icono propio de libro mágico (SVG → PNG 1024×1024).
 - **Ruta de salida editable por lote** en la web, con validación en servidor y nombres
   alternativos (`novela (1).epub`) cuando el EPUB existe y no se marca sobrescribir.
 - **Sin historial en la web, autenticación ni descarga combinada**: la web escucha en

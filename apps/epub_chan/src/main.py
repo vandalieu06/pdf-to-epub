@@ -34,67 +34,189 @@ DONE = ft.Colors.TERTIARY
 FAILED = ft.Colors.ERROR
 
 
-class JobRow:
-    """One queued PDF and its UI controls."""
+class ConversionRow:
+    """Compact one-line conversion card with an inline expandable detail panel."""
 
-    def __init__(self, pdf: Path, page: ft.Page) -> None:
-        self.pdf = pdf
+    def __init__(
+        self,
+        page: ft.Page,
+        title: str,
+        *,
+        outcome: str = "queued",
+        status_text: str = "En cola",
+        color: str | ft.Colors = IDLE,
+        detail: str = "",
+        date_text: str | None = None,
+        outputs: tuple[str, ...] | list[str] = (),
+        expanded: bool = False,
+    ) -> None:
         self.page = page
-        self.outcome = "queued"
-        self.status = ft.Text("En cola", size=13, weight=ft.FontWeight.BOLD, color=IDLE)
+        self.outcome = outcome
+        self.expanded = expanded
+        self.outputs = [Path(path) for path in outputs]
+
+        self.status_text = ft.Text(
+            status_text,
+            size=12,
+            weight=ft.FontWeight.W_600,
+            color=color,
+        )
+        self.status_ring = ft.ProgressRing(
+            width=12,
+            height=12,
+            stroke_width=2,
+            color=color,
+            visible=outcome == "running",
+        )
+        self.status_box = ft.Container(
+            padding=ft.Padding.symmetric(horizontal=10, vertical=4),
+            border_radius=999,
+            bgcolor=ft.Colors.with_opacity(0.14, color),
+            content=ft.Row(
+                spacing=6,
+                tight=True,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=[self.status_ring, self.status_text],
+            ),
+        )
+
+        icon_box = ft.Container(
+            width=36,
+            height=36,
+            border_radius=10,
+            bgcolor=ft.Colors.with_opacity(0.06, ft.Colors.ON_SURFACE),
+            alignment=ft.Alignment.CENTER,
+            on_click=self.toggle_expanded,
+            content=ft.Icon(
+                ft.Icons.DESCRIPTION,
+                size=18,
+                color=ft.Colors.ON_SURFACE_VARIANT,
+            ),
+        )
+        title_text = ft.Text(
+            title,
+            size=14,
+            weight=ft.FontWeight.W_600,
+            expand=True,
+            max_lines=1,
+            overflow=ft.TextOverflow.ELLIPSIS,
+            tooltip=title,
+        )
+        title_container = ft.Container(
+            content=title_text,
+            expand=True,
+            on_click=self.toggle_expanded,
+        )
+
+        self.folder_btn = ft.IconButton(
+            icon=ft.Icons.FOLDER,
+            icon_size=18,
+            tooltip="Abrir carpeta de salida",
+            visible=bool(self.outputs),
+            bgcolor=ft.Colors.with_opacity(0.08, ft.Colors.ON_SURFACE),
+            on_click=self._open_folder,
+        )
+        self.chevron_btn = ft.IconButton(
+            icon=ft.Icons.EXPAND_LESS if expanded else ft.Icons.EXPAND_MORE,
+            icon_size=20,
+            tooltip="Ocultar detalles" if expanded else "Ver detalles",
+            on_click=self.toggle_expanded,
+        )
+
+        self.date_text = ft.Text(
+            date_text or "",
+            size=12,
+            color=ft.Colors.ON_SURFACE_VARIANT,
+            visible=bool(date_text),
+        )
         self.detail = ft.Text(
-            "Esperando turno…",
+            detail,
             size=12,
             color=ft.Colors.ON_SURFACE_VARIANT,
             selectable=True,
         )
         self.outputs_col = ft.Column(spacing=4)
-        self.actions_col = ft.Column(
-            spacing=4,
-            horizontal_alignment=ft.CrossAxisAlignment.END,
+        for path in self.outputs:
+            self._append_output_row(path)
+        self.detail_container = ft.Container(
+            visible=expanded,
+            padding=ft.Padding.only(left=46, right=4, top=4, bottom=2),
+            content=ft.Column(
+                spacing=6,
+                tight=True,
+                controls=[self.date_text, self.detail, self.outputs_col],
+            ),
         )
         self.container = ft.Container(
-            padding=12,
-            border_radius=10,
+            padding=ft.Padding.symmetric(horizontal=12, vertical=8),
+            border_radius=12,
             bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
-            content=ft.Row(
-                spacing=12,
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            border=ft.Border.all(
+                1, ft.Colors.with_opacity(0.08, ft.Colors.ON_SURFACE)
+            ),
+            content=ft.Column(
+                spacing=4,
+                tight=True,
                 controls=[
-                    ft.Column(
-                        spacing=4,
-                        expand=True,
+                    ft.Row(
+                        spacing=10,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
                         controls=[
-                            ft.Row(
-                                spacing=8,
-                                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                                controls=[
-                                    ft.Icon(
-                                        ft.Icons.DESCRIPTION,
-                                        size=18,
-                                        color=ft.Colors.ON_SURFACE_VARIANT,
-                                    ),
-                                    ft.Text(
-                                        pdf.name,
-                                        size=14,
-                                        weight=ft.FontWeight.W_600,
-                                        expand=True,
-                                    ),
-                                ],
-                            ),
-                            self.detail,
-                            self.outputs_col,
+                            icon_box,
+                            title_container,
+                            self.status_box,
+                            self.folder_btn,
+                            self.chevron_btn,
                         ],
                     ),
-                    ft.Column(
-                        spacing=6,
-                        tight=True,
-                        horizontal_alignment=ft.CrossAxisAlignment.END,
-                        controls=[self.status, self.actions_col],
-                    ),
+                    self.detail_container,
                 ],
             ),
         )
+
+    def _append_output_row(self, path: Path) -> None:
+        self.outputs_col.controls.append(
+            ft.Row(
+                spacing=6,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=[
+                    ft.Icon(ft.Icons.CHECK_CIRCLE, size=16, color=DONE),
+                    ft.Text(
+                        path.name,
+                        size=12,
+                        selectable=True,
+                        expand=True,
+                        max_lines=1,
+                        overflow=ft.TextOverflow.ELLIPSIS,
+                        tooltip=str(path),
+                    ),
+                    ft.IconButton(
+                        icon=ft.Icons.FOLDER,
+                        icon_size=16,
+                        tooltip="Mostrar en Finder",
+                        on_click=lambda e, p=path: reveal_in_finder(p),
+                    ),
+                ],
+            )
+        )
+
+    def _open_folder(self, e: object) -> None:
+        if self.outputs:
+            reveal_folder(self.outputs[0].parent)
+
+    def set_expanded(self, expanded: bool) -> None:
+        self.expanded = expanded
+        self.detail_container.visible = expanded
+        self.chevron_btn.icon = (
+            ft.Icons.EXPAND_LESS if expanded else ft.Icons.EXPAND_MORE
+        )
+        self.chevron_btn.tooltip = (
+            "Ocultar detalles" if expanded else "Ver detalles"
+        )
+
+    def toggle_expanded(self, e: object = None) -> None:
+        self.set_expanded(not self.expanded)
+        self.page.update()
 
     def set_status(
         self,
@@ -103,8 +225,16 @@ class JobRow:
         outcome: str,
     ) -> None:
         self.outcome = outcome
-        self.status.value = text
-        self.status.color = color
+        self.status_text.value = text
+        self.status_text.color = color
+        self.status_box.bgcolor = ft.Colors.with_opacity(0.14, color)
+        self.status_ring.color = color
+        self.status_ring.visible = outcome == "running"
+        self.detail.color = (
+            FAILED if outcome == "error" else ft.Colors.ON_SURFACE_VARIANT
+        )
+        if outcome == "error":
+            self.set_expanded(True)
         self.page.update()
 
     def set_detail(self, text: str) -> None:
@@ -112,29 +242,39 @@ class JobRow:
         self.page.update()
 
     def add_output(self, path: Path) -> None:
-        button = ft.TextButton(
-            "Mostrar en Finder",
-            icon=ft.Icons.FOLDER,
-            on_click=lambda e, p=path: reveal_in_finder(p),
-        )
-        self.outputs_col.controls.append(
-            ft.Row(
-                spacing=8,
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                controls=[
-                    ft.Icon(ft.Icons.CHECK_CIRCLE, size=18, color=DONE),
-                    ft.Text(path.name, size=13, selectable=True, expand=True),
-                ],
-            )
-        )
-        self.actions_col.controls.append(button)
+        self.outputs.append(path)
+        self._append_output_row(path)
+        self.folder_btn.visible = True
         self.page.update()
+
+
+class JobRow(ConversionRow):
+    """One queued PDF and its UI controls."""
+
+    def __init__(self, pdf: Path, page: ft.Page) -> None:
+        super().__init__(
+            page,
+            pdf.name,
+            outcome="queued",
+            status_text="En cola",
+            color=IDLE,
+            detail="Esperando turno…",
+        )
+        self.pdf = pdf
 
 
 def reveal_in_finder(path: Path) -> None:
     """Reveal a generated EPUB in Finder (macOS `open -R`)."""
     try:
         subprocess.Popen(["open", "-R", str(path)])
+    except OSError:
+        pass
+
+
+def reveal_folder(path: Path) -> None:
+    """Open a folder in Finder (used by the output-folder icon)."""
+    try:
+        subprocess.Popen(["open", str(path)])
     except OSError:
         pass
 
@@ -196,16 +336,15 @@ def main(page: ft.Page) -> None:
     }
 
     title = ft.Text("EPUB-chan", size=26, weight=ft.FontWeight.BOLD)
-    subtitle = ft.Text(
-        "Convierte libros PDF a EPUB en local, sin servidor.",
-        size=13,
-        color=ft.Colors.ON_SURFACE_VARIANT,
-    )
     output_text = ft.Text(
         str(DEFAULT_OUTPUT_DIR),
         size=12,
         color=ft.Colors.ON_SURFACE_VARIANT,
         selectable=True,
+        expand=True,
+        max_lines=1,
+        overflow=ft.TextOverflow.ELLIPSIS,
+        tooltip=str(DEFAULT_OUTPUT_DIR),
     )
 
     mode_dd = ft.Dropdown(
@@ -280,31 +419,51 @@ def main(page: ft.Page) -> None:
     options_body = ft.Column(
         spacing=10,
         controls=[
-            ft.Row(spacing=12, wrap=True, controls=[mode_dd, split_field, quality_field]),
             ft.Row(
-                spacing=18,
+                spacing=12,
                 wrap=True,
-                controls=[cover_cb, strict_cb, parallel_dd],
+                controls=[mode_dd, split_field, quality_field],
+            ),
+            ft.Row(
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=[
+                    ft.Row(
+                        spacing=18,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                        controls=[cover_cb, strict_cb],
+                    ),
+                    parallel_dd,
+                ],
             ),
         ],
     )
-    options_btn = ft.TextButton(
+    options_btn = ft.FilledTonalButton(
         "Opciones",
         icon=ft.Icons.EXPAND_LESS,
-        height=32,
         style=ft.ButtonStyle(
-            padding=ft.Padding.symmetric(horizontal=8, vertical=2),
+            padding=ft.Padding.symmetric(horizontal=12, vertical=2),
             visual_density=ft.VisualDensity.COMPACT,
             icon_size=16,
             text_style=ft.TextStyle(size=13),
         ),
     )
+    options_panel = ft.Container(
+        padding=14,
+        border_radius=12,
+        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+        border=ft.Border.all(
+            1, ft.Colors.with_opacity(0.08, ft.Colors.ON_SURFACE)
+        ),
+        content=options_body,
+    )
 
     def set_options_expanded(expanded: bool) -> None:
         options_body.visible = expanded
+        options_panel.visible = expanded
         options_btn.icon = ft.Icons.EXPAND_LESS if expanded else ft.Icons.EXPAND_MORE
 
-    def toggle_options(e: ft.Event[ft.TextButton]) -> None:
+    def toggle_options(e: ft.Event[ft.Button]) -> None:
         if state["running"]:
             return
         set_options_expanded(not options_body.visible)
@@ -324,61 +483,16 @@ def main(page: ft.Page) -> None:
         progress_text.value = queue_progress(job.outcome for job in job_list())
 
     def build_history_card(entry: HistoryEntry) -> ft.Container:
-        output_rows = [
-            ft.Row(
-                spacing=8,
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                controls=[
-                    ft.Icon(ft.Icons.CHECK_CIRCLE, size=18, color=DONE),
-                    ft.Text(Path(output).name, size=13, selectable=True, expand=True),
-                    ft.TextButton(
-                        "Mostrar en Finder",
-                        icon=ft.Icons.FOLDER,
-                        on_click=lambda e, p=output: reveal_in_finder(Path(p)),
-                    ),
-                ],
-            )
-            for output in entry.outputs
-        ]
-        return ft.Container(
-            padding=12,
-            border_radius=10,
-            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
-            content=ft.Column(
-                spacing=4,
-                controls=[
-                    ft.Row(
-                        spacing=8,
-                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        controls=[
-                            ft.Icon(
-                                ft.Icons.DESCRIPTION,
-                                size=18,
-                                color=ft.Colors.ON_SURFACE_VARIANT,
-                            ),
-                            ft.Text(
-                                entry.pdf_name,
-                                size=14,
-                                weight=ft.FontWeight.W_600,
-                                expand=True,
-                            ),
-                            ft.Text(
-                                format_history_date(entry.completed_at),
-                                size=12,
-                                color=ft.Colors.ON_SURFACE_VARIANT,
-                            ),
-                        ],
-                    ),
-                    ft.Text(
-                        entry.summary,
-                        size=12,
-                        color=ft.Colors.ON_SURFACE_VARIANT,
-                        selectable=True,
-                    ),
-                    *output_rows,
-                ],
-            ),
-        )
+        return ConversionRow(
+            page,
+            entry.pdf_name,
+            outcome="done",
+            status_text="Hecho",
+            color=DONE,
+            detail=entry.summary,
+            date_text=f"Convertido: {format_history_date(entry.completed_at)}",
+            outputs=entry.outputs,
+        ).container
 
     def render_history() -> None:
         history_col.controls.clear()
@@ -500,6 +614,7 @@ def main(page: ft.Page) -> None:
         if picked:
             state["output_dir"] = Path(picked)
             output_text.value = picked
+            output_text.tooltip = picked
             page.update()
 
     async def convert(e: ft.Event[ft.Button]) -> None:
@@ -642,28 +757,39 @@ def main(page: ft.Page) -> None:
     clear_history_btn.on_click = ask_clear_history
     options_btn.on_click = toggle_options
 
-    header = ft.Column(spacing=2, controls=[title, subtitle])
-    buttons_row = ft.Row(
+    actions_row = ft.Row(
         spacing=10,
         wrap=True,
+        expand=True,
         controls=[pick_btn, dir_btn, convert_btn, cancel_btn],
     )
-    options_card = ft.Container(
-        padding=8,
-        border_radius=12,
-        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
-        content=ft.Column(
-            spacing=8,
-            controls=[options_btn, options_body],
-        ),
+    buttons_row = ft.Row(
+        spacing=10,
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        controls=[actions_row, options_btn],
     )
-    folder_row = ft.Row(
-        spacing=8,
-        controls=[
-            ft.Icon(ft.Icons.FOLDER_OPEN, size=16, color=ft.Colors.ON_SURFACE_VARIANT),
-            ft.Text("Carpeta de salida:", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
-            output_text,
-        ],
+    folder_row = ft.Container(
+        padding=ft.Padding.symmetric(horizontal=12, vertical=10),
+        border_radius=12,
+        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+        border=ft.Border.all(1, ft.Colors.with_opacity(0.08, ft.Colors.ON_SURFACE)),
+        content=ft.Row(
+            spacing=8,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            controls=[
+                ft.Icon(
+                    ft.Icons.FOLDER_OPEN,
+                    size=16,
+                    color=ft.Colors.ON_SURFACE_VARIANT,
+                ),
+                ft.Text(
+                    "Carpeta de salida:",
+                    size=12,
+                    color=ft.Colors.ON_SURFACE_VARIANT,
+                ),
+                output_text,
+            ],
+        ),
     )
     jobs_card = ft.Container(
         padding=14,
@@ -724,7 +850,7 @@ def main(page: ft.Page) -> None:
     home_view = ft.Column(
         expand=True,
         spacing=12,
-        controls=[header, buttons_row, options_card, folder_row, jobs_card],
+        controls=[title, buttons_row, options_panel, folder_row, jobs_card],
     )
     history_view = ft.Column(
         expand=True,

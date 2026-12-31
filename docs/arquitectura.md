@@ -574,7 +574,7 @@ web/
 - **Arquitectura**: `core/` no importa FastAPI, Starlette ni Uvicorn. El test
   `tests/test_architecture.py` lo verifica.
 
-## App de escritorio EPUB-chan (specs 0.3.0/27, 28, 31, 32 y 37)
+## App de escritorio EPUB-chan (specs 0.3.0/27, 28, 31, 32, 37 y 40)
 
 ```
 apps/epub_chan/
@@ -605,8 +605,18 @@ apps/epub_chan/
   2 procesos hacen 58 s cada uno y 58,5 s de pared (antes con hilos: 105 s y 103 s) con el
   event loop sin bloqueos >0,05 s.
 - La ventana alterna las vistas Inicio e Historial con `NavigationRail` (visibilidad, sin
-  router ni ventana aparte). Las filas de la cola llevan la columna de contenido y un riel
-  derecho con estado y acciones; «Limpiar completados» quita las filas terminales
+  router ni ventana aparte). La UI compacta (spec 40) tiene: cabecera solo `EPUB-chan`; una
+  fila de acciones (`Elegir PDFs`, `Cambiar carpeta`, `Convertir`, `Cancelar`) con
+  `Opciones` a la derecha; panel de opciones desplegable (`options_panel`) debajo; barra
+  redondeada de carpeta de salida; y una clase `ConversionRow` reutilizada por la cola
+  (`JobRow` la hereda) y el historial: fila de una línea con caja de icono, nombre con
+  elipsis, píldora de estado (`En cola`/`Procesando`/`Hecho`/`Error`/`Cancelado`, con
+  `ProgressRing` al procesar), `IconButton` de carpeta y chevron; panel de detalle
+  desplegable (`detail_container`) con fecha (historial), detalle/resumen/error y una fila
+  por salida con su propio botón `reveal_in_finder`. El botón de carpeta de la fila
+  colapsada llama a `reveal_folder` y abre el **directorio** de salida; el de cada salida
+  selecciona el archivo concreto (`open -R`). Los errores autodespliegan la fila y el
+  detalle se muestra en color `ERROR`. «Limpiar completados» quita las filas terminales
   (`Hecho`/`Error`/`Cancelado`) y el historial conserva solo los éxitos.
 - El historial vive en `~/Library/Application Support/EPUB-chan/history.json` (tope de 200
   entradas): `save_history` escribe de forma atómica (temporal + `os.replace`) y tanto una

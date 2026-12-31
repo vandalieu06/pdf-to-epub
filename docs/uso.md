@@ -438,7 +438,7 @@ fallo, revisa el final del log: ahí está el motivo concreto y la traza si fue 
 La web es para uso local y no tiene autenticación. Déjala en `127.0.0.1`; si la expones en
 la red, añade una capa de acceso.
 
-## App de escritorio EPUB-chan (macOS, specs 0.3.0/27, 28, 31, 32 y 37)
+## App de escritorio EPUB-chan (macOS, specs 0.3.0/27, 28, 31, 32, 37 y 40)
 
 La app Flet **EPUB-chan** empaqueta el mismo pipeline en un `.app` local para macOS (Apple
 Silicon):
@@ -452,28 +452,26 @@ apps/epub_chan/make_dmg.sh           # crea apps/epub_chan/build/macos/EPUB-chan
 ```
 
 - La ventana tiene un `NavigationRail` con dos tabs:
-  - **Inicio**: el conversor. Elige uno o varios PDFs, la carpeta de salida (por defecto
-    `~/Documents/PDF-to-EPUB`) y, si quieres, las opciones visibles: modo de capítulos,
-    capítulos por parte (0 = sin trocear), calidad de imagen (1–100), portada automática y
-    modo estricto de capítulos. El panel «Opciones» es un toggle (se muestra u oculta con su
-    cabecera) y se colapsa automáticamente mientras hay una conversión en curso, para dejar
-    la cola como foco; al terminar recupera el estado que tenía. La cola convierte con
-    progreso; en «Conversiones en paralelo» puedes elegir **Automático** (por defecto; en
-    este Mac 2), 1, 2 o 3 trabajos a la vez según CPU/RAM, o forzar 1 (secuencial). Cada
-    trabajo corre en un proceso aislado: las conversiones en paralelo van de verdad más
-    rápido (dos libros de ~1 min acaban en ~1 min, no en ~2) y la ventana sigue respondiendo
-    sin cursor de cargando mientras trabajan. Al
-    terminar
-    muestra las salidas (`base.epub` o `base.partNN.epub`) con «Mostrar en Finder» y un
-    resumen (capítulos, imágenes, partes, validación). La cabecera «Cola de conversión»
-    muestra el contador `XX/XX` (terminados/total; `Hecho`, `Error` y `Cancelado` cuentan
-    como terminados) y se actualiza al terminar cada fila. Los errores se muestran en la
-    fila y la cola continúa. **Cancelar** detiene las conversiones pendientes al instante
-    (pasan a `Cancelado`) y deja terminar las que ya están `Procesando`; al acabar se
-    rehabilitan los controles. «Limpiar completados» retira de la cola las filas terminadas
-    (`Hecho`/`Error`/`Cancelado`) sin borrar los EPUB del disco ni el historial.
-  - **Historial**: lista de conversiones completadas (más reciente primero) con nombre del
-    PDF, fecha/hora, resumen y «Mostrar en Finder» por cada EPUB. Se guarda en
+  - **Inicio**: el conversor. La cabecera es solo `EPUB-chan`; en una fila están
+    «Elegir PDFs», «Cambiar carpeta», «Convertir» y «Cancelar», con el botón **«Opciones»**
+    a la derecha. «Opciones» despliega el panel de ajustes (modo de capítulos, capítulos por
+    parte, calidad de imagen, portada automática, estricto de capítulos y conversiones en
+    paralelo), se colapsa automáticamente durante la conversión y recupera su estado al
+    terminar. La carpeta de salida se muestra en una barra redondeada bajo las opciones.
+    La cola tiene una fila compacta por PDF: icono, nombre (con elipsis), píldora de estado
+    (`En cola`, `Procesando`, `Hecho`, `Error`, `Cancelado`), icono de carpeta y chevron
+    desplegable. El icono de carpeta abre la **carpeta de salida** (útil cuando el libro se
+    trocea en varias partes); al desplegar la fila se ve el resumen (partes, capítulos,
+    imágenes, validación y tiempo), el progreso en vivo o el error, y una línea por EPUB con
+    su propio botón para seleccionarlo en Finder. Los errores se auto-despliegan y la fila
+    no desaparece del lote. La cabecera «Cola de conversión» muestra el contador `XX/XX`
+    (terminados/total; `Hecho`, `Error` y `Cancelado` cuentan como terminados).
+    **Cancelar** detiene las conversiones pendientes al instante (pasan a `Cancelado`) y
+    deja terminar las que ya están `Procesando`; «Limpiar completados» retira de la cola las
+    filas terminadas sin borrar los EPUB del disco ni el historial.
+  - **Historial**: lista de conversiones completadas (más reciente primero) con la misma
+    fila compacta desplegable: al desplegar muestra la fecha/hora, el resumen y las salidas
+    con sus botones de carpeta. Se guarda en
     `~/Library/Application Support/EPUB-chan/history.json` y sobrevive reinicios; «Vaciar
     historial» pide confirmación y no borra los archivos del disco.
 - El `.app` queda firmado ad-hoc (válido para este Mac); no abre puertos ni usa red.
