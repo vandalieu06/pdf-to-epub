@@ -28,7 +28,8 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   footers multilínea, `40` UI compacta con filas desplegables en EPUB-chan, `41` ventana
   inicial centrada, `42` icono de carpeta único que abre el directorio de salida, `43`
   checkbox «Sin partes» por fila en la cola, `44` icono «Del PDF al libro», `45` DMG con
-  acceso directo a Aplicaciones.
+  acceso directo a Aplicaciones, `46` presentación cuidada del DMG (fondo, layout, icono de
+  volumen).
 - Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
   NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
   Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
@@ -130,6 +131,10 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   ad-hoc, módulos Python nativos arm64, Python 3.13, `pdf_to_epub`/`pymupdf`/`pdf2docx`
   embebidos) y `make_dmg.sh` → `.dmg` (237 MB); arranque de humo OK; 461 tests + 1 skipped y
   ruff limpios. Colores de la UI con tokens de tema (modo oscuro/claro legibles).
+- Resultado 46 (presentación del DMG): `make_dmg.sh` usa `uvx --from dmgbuild dmgbuild`
+  con `dmg_settings.py`; fondo `dmg/background.svg` + PNG/@2x (680×365, área de contenido real), ventana 680×420, EPUB-chan y Applications en bandejas 190×190 con etiquetas dentro y flecha, icono de volumen propio y symlink; DMG 112 MB
+  verificado al montar (`.background.tiff`, `.DS_Store`, `.VolumeIcon.icns`), app firmada
+  intacta. `491 passed + 1 skipped` y ruff limpios.
 - Resultado 45 (DMG con Aplicaciones): `make_dmg.sh` monta un staging temporal con
   `EPUB-chan.app` + symlink `Applications -> /Applications` y genera el DMG; verificado al
   montar (`ls -la`). `491 passed + 1 skipped` y ruff limpios.

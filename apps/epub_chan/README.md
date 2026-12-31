@@ -49,8 +49,10 @@ la arquitectura y la versión de Python también de `pyproject.toml` (`target_ar
 apps/epub_chan/make_dmg.sh
 ```
 
-Crea `apps/epub_chan/build/macos/EPUB-chan.dmg` a partir del `.app` con un acceso directo
-`Applications -> /Applications` dentro del volumen para arrastrar la app a Aplicaciones.
+Crea `apps/epub_chan/build/macos/EPUB-chan.dmg` con `dmgbuild` (vía `uvx`): fondo de marca,
+icón `EPUB-chan` a la izquierda, `Applications -> /Applications` a la derecha con flecha,
+icono de volumen propio y ventana de 680×420. Requiere `uv`/`uvx` (la primera vez descarga
+dmgbuild).
 
 > Distribuir el `.app` a otros Macs exigiría firmarlo con Developer ID y notarizarlo
 > (fuera del alcance de la spec 27).

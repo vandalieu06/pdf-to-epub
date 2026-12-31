@@ -480,8 +480,9 @@ apps/epub_chan/make_dmg.sh           # crea apps/epub_chan/build/macos/EPUB-chan
     historial» pide confirmación y no borra los archivos del disco.
 - La ventana abre a 980×780 y centrada en la pantalla (el centrado se aplica después de
   fijar el tamaño para evitar el desplazamiento al arrancar).
-- El `.dmg` incluye un acceso directo a **Aplicaciones** junto a `EPUB-chan.app` para
-  arrastrar la app y instalarla.
+- El `.dmg` se abre con un fondo de marca, `EPUB-chan.app` a la izquierda y el acceso
+  directo a **Aplicaciones** a la derecha con una flecha; arrastra la app sobre ella para
+  instalarla. El volumen usa el icono de la app.
 - El `.app` queda firmado ad-hoc (válido para este Mac); no abre puertos ni usa red.
 - Detalle de build y DMG en `apps/epub_chan/README.md`.
 

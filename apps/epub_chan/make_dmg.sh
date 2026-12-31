@@ -10,11 +10,19 @@ if [ ! -d "$APP" ]; then
   exit 1
 fi
 
-STAGING="$(mktemp -d "${TMPDIR:-/tmp}/epub-chan-dmg.XXXXXX")"
-trap 'rm -rf "$STAGING"' EXIT
-ditto "$APP" "$STAGING/EPUB-chan.app"
-ln -s /Applications "$STAGING/Applications"
+if ! command -v uvx >/dev/null 2>&1; then
+  echo "Se necesita 'uv' (uvx) para construir el DMG con dmgbuild." >&2
+  exit 1
+fi
+
+# Avoid "EPUB-chan 1" when an older image is still mounted.
+if [ -d "/Volumes/EPUB-chan" ]; then
+  hdiutil detach "/Volumes/EPUB-chan" -force >/dev/null 2>&1 || true
+fi
 
 rm -f "$DMG"
-hdiutil create -volname "EPUB-chan" -srcfolder "$STAGING" -ov -format UDZO "$DMG"
+cd "$ROOT"
+uvx --from dmgbuild dmgbuild \
+  -s "$ROOT/dmg_settings.py" \
+  "EPUB-chan" "$DMG"
 echo "DMG creado: $DMG"
