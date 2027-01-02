@@ -391,3 +391,31 @@ def queue_progress(outcomes: Iterable[str]) -> str:
     values = list(outcomes)
     completed = sum(1 for outcome in values if is_terminal_outcome(outcome))
     return f"{completed}/{len(values)}"
+
+_MODE_LABELS = {
+    "auto": "Automático",
+    "book": "Libro",
+    "webnovel": "Web novel",
+}
+
+
+def options_summary(
+    split_mode: str | None,
+    split_chapters: int,
+    image_quality: int,
+) -> str:
+    """Compact summary of the conversion options for the settings row."""
+    mode = _MODE_LABELS.get(str(split_mode or "auto"), "Automático")
+    chapters = int(split_chapters)
+    chapter_word = "capítulo" if chapters == 1 else "capítulos"
+    quality = int(image_quality)
+    return f"{mode} · {chapters} {chapter_word} · Calidad {quality}"
+
+
+def format_history_count(count: int) -> str:
+    """Human count for the history row in settings."""
+    value = max(0, int(count))
+    if value == 1:
+        return "1 conversión guardada"
+    return f"{value} conversiones guardadas"
+

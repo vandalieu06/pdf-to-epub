@@ -9,9 +9,11 @@ import subprocess
 import tempfile
 from datetime import datetime
 from pathlib import Path
+from typing import cast
 
 import flet as ft
 from app_logic import (
+    AppSettings,
     HistoryEntry,
     UiSettings,
     add_history_entry,
@@ -23,17 +25,27 @@ from app_logic import (
     parse_int,
     queue_progress,
     resolve_parallel_jobs,
+    save_app_settings,
     save_history,
     with_single_epub,
 )
 from conversion_worker import build_job_payload, run_job
+from theme_tokens import Palette
 from ui.components import DEFAULT_DESTINATIONS, JobRow, m3_button
 from ui.pages.history import HistoryPage
 from ui.pages.home import HomePage
+from ui.pages.settings import SettingsPage
 from ui.shell import AppShell
 from ui.theme import apply_theme, register_fonts
 
 DEFAULT_OUTPUT_DIR = Path.home() / "Documents" / "PDF-to-EPUB"
+_STATUS_BY_OUTCOME = {
+    "queued": "En cola",
+    "running": "Procesando",
+    "done": "Procesado",
+    "error": "Error",
+    "cancelled": "Cancelado",
+}
 
 
 def reveal_folder(path: Path) -> None:
@@ -103,22 +115,33 @@ async def main(page: ft.Page) -> None:
         "running": False,
         "cancel_requested": False,
         "options_was_expanded": True,
+        "pending_theme_refresh": False,
     }
+    ui: dict[str, object] = {}
+    root_slot = ft.Container(expand=True)
 
-    home = HomePage(
-        page,
-        palette,
-        initial_output_dir=str(DEFAULT_OUTPUT_DIR),
-    )
-    history_page = HistoryPage(page, palette, on_open_folder=reveal_folder)
+    def _home() -> HomePage:
+        return cast(HomePage, ui["home"])
+
+    def _history() -> HistoryPage:
+        return cast(HistoryPage, ui["history"])
+
+    def _settings() -> SettingsPage:
+        return cast(SettingsPage, ui["settings"])
+
+    def _shell() -> AppShell:
+        return cast(AppShell, ui["shell"])
+
+    def _palette() -> Palette:
+        return cast(Palette, ui["palette"])
 
     def set_options_expanded(expanded: bool) -> None:
-        home.set_options_expanded(expanded)
+        _home().set_options_expanded(expanded)
 
     def toggle_options(e: ft.Event[ft.Button]) -> None:
         if state["running"]:
             return
-        set_options_expanded(not home.options_expanded)
+        set_options_expanded(not _home().options_expanded)
         page.update()
 
     def job_list() -> list[JobRow]:
@@ -127,12 +150,184 @@ async def main(page: ft.Page) -> None:
         return jobs
 
     def refresh_clear_button() -> None:
-        home.clear_btn.disabled = not any(
+        _home().clear_btn.disabled = not any(
             is_terminal_outcome(job.outcome) for job in job_list()
         )
 
     def refresh_queue_progress() -> None:
-        home.progress_text.value = queue_progress(job.outcome for job in job_list())
+        _home().progress_text.value = queue_progress(
+            job.outcome for job in job_list()
+        )
+
+    def refresh_settings_summary() -> None:
+        if "settings" in ui and "home" in ui:
+            _settings().set_options_summary(_home().options_summary_text())
+
+    def on_home_options_change() -> None:
+        refresh_settings_summary()
+        page.update()
+
+    def snapshot_jobs() -> list[dict[str, object]]:
+        queue = state["queue"]
+        assert isinstance(queue, list)
+        snapshots: list[dict[str, object]] = []
+        for job in job_list():
+            snapshots.append(
+                {
+                    "pdf": job.pdf,
+                    "outcome": job.outcome,
+                    "status_text": _STATUS_BY_OUTCOME.get(job.outcome, "En cola"),
+                    "detail": job.detail.value or "",
+                    "outputs": tuple(str(path) for path in job.outputs),
+                    "expanded": job.expanded,
+                    "single_epub": job.single_epub,
+                    "in_queue": job in queue,
+                }
+            )
+        return snapshots
+
+    def build_surfaces(
+        new_palette: Palette,
+        *,
+        selected_index: int = 0,
+        options_snapshot: dict[str, object] | None = None,
+        options_expanded: bool = True,
+        jobs_snapshot: list[dict[str, object]] | None = None,
+    ) -> None:
+        home = HomePage(
+            page,
+            new_palette,
+            initial_output_dir=str(state["output_dir"]),
+        )
+        history_page = HistoryPage(
+            page,
+            new_palette,
+            on_open_folder=reveal_folder,
+        )
+        settings_page = SettingsPage(
+            page,
+            new_palette,
+            theme=app_settings.theme,
+            on_theme_change=handle_theme_change,
+            on_open_options=open_options_from_settings,
+            on_choose_folder=choose_dir,
+            on_open_history=open_history_from_settings,
+        )
+        home.pick_btn.on_click = pick_files
+        home.dir_btn.on_click = choose_dir
+        home.convert_btn.on_click = convert
+        home.cancel_btn.on_click = request_cancel
+        home.clear_btn.on_click = clear_completed
+        home.options_btn.on_click = toggle_options
+        history_page.clear_history_btn.on_click = ask_clear_history
+        home.set_on_options_change(on_home_options_change)
+
+        if options_snapshot is not None:
+            home.apply_options_snapshot(options_snapshot)
+        home.set_options_expanded(options_expanded)
+
+        if jobs_snapshot is not None:
+            new_jobs: list[JobRow] = []
+            new_queue: list[JobRow] = []
+            for snap in jobs_snapshot:
+                job = JobRow(
+                    Path(str(snap["pdf"])),
+                    page,
+                    palette=new_palette,
+                    on_open_folder=reveal_folder,
+                    outcome=str(snap["outcome"]),
+                    status_text=str(snap["status_text"]),
+                    detail=str(snap["detail"]),
+                    outputs=tuple(str(path) for path in snap["outputs"]),  # type: ignore[union-attr]
+                    expanded=bool(snap["expanded"]),
+                    single_epub=bool(snap["single_epub"]),
+                )
+                new_jobs.append(job)
+                if snap["in_queue"]:
+                    new_queue.append(job)
+                home.add_job(job)
+            state["jobs"] = new_jobs
+            state["queue"] = new_queue
+
+        history_page.render(history_entries)
+        settings_page.set_theme(app_settings.theme, disabled=bool(state["running"]))
+        settings_page.set_options_summary(home.options_summary_text())
+        settings_page.set_output_path(str(state["output_dir"]))
+        settings_page.set_history_count(len(history_entries))
+
+        shell = AppShell(
+            page,
+            new_palette,
+            views=[home.container, history_page.container, settings_page.container],
+            destinations=DEFAULT_DESTINATIONS,
+            selected_index=selected_index,
+        )
+        root_slot.content = shell.root
+        ui.update(
+            home=home,
+            history=history_page,
+            settings=settings_page,
+            shell=shell,
+            palette=new_palette,
+        )
+        _home().pick_btn.disabled = False
+        _home().dir_btn.disabled = False
+        _home().options_btn.disabled = False
+        _home().cancel_btn.disabled = True
+        _home().convert_btn.disabled = not bool(state["queue"])
+        refresh_clear_button()
+        refresh_queue_progress()
+
+    def rebuild_ui(new_palette: Palette, selected_index: int | None = None) -> None:
+        old_home = _home()
+        old_shell = _shell()
+        jobs_snapshot = snapshot_jobs()
+        options_snapshot = old_home.options_snapshot()
+        options_expanded = old_home.options_expanded
+        index = old_shell.selected_index if selected_index is None else selected_index
+        build_surfaces(
+            new_palette,
+            selected_index=index,
+            options_snapshot=options_snapshot,
+            options_expanded=options_expanded,
+            jobs_snapshot=jobs_snapshot,
+        )
+
+    def handle_theme_change(preference: str) -> None:
+        nonlocal app_settings
+        if state["running"]:
+            return
+        if preference not in ("system", "light", "dark"):
+            preference = "system"
+        app_settings = AppSettings(theme=preference)
+        save_app_settings(default_settings_path(), app_settings)
+        new_palette = apply_theme(page, preference)
+        rebuild_ui(new_palette)
+        page.update()
+
+    def on_brightness_change(e: object = None) -> None:
+        if app_settings.theme != "system":
+            return
+        if state["running"]:
+            state["pending_theme_refresh"] = True
+            return
+        new_palette = apply_theme(page, "system")
+        rebuild_ui(new_palette)
+        page.update()
+
+    def open_options_from_settings(e: object = None) -> None:
+        if state["running"]:
+            return
+        shell = _shell()
+        if shell.selected_index != 0:
+            shell.select(0)
+        _home().set_options_expanded(True)
+        page.update()
+
+    def open_history_from_settings(e: object = None) -> None:
+        shell = _shell()
+        if shell.selected_index != 1:
+            shell.select(1)
 
     def clear_completed(e: ft.Event[ft.Button]) -> None:
         queue = state["queue"]
@@ -141,6 +336,7 @@ async def main(page: ft.Page) -> None:
         finished = [job for job in jobs if is_terminal_outcome(job.outcome)]
         if not finished:
             return
+        home = _home()
         for job in finished:
             jobs.remove(job)
             home.remove_job(job)
@@ -155,6 +351,7 @@ async def main(page: ft.Page) -> None:
         if not state["running"] or state["cancel_requested"]:
             return
         state["cancel_requested"] = True
+        home = _home()
         home.cancel_btn.disabled = True
         home.cancel_btn.content = "Cancelando…"
         queue = state["queue"]
@@ -174,7 +371,8 @@ async def main(page: ft.Page) -> None:
         nonlocal history_entries
         async with history_lock:
             history_entries = []
-            history_page.render(history_entries)
+            _history().render(history_entries)
+            _settings().set_history_count(0)
             page.update()
             await asyncio.to_thread(save_history, history_path, history_entries)
         page.pop_dialog()
@@ -193,13 +391,13 @@ async def main(page: ft.Page) -> None:
             actions=[
                 m3_button(
                     "Cancelar",
-                    palette=palette,
+                    palette=_palette(),
                     tone="text",
                     on_click=lambda ev: page.pop_dialog(),
                 ),
                 m3_button(
                     "Vaciar",
-                    palette=palette,
+                    palette=_palette(),
                     tone="filled",
                     on_click=confirm_clear_history,
                 ),
@@ -221,13 +419,15 @@ async def main(page: ft.Page) -> None:
         queue = state["queue"]
         assert isinstance(queue, list)
         jobs = job_list()
+        home = _home()
+        palette_now = _palette()
         for picked in files or []:
             if not picked.path:
                 continue
             job = JobRow(
                 Path(picked.path),
                 page,
-                palette=palette,
+                palette=palette_now,
                 on_open_folder=reveal_folder,
             )
             queue.append(job)
@@ -252,7 +452,8 @@ async def main(page: ft.Page) -> None:
         )
         if picked:
             state["output_dir"] = Path(picked)
-            home.set_output_path(picked)
+            _home().set_output_path(picked)
+            _settings().set_output_path(picked)
             page.update()
 
     async def convert(e: ft.Event[ft.Button]) -> None:
@@ -265,6 +466,8 @@ async def main(page: ft.Page) -> None:
         if not pending_jobs:
             return
 
+        home = _home()
+        settings_page = _settings()
         state["running"] = True
         state["cancel_requested"] = False
         state["options_was_expanded"] = bool(home.options_expanded)
@@ -275,6 +478,7 @@ async def main(page: ft.Page) -> None:
         home.dir_btn.disabled = True
         home.cancel_btn.content = "Cancelar"
         home.cancel_btn.disabled = False
+        settings_page.set_theme_enabled(False)
         for job in pending_jobs:
             if job.single_cb is not None:
                 job.single_cb.disabled = True
@@ -360,7 +564,8 @@ async def main(page: ft.Page) -> None:
                     )
                     async with history_lock:
                         history_entries = add_history_entry(history_entries, entry)
-                        history_page.prepend(entry)
+                        _history().prepend(entry)
+                        _settings().set_history_count(len(history_entries))
                         refresh_clear_button()
                         refresh_queue_progress()
                         page.update()
@@ -389,6 +594,7 @@ async def main(page: ft.Page) -> None:
         queue.clear()
         state["running"] = False
         state["cancel_requested"] = False
+        home = _home()
         home.options_btn.disabled = False
         set_options_expanded(bool(state["options_was_expanded"]))
         home.cancel_btn.disabled = True
@@ -396,29 +602,18 @@ async def main(page: ft.Page) -> None:
         home.convert_btn.disabled = True
         home.pick_btn.disabled = False
         home.dir_btn.disabled = False
+        _settings().set_theme_enabled(True)
         refresh_clear_button()
         refresh_queue_progress()
         page.update()
+        if state.pop("pending_theme_refresh", False):
+            rebuild_ui(apply_theme(page, "system"))
+            page.update()
 
-    home.pick_btn.on_click = pick_files
-    home.dir_btn.on_click = choose_dir
-    home.convert_btn.on_click = convert
-    home.cancel_btn.on_click = request_cancel
-    home.clear_btn.on_click = clear_completed
-    home.options_btn.on_click = toggle_options
-    history_page.clear_history_btn.on_click = ask_clear_history
-
-    history_page.render(history_entries)
-    refresh_queue_progress()
-    shell = AppShell(
-        page,
-        palette,
-        views=[home.container, history_page.container],
-        destinations=DEFAULT_DESTINATIONS[:2],
-        selected_index=0,
-    )
+    build_surfaces(palette, selected_index=0)
+    page.on_platform_brightness_change = on_brightness_change
     page.padding = 0
-    page.add(ft.SafeArea(expand=True, content=shell.root))
+    page.add(ft.SafeArea(expand=True, content=root_slot))
     page.update()
     await page.window.wait_until_ready_to_show()
     await page.window.center()

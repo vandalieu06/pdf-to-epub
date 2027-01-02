@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import flet as ft
-from app_logic import auto_parallel_jobs
+from app_logic import auto_parallel_jobs, options_summary, parse_int
 from theme_tokens import FONT_BODY, Palette
 
 from ui.components.buttons import m3_button
@@ -188,6 +188,50 @@ class HomePage:
                 self.queue_slot,
             ],
         )
+
+
+    def set_on_options_change(self, callback: object) -> None:
+        """Wire option field changes so the settings summary stays in sync."""
+        self.mode_dd.on_select = lambda e: callback()  # type: ignore[operator]
+        self.split_field.on_change = lambda e: callback()  # type: ignore[operator]
+        self.quality_field.on_change = lambda e: callback()  # type: ignore[operator]
+
+    def options_snapshot(self) -> dict[str, object]:
+        """Serializable snapshot of the option controls for UI rebuilds."""
+        return {
+            "mode": self.mode_dd.value,
+            "split": self.split_field.value,
+            "quality": self.quality_field.value,
+            "cover": bool(self.cover_cb.value),
+            "strict": bool(self.strict_cb.value),
+            "parallel": self.parallel_dd.value,
+        }
+
+    def apply_options_snapshot(self, snapshot: dict[str, object]) -> None:
+        """Restore option controls from a previous snapshot."""
+        if not snapshot:
+            return
+        mode = snapshot.get("mode")
+        if mode in ("auto", "book", "webnovel"):
+            self.mode_dd.value = str(mode)
+        split = snapshot.get("split")
+        if split is not None:
+            self.split_field.value = str(split)
+        quality = snapshot.get("quality")
+        if quality is not None:
+            self.quality_field.value = str(quality)
+        self.cover_cb.value = bool(snapshot.get("cover", True))
+        self.strict_cb.value = bool(snapshot.get("strict", False))
+        parallel = snapshot.get("parallel")
+        if parallel in ("auto", "1", "2", "3"):
+            self.parallel_dd.value = str(parallel)
+
+    def options_summary_text(self) -> str:
+        """Summary of the current option controls for the settings screen."""
+        mode = self.mode_dd.value if self.mode_dd.value in ("auto", "book", "webnovel") else "auto"
+        split = parse_int(self.split_field.value, 100, minimum=0)
+        quality = parse_int(self.quality_field.value, 85, minimum=1, maximum=100)
+        return options_summary(mode, split, quality)
 
     def set_options_expanded(self, expanded: bool) -> None:
         """Show/hide the conversion options card and update the toggle icon."""

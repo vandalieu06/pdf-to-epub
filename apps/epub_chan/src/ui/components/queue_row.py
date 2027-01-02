@@ -362,6 +362,10 @@ class ConversionRow:
         self.container = self._view.container
         self.detail_container = self._view.detail_container
         self.single_cb = self._view.single_cb
+        if outcome == "error":
+            self.detail.color = palette.error
+        if self.single_cb is not None and outcome != "queued":
+            self.single_cb.disabled = True
 
     def _append_output_row(self, path: Path) -> None:
         self.outputs_col.controls.append(
@@ -425,15 +429,23 @@ class JobRow(ConversionRow):
         *,
         palette: Palette,
         on_open_folder: Callable[[Path], None] | None = None,
+        outcome: str = "queued",
+        status_text: str = "En cola",
+        detail: str = "Esperando turno…",
+        outputs: Sequence[str] | Sequence[Path] = (),
+        expanded: bool = False,
+        single_epub: bool = False,
     ) -> None:
         super().__init__(
             page,
             pdf.name,
             palette=palette,
-            outcome="queued",
-            status_text="En cola",
-            detail="Esperando turno…",
-            single_epub=False,
+            outcome=outcome,
+            status_text=status_text,
+            detail=detail,
+            outputs=outputs,
+            expanded=expanded,
+            single_epub=single_epub,
             on_open_folder=on_open_folder,
         )
         self.pdf = pdf

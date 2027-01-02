@@ -29,12 +29,23 @@ from ui.components.queue_row import (
     queue_row,
     tone_colors,
 )
+from ui.components.settings import (
+    THEME_OPTIONS,
+    SettingsRow,
+    ThemeSelector,
+    settings_group,
+    settings_section_label,
+    theme_row,
+)
 
 __all__ = [
     "DEFAULT_DESTINATIONS",
     "ConversionRow",
     "JobRow",
     "QueueRowView",
+    "SettingsRow",
+    "THEME_OPTIONS",
+    "ThemeSelector",
     "button_style",
     "checkbox_row",
     "empty_state",
@@ -52,7 +63,10 @@ __all__ = [
     "page_header",
     "queue_row",
     "section_card",
+    "settings_group",
+    "settings_section_label",
     "text_button",
+    "theme_row",
     "tonal_button",
     "tone_colors",
 ]

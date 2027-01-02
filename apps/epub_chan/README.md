@@ -25,8 +25,9 @@ src/
   conversion_worker.py worker de procesos (sin Flet)
   ui/theme.py         Theme/ColorScheme claro y oscuro, fuentes y ThemeMode
   ui/shell.py         AppShell: rail edge-to-edge + vista activa
-  ui/components/      primitivos M3 reutilizables (re-exportados en __init__.py)
-  ui/pages/           HomePage (Inicio) e HistoryPage (Historial)
+  ui/components/      primitivos M3 reutilizables (re-exportados en __init__.py),
+                      incluidos SettingsGroup/SettingsRow/ThemeSelector
+  ui/pages/           HomePage (Inicio), HistoryPage (Historial) y SettingsPage (Ajustes)
   assets/             icon.png/svg y fonts/ (Manrope, Roboto, JetBrains Mono + OFL)
 ```
 

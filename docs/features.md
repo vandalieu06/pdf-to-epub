@@ -26,7 +26,7 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
 - **Web local `pdf-to-epub-web`** con el extra `web`: subida de varios PDFs, cola FIFO,
   estados pendiente/procesando/procesado/error y ajustes de lote, reutilizando el mismo
   pipeline que la CLI.
-- **App de escritorio EPUB-chan para macOS (specs 27/28/31/32/33/34/35/36/37/40/41/42/43/44/47/48)**: `.app` arm64 y
+- **App de escritorio EPUB-chan para macOS (specs 27/28/31/32/33/34/35/36/37/40/41/42/43/44/47/48/49)**: `.app` arm64 y
   `.dmg` que reutilizan `core.pipeline.run_split` sin servidor; `NavigationRail` con Inicio e
   Historial, cabecera sin subtítulo, botón «Opciones» a la derecha de la fila de acciones con
   panel desplegable autooculto durante la conversión, cola compacta de una línea por PDF
@@ -60,6 +60,14 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   Estados `En cola`/`Procesando`/`Procesado`/`Error`/`Cancelado` en píldoras por tono
   (spinner solo al procesar, sin barras de progreso); se conserva toda la lógica de cola,
   paralelismo, cancelar, «Sin partes» e historial JSON.
+- **Ajustes y selector de tema de EPUB-chan (spec 49)**: tercera vista del rail con
+  grupos/filas M3 compactas (`SettingsGroup`/`SettingsRow`): Apariencia con `ThemeSelector`
+  segmentado Automático/Claro/Oscuro, Conversión con resumen de opciones que abre Inicio,
+  Datos (carpeta de salida e historial) y Acerca de en una fila (sin `AboutCard`). El tema
+  se aplica en caliente reconstruyendo las vistas con la paleta nueva sin perder cola,
+  opciones, carpeta ni historial; persiste en `settings.json`, sigue al sistema en modo
+  Automático, se deshabilita durante una conversión y difiere los cambios de brillo del
+  sistema al terminar el lote.
 - **Ruta de salida editable por lote** en la web, con validación en servidor y nombres
   alternativos (`novela (1).epub`) cuando el EPUB existe y no se marca sobrescribir.
 - **Sin historial en la web, autenticación ni descarga combinada**: la web escucha en

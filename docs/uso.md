@@ -438,7 +438,7 @@ fallo, revisa el final del log: ahí está el motivo concreto y la traza si fue 
 La web es para uso local y no tiene autenticación. Déjala en `127.0.0.1`; si la expones en
 la red, añade una capa de acceso.
 
-## App de escritorio EPUB-chan (macOS, specs 0.3.0/27, 28, 31, 32, 37, 40, 41, 42, 43, 44, 47 y 48)
+## App de escritorio EPUB-chan (macOS, specs 0.3.0/27, 28, 31, 32, 37, 40, 41, 42, 43, 44, 47, 48 y 49)
 
 La app Flet **EPUB-chan** empaqueta el mismo pipeline en un `.app` local para macOS (Apple
 Silicon):
@@ -451,9 +451,9 @@ uv run flet build macos --python-version 3.13 --arch arm64
 apps/epub_chan/make_dmg.sh           # crea apps/epub_chan/build/macos/EPUB-chan.dmg
 ```
 
-- La ventana tiene un rail lateral M3 (icono de marca + Inicio/Historial; Ajustes llega
-  en la siguiente iteración) de alto completo, con fondo propio y separado del contenido
-  por una línea. Las pantallas usan cabeceras solo con título y tarjetas M3:
+- La ventana tiene un rail lateral M3 (icono de marca + Inicio / Historial / Ajustes) de
+  alto completo, con fondo propio y separado del contenido por una línea. Las pantallas
+  usan cabeceras solo con título y tarjetas M3:
   - **Inicio**: el conversor. La cabecera es solo «Inicio»; en una fila están
     «Elegir PDFs» (tonal), «Cambiar carpeta» (outlined), «Convertir» (filled) y
     «Cancelar» (outlined), con el botón **«Opciones»** (text) a la derecha. «Opciones»
@@ -485,13 +485,19 @@ apps/epub_chan/make_dmg.sh           # crea apps/epub_chan/build/macos/EPUB-chan
     `~/Library/Application Support/EPUB-chan/history.json` y sobrevive reinicios; «Vaciar
     historial» pide confirmación y no borra los archivos del disco. Vacío muestra un estado
     vacío.
-- **Apariencia (spec 47)**: la app carga los tokens Material 3 (paleta claro/oscuro, radios
-  y tipografías Manrope/Roboto/JetBrains Mono empaquetadas en `src/assets/fonts/`) y aplica
-  el tema según la preferencia guardada en
+- **Ajustes y apariencia (specs 47 y 49)**: la app carga los tokens Material 3 (paleta
+  claro/oscuro, radios y tipografías Manrope/Roboto/JetBrains Mono empaquetadas en
+  `src/assets/fonts/`) y aplica el tema según la preferencia guardada en
   `~/Library/Application Support/EPUB-chan/settings.json` (`system` por defecto, o
-  `light`/`dark`). Un archivo ausente o corrupto cae a `system`. La pantalla Ajustes con el
-  selector de tema y la migración visual de Inicio/Historial llegan en las specs 48/49; la
-  lógica de conversión, cola e historial no cambia.
+  `light`/`dark`); un archivo ausente o corrupto cae a `system`. La vista **Ajustes** del
+  rail tiene secciones compactas: **Apariencia** con el selector segmentado
+  Automático / Claro / Oscuro (el cambio se aplica al instante y se guarda; durante una
+  conversión el selector se deshabilita), **Conversión** con el resumen de opciones que
+  lleva a Inicio con el panel abierto, **Datos** con la carpeta de salida (permite
+  cambiarla) y el historial (contador que lleva a Historial), y **Acerca de** con una sola
+  fila de versión. En Automático el tema sigue al brillo del sistema. Al cambiar de tema se
+  conservan la cola, las opciones, la carpeta y el historial. La lógica de conversión no
+  cambia.
 - La ventana abre a 980×780 y centrada en la pantalla (el centrado se aplica después de
   fijar el tamaño para evitar el desplazamiento al arrancar).
 - El `.dmg` se abre con un fondo de marca, `EPUB-chan.app` a la izquierda y el acceso

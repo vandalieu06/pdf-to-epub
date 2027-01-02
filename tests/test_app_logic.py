@@ -16,12 +16,14 @@ from app_logic import (
     default_settings_path,
     detect_memory_bytes,
     format_elapsed,
+    format_history_count,
     format_history_date,
     is_terminal_outcome,
     job_outputs,
     job_summary,
     load_app_settings,
     load_history,
+    options_summary,
     parse_int,
     queue_progress,
     resolve_parallel_jobs,
@@ -387,3 +389,17 @@ def test_save_app_settings_ignores_io_errors(tmp_path: Path) -> None:
     blocker = tmp_path / "not-a-dir"
     blocker.write_text("x", encoding="utf-8")
     save_app_settings(blocker / "settings.json", AppSettings(theme="dark"))
+
+def test_options_summary() -> None:
+    assert options_summary("auto", 100, 85) == "Automático · 100 capítulos · Calidad 85"
+    assert options_summary("book", 0, 70) == "Libro · 0 capítulos · Calidad 70"
+    assert options_summary("webnovel", 1, 100) == "Web novel · 1 capítulo · Calidad 100"
+    assert options_summary("unknown", 10, 80) == "Automático · 10 capítulos · Calidad 80"
+    assert options_summary(None, 2, 50) == "Automático · 2 capítulos · Calidad 50"
+
+
+def test_format_history_count() -> None:
+    assert format_history_count(0) == "0 conversiones guardadas"
+    assert format_history_count(1) == "1 conversión guardada"
+    assert format_history_count(7) == "7 conversiones guardadas"
+    assert format_history_count(-3) == "0 conversiones guardadas"

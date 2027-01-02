@@ -574,7 +574,7 @@ web/
 - **Arquitectura**: `core/` no importa FastAPI, Starlette ni Uvicorn. El test
   `tests/test_architecture.py` lo verifica.
 
-## App de escritorio EPUB-chan (specs 0.3.0/27, 28, 31, 32, 37, 40, 41, 42, 43, 44, 47 y 48)
+## App de escritorio EPUB-chan (specs 0.3.0/27, 28, 31, 32, 37, 40, 41, 42, 43, 44, 47, 48 y 49)
 
 ```
 apps/epub_chan/
@@ -592,8 +592,10 @@ apps/epub_chan/
                    (Theme/ColorScheme claro y oscuro + ThemeMode)
   src/ui/shell.py  `AppShell`: rail edge-to-edge + contenedor de vista activa
   src/ui/components/  primitivos M3 reutilizables (buttons, fields, navigation, cards,
-                   options, queue_row) re-exportados por `__init__.py`; ConversionRow/JobRow
-  src/ui/pages/    `home.py` (HomePage) e `history.py` (HistoryPage)
+                   options, queue_row, settings) re-exportados por `__init__.py`;
+                   ConversionRow/JobRow
+  src/ui/pages/    `home.py` (HomePage), `history.py` (HistoryPage) y `settings.py`
+                   (SettingsPage)
   src/conversion_worker.py  worker sin Flet: payload/opciones, outcome y run_job
                    (run_split + mensajes por Connection al proceso padre)
   make_dmg.sh      .dmg con dmgbuild (fondo 680x420, posiciones, icono de volumen, symlink Applications)
@@ -633,8 +635,20 @@ apps/epub_chan/
   `Procesando`, sin barras de progreso). Los estados visibles son `En cola`, `Procesando`,
   `Procesado`, `Error` y `Cancelado`; `format_history_date` muestra `Hoy · HH:MM`,
   `Ayer · HH:MM` o `D MMM · HH:MM` (el ISO sigue en `history.json`). «Pendiente de
-  confirmar» no existe en escritorio y no se implementa. La pantalla Ajustes y el selector
-  de tema llegan en la spec 49.
+  confirmar» no existe en escritorio y no se implementa.
+- **Ajustes y tema en caliente (spec 49)**: el rail incluye el tercer destino **Ajustes**
+  (`ui/pages/settings.py`) con secciones compactas (`SettingsGroup`, `SettingsRow`,
+  rótulos de sección) — Apariencia (Tema + `ThemeSelector` segmentado
+  Automático/Claro/Oscuro), Conversión («Opciones de conversión» con resumen
+  `options_summary` que navega a Inicio y abre el panel), Datos («Carpeta de salida» que
+  abre el selector y «Historial» con `format_history_count` que navega a Historial) y
+  Acerca de (una fila compacta `EPUB-chan · Versión 0.1.0 · macOS arm64`; sin
+  `AboutCard`). Al elegir tema se guarda `AppSettings.theme` en `settings.json`, se llama
+  a `apply_theme` y se reconstruyen `HomePage`/`HistoryPage`/`SettingsPage`/`AppShell` con
+  la paleta nueva conservando pestaña activa, opciones, carpeta, cola (estado, detalle,
+  salidas, «Sin partes», expandida) e historial; los handlers leen la UI vigente desde
+  `ui`. El selector se deshabilita durante una conversión; con preferencia `system` el
+  cambio de brillo del sistema reconstruye la UI (o se difiere al terminar el lote).
 
 - `main.py` ejecuta cada conversión en un **proceso hijo** (`multiprocessing` con contexto
   `spawn`): `ctx.Pipe(duplex=False)` para progreso/resultado y `ctx.Process` con
