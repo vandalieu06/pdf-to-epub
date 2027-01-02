@@ -17,8 +17,10 @@ from app_logic import (
     add_history_entry,
     auto_parallel_jobs,
     default_history_path,
+    default_settings_path,
     format_history_date,
     is_terminal_outcome,
+    load_app_settings,
     load_history,
     parse_int,
     queue_progress,
@@ -27,6 +29,7 @@ from app_logic import (
     with_single_epub,
 )
 from conversion_worker import build_job_payload, run_job
+from ui.theme import apply_theme, register_fonts
 
 DEFAULT_OUTPUT_DIR = Path.home() / "Documents" / "PDF-to-EPUB"
 IDLE = ft.Colors.ON_SURFACE_VARIANT
@@ -327,6 +330,11 @@ async def main(page: ft.Page) -> None:
     page.window.height = 780
     page.window.min_width = 760
     page.window.min_height = 600
+
+    app_settings = load_app_settings(default_settings_path())
+    register_fonts(page)
+    palette = apply_theme(page, app_settings.theme)
+    page.bgcolor = palette.background
 
     file_picker = ft.FilePicker()
     history_path = default_history_path()

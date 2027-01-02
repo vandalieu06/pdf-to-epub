@@ -26,7 +26,7 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
 - **Web local `pdf-to-epub-web`** con el extra `web`: subida de varios PDFs, cola FIFO,
   estados pendiente/procesando/procesado/error y ajustes de lote, reutilizando el mismo
   pipeline que la CLI.
-- **App de escritorio EPUB-chan para macOS (specs 27/28/31/32/33/34/35/36/37/40/41/42/43/44)**: `.app` arm64 y
+- **App de escritorio EPUB-chan para macOS (specs 27/28/31/32/33/34/35/36/37/40/41/42/43/44/47)**: `.app` arm64 y
   `.dmg` que reutilizan `core.pipeline.run_split` sin servidor; `NavigationRail` con Inicio e
   Historial, cabecera sin subtítulo, botón «Opciones» a la derecha de la fila de acciones con
   panel desplegable autooculto durante la conversión, cola compacta de una línea por PDF
@@ -42,6 +42,14 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   «Vaciar historial», ventana 980×780 centrada al abrir (spec 41) e icono propio
   «Del PDF al libro» (libro abierto crema con hoja amarilla de esquina doblada sobre
   bermellón; SVG → PNG 1024×1024, spec 44).
+- **Sistema de diseño M3 de EPUB-chan (spec 47)**: tokens claro/oscuro del canvas Doop
+  (`theme_tokens.py`, única fuente de hex), tema Flet con `ThemeMode` sistema/claro/oscuro
+  y preferencia persistente atómica en `settings.json`, fuentes Manrope/Roboto/JetBrains
+  Mono empaquetadas en `src/assets/fonts/` (OFL, sin red) y componentes base en
+  `ui/components/` (botones M3, campos/checkbox, `PageHeader`, `NavigationRail`,
+  `SectionCard`, `EmptyState`, `OutputFolderBar`, `OptionsPanel`, `HomeActions`,
+  `QueueRow` sin barras de progreso). `main.py` queda como bootstrap/cableado; la lógica
+  pura (`app_logic.py`, `theme_tokens.py`, `conversion_worker.py`) no importa Flet.
 - **Ruta de salida editable por lote** en la web, con validación en servidor y nombres
   alternativos (`novela (1).epub`) cuando el EPUB existe y no se marca sobrescribir.
 - **Sin historial en la web, autenticación ni descarga combinada**: la web escucha en

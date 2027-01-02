@@ -438,7 +438,7 @@ fallo, revisa el final del log: ahí está el motivo concreto y la traza si fue 
 La web es para uso local y no tiene autenticación. Déjala en `127.0.0.1`; si la expones en
 la red, añade una capa de acceso.
 
-## App de escritorio EPUB-chan (macOS, specs 0.3.0/27, 28, 31, 32, 37, 40, 41, 42 y 43)
+## App de escritorio EPUB-chan (macOS, specs 0.3.0/27, 28, 31, 32, 37, 40, 41, 42, 43, 44 y 47)
 
 La app Flet **EPUB-chan** empaqueta el mismo pipeline en un `.app` local para macOS (Apple
 Silicon):
@@ -478,6 +478,13 @@ apps/epub_chan/make_dmg.sh           # crea apps/epub_chan/build/macos/EPUB-chan
     de las salidas; el icono de carpeta de la fila abre la carpeta de salida. Se guarda en
     `~/Library/Application Support/EPUB-chan/history.json` y sobrevive reinicios; «Vaciar
     historial» pide confirmación y no borra los archivos del disco.
+- **Apariencia (spec 47)**: la app carga los tokens Material 3 (paleta claro/oscuro, radios
+  y tipografías Manrope/Roboto/JetBrains Mono empaquetadas en `src/assets/fonts/`) y aplica
+  el tema según la preferencia guardada en
+  `~/Library/Application Support/EPUB-chan/settings.json` (`system` por defecto, o
+  `light`/`dark`). Un archivo ausente o corrupto cae a `system`. La pantalla Ajustes con el
+  selector de tema y la migración visual de Inicio/Historial llegan en las specs 48/49; la
+  lógica de conversión, cola e historial no cambia.
 - La ventana abre a 980×780 y centrada en la pantalla (el centrado se aplica después de
   fijar el tamaño para evitar el desplazamiento al arrancar).
 - El `.dmg` se abre con un fondo de marca, `EPUB-chan.app` a la izquierda y el acceso

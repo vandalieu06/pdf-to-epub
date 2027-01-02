@@ -3,24 +3,29 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 from app_logic import (
     HISTORY_LIMIT,
+    AppSettings,
     HistoryEntry,
     UiSettings,
     add_history_entry,
     auto_parallel_jobs,
     build_options,
     default_history_path,
+    default_settings_path,
     detect_memory_bytes,
     format_elapsed,
     format_history_date,
     is_terminal_outcome,
     job_outputs,
     job_summary,
+    load_app_settings,
     load_history,
     parse_int,
     queue_progress,
     resolve_parallel_jobs,
+    save_app_settings,
     save_history,
     with_single_epub,
 )
@@ -336,3 +341,44 @@ def test_is_terminal_outcome() -> None:
 def test_queue_progress_counts_cancelled_as_terminal() -> None:
     assert queue_progress(["done", "cancelled", "queued"]) == "2/3"
     assert queue_progress(["cancelled", "cancelled"]) == "2/2"
+
+
+def test_default_settings_path_uses_application_support() -> None:
+    path = default_settings_path()
+    assert path.parts[-4:] == (
+        "Library",
+        "Application Support",
+        "EPUB-chan",
+        "settings.json",
+    )
+
+
+def test_load_app_settings_defaults_on_missing_or_invalid(tmp_path: Path) -> None:
+    missing = tmp_path / "settings.json"
+    assert load_app_settings(missing) == AppSettings(theme="system")
+
+    corrupt = tmp_path / "corrupt.json"
+    corrupt.write_text("{not json", encoding="utf-8")
+    assert load_app_settings(corrupt) == AppSettings(theme="system")
+
+    wrong_type = tmp_path / "list.json"
+    wrong_type.write_text("[]", encoding="utf-8")
+    assert load_app_settings(wrong_type) == AppSettings(theme="system")
+
+    invalid = tmp_path / "invalid.json"
+    invalid.write_text('{"theme": "sepia"}', encoding="utf-8")
+    assert load_app_settings(invalid) == AppSettings(theme="system")
+
+
+@pytest.mark.parametrize("theme", ["system", "light", "dark"])
+def test_save_and_load_app_settings_roundtrip(tmp_path: Path, theme: str) -> None:
+    path = tmp_path / "EPUB-chan" / "settings.json"
+    save_app_settings(path, AppSettings(theme=theme))
+    assert load_app_settings(path) == AppSettings(theme=theme)
+    assert [entry.name for entry in path.parent.iterdir()] == ["settings.json"]
+
+
+def test_save_app_settings_ignores_io_errors(tmp_path: Path) -> None:
+    blocker = tmp_path / "not-a-dir"
+    blocker.write_text("x", encoding="utf-8")
+    save_app_settings(blocker / "settings.json", AppSettings(theme="dark"))

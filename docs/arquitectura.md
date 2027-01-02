@@ -574,23 +574,47 @@ web/
 - **Arquitectura**: `core/` no importa FastAPI, Starlette ni Uvicorn. El test
   `tests/test_architecture.py` lo verifica.
 
-## App de escritorio EPUB-chan (specs 0.3.0/27, 28, 31, 32, 37, 40, 41, 42, 43 y 44)
+## App de escritorio EPUB-chan (specs 0.3.0/27, 28, 31, 32, 37, 40, 41, 42, 43, 44 y 47)
 
 ```
 apps/epub_chan/
   pyproject.toml   proyecto Flet; pdf-to-epub local vía uv.sources / dev_packages
-  src/main.py      UI Flet con NavigationRail (Inicio/Historial): cola con procesos
-                   aislados sobre run_split, limpieza de completados y vista de historial
+  src/main.py      bootstrap: ventana, tema/fuentes y UI Flet con NavigationRail
+                   (Inicio/Historial); cola con procesos aislados sobre run_split,
+                   limpieza de completados y vista de historial
   src/app_logic.py helpers puros (sin Flet): UiSettings, build_options, job_outputs,
                    job_summary, format_elapsed, parse_int, HistoryEntry,
-                   load_history/save_history/add_history_entry, format_history_date
+                   load_history/save_history/add_history_entry, format_history_date,
+                   AppSettings/load_app_settings/save_app_settings
+  src/theme_tokens.py  tokens M3 puros (sin Flet): paletas LIGHT/DARK, RADII, SPACING,
+                   TYPE, fuentes; única fuente de hex de la app
+  src/ui/theme.py  `register_fonts`, `build_themes`, `apply_theme`, `theme_mode_for`
+                   (Theme/ColorScheme claro y oscuro + ThemeMode)
+  src/ui/components/  primitivos M3 reutilizables (buttons, fields, navigation, cards,
+                   options, queue_row) re-exportados por `__init__.py`
   src/conversion_worker.py  worker sin Flet: payload/opciones, outcome y run_job
                    (run_split + mensajes por Connection al proceso padre)
   make_dmg.sh      .dmg con dmgbuild (fondo 680x420, posiciones, icono de volumen, symlink Applications)
   dmg_settings.py  ajustes de dmgbuild; dmg/background.svg + PNG 1x/@2x
   src/assets/icon.svg  icono editable (libro crema + hoja PDF amarilla doblada sobre bermellón, spec 44);
                    icon.png 1024×1024 RGBA opaco generado con rsvg-convert
+  src/assets/fonts/  Manrope, Roboto y JetBrains Mono (TTF variables + licencias OFL)
 ```
+- **Tema y tokens (spec 47)**: `theme_tokens.py` concentra la paleta claro/oscuro, radios,
+  espaciado, tamaños y familias del canvas Doop `GCUIVhqfxd`; ningún hex vive fuera de ese
+  módulo (hay un test de regresión). `ui/theme.py` traduce la paleta a `ft.Theme` claro y
+  oscuro, registra las fuentes empaquetadas (`page.fonts`, rutas relativas a assets),
+  aplica `ThemeMode.SYSTEM/LIGHT/DARK` y resuelve la paleta activa con
+  `page.platform_brightness`. La preferencia `AppSettings.theme` (`system|light|dark`,
+  por defecto `system`) se guarda de forma atómica en
+  `~/Library/Application Support/EPUB-chan/settings.json`; un archivo corrupto o inválido
+  cae a `system` sin romper el arranque. `ui/components/` ofrece los primitivos M3
+  (botones filled/tonal/outlined/text, campos rellenos, checkbox, `PageHeader`,
+  `NavigationRail` con marca e indicador `primary-container`, `SectionCard`, `EmptyState`,
+  `OutputFolderBar`, `OptionsPanel`, `HomeActions` y `QueueRow` sin barras de progreso).
+  Los módulos puros (`app_logic.py`, `theme_tokens.py`, `conversion_worker.py`) no
+  importan Flet; las pruebas de UI usan `pytest.importorskip("flet")`. La migración de las
+  pantallas Inicio/Historial/Ajustes a estos componentes se hace en las specs 48 y 49.
 
 - `main.py` ejecuta cada conversión en un **proceso hijo** (`multiprocessing` con contexto
   `spawn`): `ctx.Pipe(duplex=False)` para progreso/resultado y `ctx.Process` con

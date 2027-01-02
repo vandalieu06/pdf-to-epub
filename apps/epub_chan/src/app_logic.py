@@ -11,6 +11,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
 
+from theme_tokens import ThemePreference
+
 from pdf_to_epub.core.config import ConversionOptions
 from pdf_to_epub.core.models import ConversionReport
 
@@ -20,6 +22,7 @@ HISTORY_LIMIT = 200
 MAX_PARALLEL_JOBS = 3
 GIB = 1024**3
 TERMINAL_OUTCOMES = frozenset({"done", "error", "cancelled"})
+THEME_PREFERENCES: tuple[ThemePreference, ...] = ("system", "light", "dark")
 
 def is_terminal_outcome(outcome: str) -> bool:
     """Whether a job outcome is finished (success, error or cancelled)."""
@@ -216,6 +219,77 @@ def save_history(path: Path, entries: Sequence[HistoryEntry]) -> None:
                 os.unlink(tmp_name)
             except OSError:
                 pass
+
+
+@dataclass(frozen=True, slots=True)
+class AppSettings:
+    """Local preferences persisted outside the conversion history."""
+
+    theme: ThemePreference = "system"
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"theme": self.theme}
+
+
+def default_settings_path() -> Path:
+    """Local JSON file with app preferences (same folder as history.json)."""
+    return (
+        Path.home()
+        / "Library"
+        / "Application Support"
+        / "EPUB-chan"
+        / "settings.json"
+    )
+
+
+def _normalize_theme(value: object) -> ThemePreference:
+    text = str(value or "").strip().lower()
+    if text == "light":
+        return "light"
+    if text == "dark":
+        return "dark"
+    return "system"
+
+
+def load_app_settings(path: Path) -> AppSettings:
+    """Read app settings; missing, corrupt or invalid data falls back to defaults."""
+    try:
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return AppSettings()
+    if not isinstance(raw, dict):
+        return AppSettings()
+    return AppSettings(theme=_normalize_theme(raw.get("theme")))
+
+
+def _write_json_atomic(path: Path, payload: object) -> None:
+    path = Path(path)
+    text = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
+    tmp_name: str | None = None
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp_name = tempfile.mkstemp(
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            dir=path.parent,
+        )
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, path)
+        tmp_name = None
+    except OSError:
+        if tmp_name is not None:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
+
+
+def save_app_settings(path: Path, settings: AppSettings) -> None:
+    """Persist app settings atomically; I/O errors are ignored."""
+    _write_json_atomic(path, settings.to_dict())
 
 
 def add_history_entry(

@@ -15,6 +15,25 @@ uv run flet run
 La dependencia `pdf-to-epub` apunta al repositorio (`../..`) tanto en desarrollo
 (`tool.uv.sources`) como en el build (`tool.flet.dev_packages`).
 
+## Estructura
+
+```
+src/
+  main.py             bootstrap: ventana, fuente/tema y cableado de la UI
+  app_logic.py        helpers puros (sin Flet), incluida la preferencia de tema
+  theme_tokens.py     tokens M3 puros (Light/Dark, radios, espaciado, tipos, fuentes)
+  conversion_worker.py worker de procesos (sin Flet)
+  ui/theme.py         Theme/ColorScheme claro y oscuro, fuentes y ThemeMode
+  ui/components/      primitivos M3 reutilizables (re-exportados en __init__.py)
+  assets/             icon.png/svg y fonts/ (Manrope, Roboto, JetBrains Mono + OFL)
+```
+
+- **Tema**: claro/oscuro/sistema con tokens del canvas Doop `GCUIVhqfxd`; la preferencia
+  se guarda en `~/Library/Application Support/EPUB-chan/settings.json`.
+- **Fuentes**: TTF empaquetados como assets (`fonts/...`), sin descargas en ejecución; si
+  falta un archivo se cae a la fuente del sistema.
+- Los módulos puros no importan Flet; las pruebas de UI usan `pytest.importorskip("flet")`.
+
 ## Opciones de la UI
 
 - Modo de capítulos: automático (recomendado), libro o web novel.
