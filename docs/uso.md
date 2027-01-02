@@ -438,7 +438,7 @@ fallo, revisa el final del log: ahí está el motivo concreto y la traza si fue 
 La web es para uso local y no tiene autenticación. Déjala en `127.0.0.1`; si la expones en
 la red, añade una capa de acceso.
 
-## App de escritorio EPUB-chan (macOS, specs 0.3.0/27, 28, 31, 32, 37, 40, 41, 42, 43, 44, 47, 48, 49 y 50)
+## App de escritorio EPUB-chan (macOS, specs 0.3.0/27, 28, 31, 32, 37, 40, 41, 42, 43, 44, 47, 48, 49, 50 y 51)
 
 La app Flet **EPUB-chan** empaqueta el mismo pipeline en un `.app` local para macOS (Apple
 Silicon):
@@ -459,7 +459,8 @@ apps/epub_chan/make_dmg.sh           # crea apps/epub_chan/build/macos/EPUB-chan
     «Cancelar» (outlined), con el botón **«Opciones»** (text) a la derecha. «Opciones»
     despliega el panel de ajustes (modo de capítulos, capítulos por parte, calidad de
     imagen, portada automática, estricto de capítulos y conversiones en paralelo; campos
-    rellenos en tres columnas y checkboxes + selector de paralelo en la segunda fila), se
+    rellenos en tres columnas en ventana normal —apilados a ancho mínimo— y checkboxes +
+    selector de paralelo a la derecha en la segunda fila), se
     colapsa automáticamente durante la conversión y recupera su estado al terminar. La
     carpeta de salida se muestra en una barra redondeada bajo las opciones, con la ruta en
     monoespaciada. La tarjeta «Cola de conversión» muestra el contador `XX/XX` y

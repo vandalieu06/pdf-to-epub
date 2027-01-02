@@ -439,15 +439,21 @@ def test_filled_field_wrappers_and_options_layout_with_flet() -> None:
     panel_body = home.options_panel.content
     assert isinstance(panel_body, ft.Column)
     fields_row = panel_body.controls[1]
-    assert isinstance(fields_row, ft.Row)
-    assert fields_row.wrap is False
-    assert all(control.expand is True for control in fields_row.controls)
+    assert isinstance(fields_row, ft.ResponsiveRow)
+    assert len(fields_row.controls) == 3
+    for field in fields_row.controls:
+        assert field.col[ft.ResponsiveRowBreakpoint.SM] == 12
+        assert field.col[ft.ResponsiveRowBreakpoint.MD] == 4
     second_row = panel_body.controls[2]
-    assert isinstance(second_row, ft.Row)
-    assert second_row.wrap is True
+    assert isinstance(second_row, ft.ResponsiveRow)
     checks_group = second_row.controls[0]
     assert isinstance(checks_group, ft.Row)
     assert checks_group.tight is True
+    assert checks_group.col[ft.ResponsiveRowBreakpoint.SM] == 12
+    assert checks_group.col[ft.ResponsiveRowBreakpoint.MD] == 8
     parallel = second_row.controls[1]
     assert isinstance(parallel, ft.Container)
-    assert parallel.width == 300
+    assert parallel.col[ft.ResponsiveRowBreakpoint.SM] == 12
+    assert parallel.col[ft.ResponsiveRowBreakpoint.MD] == 4
+    assert parallel.max_width == 300
+    assert parallel.width is None

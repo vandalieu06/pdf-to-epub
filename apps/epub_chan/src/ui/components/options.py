@@ -38,10 +38,18 @@ def options_panel(
         ],
     )
 
-    fields_row = ft.Row(
+    field_controls = list(fields)
+    for control in field_controls:
+        control.col = {
+            ft.ResponsiveRowBreakpoint.SM: 12,
+            ft.ResponsiveRowBreakpoint.MD: 4,
+        }
+    fields_row = ft.ResponsiveRow(
+        columns=12,
         spacing=16,
+        run_spacing=16,
         vertical_alignment=ft.CrossAxisAlignment.END,
-        controls=list(fields),
+        controls=field_controls,
     )
 
     checks_group = ft.Row(
@@ -50,15 +58,23 @@ def options_panel(
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
         controls=list(checks),
     )
+    checks_group.col = {
+        ft.ResponsiveRowBreakpoint.SM: 12,
+        ft.ResponsiveRowBreakpoint.MD: 8,
+    }
     second_row_controls: list[ft.Control] = [checks_group]
     if parallel_field is not None:
+        parallel_field.col = {
+            ft.ResponsiveRowBreakpoint.SM: 12,
+            ft.ResponsiveRowBreakpoint.MD: 4,
+        }
+        parallel_field.max_width = 300
         second_row_controls.append(parallel_field)
-    checks_row = ft.Row(
-        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-        vertical_alignment=ft.CrossAxisAlignment.CENTER,
-        wrap=True,
+    checks_row = ft.ResponsiveRow(
+        columns=12,
         spacing=12,
         run_spacing=12,
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
         controls=second_row_controls,
     )
 

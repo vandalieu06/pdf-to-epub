@@ -26,7 +26,7 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
 - **Web local `pdf-to-epub-web`** con el extra `web`: subida de varios PDFs, cola FIFO,
   estados pendiente/procesando/procesado/error y ajustes de lote, reutilizando el mismo
   pipeline que la CLI.
-- **App de escritorio EPUB-chan para macOS (specs 27/28/31/32/33/34/35/36/37/40/41/42/43/44/47/48/49/50)**: `.app` arm64 y
+- **App de escritorio EPUB-chan para macOS (specs 27/28/31/32/33/34/35/36/37/40/41/42/43/44/47/48/49/50/51)**: `.app` arm64 y
   `.dmg` que reutilizan `core.pipeline.run_split` sin servidor; `NavigationRail` con Inicio e
   Historial, cabecera sin subtítulo, botón «Opciones» a la derecha de la fila de acciones con
   panel desplegable autooculto durante la conversión, cola compacta de una línea por PDF
@@ -72,6 +72,9 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   dentro y borde inferior 2 px (`M3TextField`/`M3Dropdown`), tres columnas flexibles,
   checkboxes compuestos horizontales + selector de paralelo de 300 px con wrap limpio, y
   botones planos sin elevación/sombra; misma lógica y callbacks.
+- **OptionsPanel responsive (spec 51)**: `ResponsiveRow` para campos (3 columnas en
+  desktop, apilados a 760 px sin truncar) y para checkboxes + selector de paralelo (mismo
+  row alineado a la derecha en ancho normal, wrap ordenado en ancho mínimo).
 - **Ruta de salida editable por lote** en la web, con validación en servidor y nombres
   alternativos (`novela (1).epub`) cuando el EPUB existe y no se marca sobrescribir.
 - **Sin historial en la web, autenticación ni descarga combinada**: la web escucha en

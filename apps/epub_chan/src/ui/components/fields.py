@@ -31,6 +31,8 @@ def _field_container(
     control: ft.Control,
     width: int | None = None,
     expand: bool | int | None = None,
+    col: int | dict | None = None,
+    max_width: int | None = None,
 ) -> tuple[ft.Container, ft.Text]:
     label_text = ft.Text(
         label,
@@ -40,6 +42,7 @@ def _field_container(
     )
     container = ft.Container(
         width=width,
+        max_width=max_width,
         expand=expand,
         min_height=56,
         padding=ft.Padding.symmetric(horizontal=14, vertical=8),
@@ -53,6 +56,8 @@ def _field_container(
             controls=[label_text, control],
         ),
     )
+    if col is not None:
+        container.col = col
     return container, label_text
 
 
@@ -69,6 +74,8 @@ class M3TextField:
         keyboard_type: ft.KeyboardType | None = None,
         on_change: Callable[[ft.Event], None] | None = None,
         expand: bool | int | None = None,
+        col: int | dict | None = None,
+        max_width: int | None = None,
     ) -> None:
         self.palette = palette
         self.control = ft.TextField(
@@ -89,6 +96,8 @@ class M3TextField:
             control=self.control,
             width=width,
             expand=expand,
+            col=col,
+            max_width=max_width,
         )
 
     @property
@@ -130,6 +139,8 @@ class M3Dropdown:
         width: int | None = None,
         on_select: Callable[[ft.Event], None] | None = None,
         expand: bool | int | None = None,
+        col: int | dict | None = None,
+        max_width: int | None = None,
     ) -> None:
         self.palette = palette
         self.control = ft.Dropdown(
@@ -154,6 +165,8 @@ class M3Dropdown:
             control=self.control,
             width=width,
             expand=expand,
+            col=col,
+            max_width=max_width,
         )
 
     @property
@@ -289,6 +302,8 @@ def m3_text_field(
     keyboard_type: ft.KeyboardType | None = None,
     on_change: Callable[[ft.Event], None] | None = None,
     expand: bool | int | None = None,
+    col: int | dict | None = None,
+    max_width: int | None = None,
 ) -> M3TextField:
     """Build a filled M3 text field wrapper."""
     return M3TextField(
@@ -299,6 +314,8 @@ def m3_text_field(
         keyboard_type=keyboard_type,
         on_change=on_change,
         expand=expand,
+        col=col,
+        max_width=max_width,
     )
 
 
@@ -311,6 +328,8 @@ def m3_dropdown(
     width: int | None = None,
     on_select: Callable[[ft.Event], None] | None = None,
     expand: bool | int | None = None,
+    col: int | dict | None = None,
+    max_width: int | None = None,
 ) -> M3Dropdown:
     """Build a filled M3 dropdown wrapper."""
     return M3Dropdown(
@@ -321,6 +340,8 @@ def m3_dropdown(
         width=width,
         on_select=on_select,
         expand=expand,
+        col=col,
+        max_width=max_width,
     )
 
 

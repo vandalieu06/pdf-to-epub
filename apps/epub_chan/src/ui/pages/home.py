@@ -36,20 +36,17 @@ class HomePage:
                 ("webnovel", "Web novel"),
             ],
             palette=palette,
-            expand=True,
         )
         self.split_field = m3_text_field(
             "Capítulos por parte (0 = sin trocear)",
             "100",
             palette=palette,
-            expand=True,
             keyboard_type=ft.KeyboardType.NUMBER,
         )
         self.quality_field = m3_text_field(
             "Calidad de imagen (1–100)",
             "85",
             palette=palette,
-            expand=True,
             keyboard_type=ft.KeyboardType.NUMBER,
         )
         self.cover_cb = m3_checkbox(
@@ -68,7 +65,6 @@ class HomePage:
                 ("3", "3"),
             ],
             palette=palette,
-            width=300,
         )
 
         self.pick_btn = m3_button(
