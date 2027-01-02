@@ -574,7 +574,7 @@ web/
 - **Arquitectura**: `core/` no importa FastAPI, Starlette ni Uvicorn. El test
   `tests/test_architecture.py` lo verifica.
 
-## App de escritorio EPUB-chan (specs 0.3.0/27, 28, 31, 32, 37, 40, 41, 42, 43, 44, 47, 48 y 49)
+## App de escritorio EPUB-chan (specs 0.3.0/27, 28, 31, 32, 37, 40, 41, 42, 43, 44, 47, 48, 49 y 50)
 
 ```
 apps/epub_chan/
@@ -636,6 +636,14 @@ apps/epub_chan/
   `Procesado`, `Error` y `Cancelado`; `format_history_date` muestra `Hoy · HH:MM`,
   `Ayer · HH:MM` o `D MMM · HH:MM` (el ISO sigue en `history.json`). «Pendiente de
   confirmar» no existe en escritorio y no se implementa.
+- **Inicio alineado con Doop (spec 50)**: `OptionsPanel` usa campos rellenos compuestos
+  (`M3TextField`/`M3Dropdown`: bloque `surface-container-highest` radio 12, label estático
+  dentro, valor debajo y borde inferior 2 px `outline`, control nativo sin decoración),
+  tres columnas flexibles iguales (`expand=True`), checkboxes compuestos de ancho
+  intrínseco (`M3Checkbox`) en horizontal a la izquierda y «Conversiones en paralelo» de
+  300 px a la derecha con `wrap` limpio a ancho mínimo; los botones M3 fuerzan
+  `elevation=0` y sombra transparente. Valores, callbacks, snapshot/restauración y
+  resumen de Ajustes no cambian.
 - **Ajustes y tema en caliente (spec 49)**: el rail incluye el tercer destino **Ajustes**
   (`ui/pages/settings.py`) con secciones compactas (`SettingsGroup`, `SettingsRow`,
   rótulos de sección) — Apariencia (Tema + `ThemeSelector` segmentado

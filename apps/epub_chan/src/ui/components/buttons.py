@@ -77,6 +77,18 @@ def button_style(palette: Palette, tone: ButtonTone) -> ft.ButtonStyle:
         padding=ft.Padding.symmetric(
             horizontal=12 if tone == "text" else 24, vertical=0
         ),
+        elevation={
+            ft.ControlState.DEFAULT: 0,
+            ft.ControlState.HOVERED: 0,
+            ft.ControlState.PRESSED: 0,
+            ft.ControlState.DISABLED: 0,
+        },
+        shadow_color={
+            ft.ControlState.DEFAULT: transparent,
+            ft.ControlState.HOVERED: transparent,
+            ft.ControlState.PRESSED: transparent,
+            ft.ControlState.DISABLED: transparent,
+        },
         icon_size=18,
         text_style=ft.TextStyle(
             font_family=FONT_BODY,

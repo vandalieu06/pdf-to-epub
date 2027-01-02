@@ -40,27 +40,26 @@ def options_panel(
 
     fields_row = ft.Row(
         spacing=16,
-        wrap=True,
         vertical_alignment=ft.CrossAxisAlignment.END,
         controls=list(fields),
     )
 
-    checks_controls: list[ft.Control] = [
-        ft.Row(
-            spacing=28,
-            wrap=True,
-            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            controls=list(checks),
-        )
-    ]
+    checks_group = ft.Row(
+        spacing=28,
+        tight=True,
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        controls=list(checks),
+    )
+    second_row_controls: list[ft.Control] = [checks_group]
     if parallel_field is not None:
-        checks_controls.append(parallel_field)
+        second_row_controls.append(parallel_field)
     checks_row = ft.Row(
         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
         wrap=True,
         spacing=12,
-        controls=checks_controls,
+        run_spacing=12,
+        controls=second_row_controls,
     )
 
     return ft.Container(

@@ -128,9 +128,18 @@ def test_theme_and_components_smoke_with_flet() -> None:
     dropdown = components.m3_dropdown(
         "Modo", "auto", [("auto", "Automático")], palette=LIGHT
     )
-    for control in (header, rail, card, empty, folder, button, checkbox, text_field):
+    for control in (
+        header,
+        rail,
+        card,
+        empty,
+        folder,
+        button,
+        checkbox.container,
+        text_field.container,
+        dropdown.container,
+    ):
         assert isinstance(control, ft.Control)
-    assert isinstance(dropdown, ft.Control)
 
     row = components.queue_row(
         palette=LIGHT,
@@ -360,3 +369,85 @@ def test_settings_page_and_theme_selector_smoke_with_flet() -> None:
     shell.select(1)
     assert history.container.visible is True
     assert settings.container.visible is False
+
+def test_filled_field_wrappers_and_options_layout_with_flet() -> None:
+    ft = pytest.importorskip("flet")
+    from types import SimpleNamespace
+
+    from ui import components
+    from ui.pages.home import HomePage
+
+    changes: list[str | None] = []
+    text_field = components.m3_text_field(
+        "Capítulos por parte", "100", palette=LIGHT, expand=True
+    )
+    assert isinstance(text_field.control.border, ft.NoInputBorder)
+    assert text_field.control.filled is False
+    assert text_field.control.label is None
+    assert text_field.container.border.bottom.width == 2
+    assert text_field.container.expand is True
+    text_field.on_change = lambda e: changes.append(text_field.value)
+    text_field.value = "50"
+    assert text_field.value == "50"
+    assert text_field.control.on_change is not None
+    text_field.control.on_change(None)  # type: ignore[arg-type]
+    assert changes == ["50"]
+
+    dropdown = components.m3_dropdown(
+        "Modo de capítulos",
+        "auto",
+        [("auto", "Automático"), ("book", "Libro")],
+        palette=LIGHT,
+        expand=True,
+    )
+    assert isinstance(dropdown.control.border, ft.NoInputBorder)
+    assert dropdown.control.label is None
+    dropdown.value = "book"
+    assert dropdown.value == "book"
+
+    events: list[bool] = []
+    checkbox = components.m3_checkbox(
+        "Portada automática",
+        palette=LIGHT,
+        on_change=lambda e: events.append(checkbox.value),
+    )
+    checkbox.toggle()
+    assert checkbox.value is True
+    assert events == [True]
+    assert checkbox.box.bgcolor == LIGHT.primary
+    checkbox.disabled = True
+    checkbox.toggle()
+    assert checkbox.value is True
+    assert checkbox.container.on_click is None
+
+    button = components.m3_button("Convertir", palette=LIGHT)
+    assert button.style.elevation is not None
+    assert all(value == 0 for value in button.style.elevation.values())
+    assert all(
+        value == ft.Colors.TRANSPARENT
+        for value in button.style.shadow_color.values()
+    )
+
+    class _Page:
+        padding = 20
+        platform_brightness = SimpleNamespace(value="light")
+
+        def update(self) -> None:
+            pass
+
+    home = HomePage(_Page(), LIGHT, initial_output_dir="/tmp/out")
+    panel_body = home.options_panel.content
+    assert isinstance(panel_body, ft.Column)
+    fields_row = panel_body.controls[1]
+    assert isinstance(fields_row, ft.Row)
+    assert fields_row.wrap is False
+    assert all(control.expand is True for control in fields_row.controls)
+    second_row = panel_body.controls[2]
+    assert isinstance(second_row, ft.Row)
+    assert second_row.wrap is True
+    checks_group = second_row.controls[0]
+    assert isinstance(checks_group, ft.Row)
+    assert checks_group.tight is True
+    parallel = second_row.controls[1]
+    assert isinstance(parallel, ft.Container)
+    assert parallel.width == 300

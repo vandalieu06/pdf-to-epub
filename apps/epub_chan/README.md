@@ -35,6 +35,9 @@ src/
   se guarda en `~/Library/Application Support/EPUB-chan/settings.json`.
 - **Fuentes**: TTF empaquetados como assets (`fonts/...`), sin descargas en ejecución; si
   falta un archivo se cae a la fuente del sistema.
+- **Campos de Inicio**: wrappers `M3TextField`/`M3Dropdown` (relleno `surface-container-highest`,
+  label estático, borde inferior 2 px) y `M3Checkbox` compuesto de ancho intrínseco; botones con
+  `elevation=0`.
 - Los módulos puros no importan Flet; las pruebas de UI usan `pytest.importorskip("flet")`.
 
 ## Opciones de la UI
