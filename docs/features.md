@@ -26,61 +26,11 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
 - **Web local `pdf-to-epub-web`** con el extra `web`: subida de varios PDFs, cola FIFO,
   estados pendiente/procesando/procesado/error y ajustes de lote, reutilizando el mismo
   pipeline que la CLI.
-- **App de escritorio EPUB-chan para macOS (specs 27/28/31/32/33/34/35/36/37/40/41/42/43/44/47/48/49/50/51)**: `.app` arm64 y
-  `.dmg` que reutilizan `core.pipeline.run_split` sin servidor; `NavigationRail` con Inicio e
-  Historial, cabecera sin subtítulo, botón «Opciones» a la derecha de la fila de acciones con
-  panel desplegable autooculto durante la conversión, cola compacta de una línea por PDF
-  (icono, nombre, píldora de estado, carpeta y chevron) con **detalle desplegable inline**
-  (resumen, progreso/error, salidas), checkbox por fila «Sin partes» para forzar un único
-  EPUB (override de `split_chapters` por trabajo), barra de carpeta redondeada, conversiones en paralelo
-  reales en procesos aislados (selector Automático/1/2/3 con heurística CPU/RAM; la UI no
-  comparte GIL con las conversiones), botón Cancelar (cancela pendientes y deja terminar
-  las activas), opciones básicas (modo, split, calidad, portada, estricto), icono de
-  carpeta único por fila que abre el directorio de salida sin seleccionar ningún EPUB,
-  limpieza de completados, historial persistente en JSON
-  (`~/Library/Application Support/EPUB-chan/history.json`) con la misma fila compacta y
-  «Vaciar historial», ventana 980×780 centrada al abrir (spec 41) e icono propio
-  «Del PDF al libro» (libro abierto crema con hoja amarilla de esquina doblada sobre
-  bermellón; SVG → PNG 1024×1024, spec 44).
-- **Sistema de diseño M3 de EPUB-chan (spec 47)**: tokens claro/oscuro del canvas Doop
-  (`theme_tokens.py`, única fuente de hex), tema Flet con `ThemeMode` sistema/claro/oscuro
-  y preferencia persistente atómica en `settings.json`, fuentes Manrope/Roboto/JetBrains
-  Mono empaquetadas en `src/assets/fonts/` (OFL, sin red) y componentes base en
-  `ui/components/` (botones M3, campos/checkbox, `PageHeader`, `NavigationRail`,
-  `SectionCard`, `EmptyState`, `OutputFolderBar`, `OptionsPanel`, `HomeActions`,
-  `QueueRow` sin barras de progreso). `main.py` queda como bootstrap/cableado; la lógica
-  pura (`app_logic.py`, `theme_tokens.py`, `conversion_worker.py`) no importa Flet.
-- **Inicio e Historial con diseño M3 de EPUB-chan (spec 48)**: UI repartida en
-  `ui/shell.py` (`AppShell`: rail lateral de alto completo con icono de marca, indicador
-  `primary-container` y fondo propio) y `ui/pages/` (`HomePage`, `HistoryPage`); `main.py`
-  queda como bootstrap/controlador. Inicio usa `PageHeader`, `HomeActions`, panel de
-  opciones plegable, `OutputFolderBar`, `SectionCard` con contador/«Limpiar completados»,
-  `EmptyState` y filas `JobRow`; Historial usa `SectionCard` con contador/«Vaciar
-  historial», filas con fecha legible (`Hoy`/`Ayer`/`D MMM`), salidas en mono y aviso local.
-  Estados `En cola`/`Procesando`/`Procesado`/`Error`/`Cancelado` en píldoras por tono
-  (spinner solo al procesar, sin barras de progreso); se conserva toda la lógica de cola,
-  paralelismo, cancelar, «Sin partes» e historial JSON.
-- **Ajustes y selector de tema de EPUB-chan (spec 49)**: tercera vista del rail con
-  grupos/filas M3 compactas (`SettingsGroup`/`SettingsRow`): Apariencia con `ThemeSelector`
-  segmentado Automático/Claro/Oscuro, Conversión con resumen de opciones que abre Inicio,
-  Datos (carpeta de salida e historial) y Acerca de en una fila (sin `AboutCard`). El tema
-  se aplica en caliente reconstruyendo las vistas con la paleta nueva sin perder cola,
-  opciones, carpeta ni historial; persiste en `settings.json`, sigue al sistema en modo
-  Automático, se deshabilita durante una conversión y difiere los cambios de brillo del
-  sistema al terminar el lote.
-- **Inicio fiel al panel Doop (spec 50)**: campos rellenos compuestos con label estático
-  dentro y borde inferior 2 px (`M3TextField`/`M3Dropdown`), tres columnas flexibles,
-  checkboxes compuestos horizontales + selector de paralelo de 300 px con wrap limpio, y
-  botones planos sin elevación/sombra; misma lógica y callbacks.
-- **OptionsPanel responsive (spec 51)**: `ResponsiveRow` para campos (3 columnas en
-  desktop, apilados a 760 px sin truncar) y para checkboxes + selector de paralelo (mismo
-  row alineado a la derecha en ancho normal, wrap ordenado en ancho mínimo).
 - **Ruta de salida editable por lote** en la web, con validación en servidor y nombres
   alternativos (`novela (1).epub`) cuando el EPUB existe y no se marca sobrescribir.
 - **Sin historial en la web, autenticación ni descarga combinada**: la web escucha en
   `127.0.0.1` y deja los EPUB en la carpeta indicada; los trabajos terminados se descargan
-  por parte desde la propia fila (spec 25). El historial persistente es solo de la app de
-  escritorio (spec 32).
+  por parte desde la propia fila (spec 25). La web no guarda historial persistente.
 - **Logs rotativos de la web** en `logs/web.log` (2 MB por archivo, 5 backups): arranque,
   subidas, estados de job, errores con traza y HTTP 4xx/5xx. La carpeta se versiona, los
   `.log` no.

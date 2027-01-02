@@ -33,6 +33,10 @@ uv run pdf-to-epub convert novel.pdf \
 See `docs/uso.md` for the full option reference and `docs/arquitectura.md` for how the
 pipeline works.
 
+## Desktop app
+
+The macOS desktop app lives in its own repository: [EPUB-chan](https://github.com/vandalieu06/epub-chan).
+
 ## Development
 
 ```bash

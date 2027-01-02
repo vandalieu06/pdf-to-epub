@@ -6,30 +6,10 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 ## Estado actual
 
 - Versión de specs: **0.3.0**.
-- Specs cerradas: `01` web local, `02` logs, `03` anclaje de capítulos al título,
-  `04` TOC original legible, `05` outline primero y mapeo de páginas, `06` headings por
-  tipografía, `07` patrones de título, normalización y front matter, `08` jerarquía L2 de
-  capítulos anidados, `09` portada automática, `10` tablas-marco 1×2, `11` filtro y
-  recuperación de imágenes, `12` reflujo geométrico, `13` validación de capítulos, `14`
-  títulos repetidos, `15` corpus de regresión, `16` anclaje por frontera para párrafos
-  reordenados, `17` salida por partes para libros largos, `18` tablas envoltorio, `19`
-  headers repetidos en tablas 1×1, `20` etiquetas de sección sin falsos positivos, `21`
-  `Personajes` con su ilustración y stubs reales, `22` tablas 1×3 de texto partido, `23`
-  desempate de portada por página, `24` portada renderizada para imagen p1 de baja
-  resolución, `25` descarga por partes en la web, `26` troceo con margen y capítulos
-  detectados en partes cortas, `27` app Flet de escritorio macOS arm64, `28` marca EPUB-chan
-  e icono de libro mágico, `29` PyMuPDF fijado a la rama 1.x, `30` carpeta `apps/epub_chan` e
-  icono a mayor escala, `31` alinear verticalmente estados y acciones en la cola, `32`
-  historial persistente de conversiones y limpiar completados en EPUB-chan, `33` opciones
-  colapsables y autoocultas durante la conversión, `34` conversiones en paralelo con
-  selector y modo automático por hardware, `35` contador `XX/XX` de progreso en la cola,
-  `36` cancelar conversiones pendientes, `37` conversiones en procesos aislados y UI
-  fluida en EPUB-chan, `38` lectura única del outline en el pipeline, `39` headers y
-  footers multilínea, `40` UI compacta con filas desplegables en EPUB-chan, `41` ventana
-  inicial centrada, `42` icono de carpeta único que abre el directorio de salida, `43`
-  checkbox «Sin partes» por fila en la cola, `44` icono «Del PDF al libro», `45` DMG con
-  acceso directo a Aplicaciones, `46` presentación cuidada del DMG (fondo, layout, icono de
-  volumen).
+- Specs cerradas: `01`–`26`, `29` (PyMuPDF <2), `38` (lectura única del outline), `39`
+  (headers/footers multilínea) y `52` (extracción de EPUB-chan a su repo). Las specs de la
+  app de escritorio (`27, 28, 30–37, 40–51`) viven en
+  [`epub-chan`](https://github.com/vandalieu06/epub-chan).
 - Resultado 11 (matriz 14+3): Isekai 414–741 **5/2/2/3** (0 marcos; 525–630 con 72 tablas);
   NGNL 01 **17** (spine 7/7), NGNL 08 **14**; Tales 03 **16** (15/15 recuperadas, spine 9/8);
   Harem 22 (0 franjas); controles Isekai 001–064 **45** y Trench **92** sin pérdida.
@@ -126,45 +106,6 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   un solo EPUB (C99/C100/C200 con `<h1>` y nav; 0 `.partNN` obsoletos), Divine sigue 4×100.
   Parte corta con `--split-chapters 2` conserva `<h1>`/nav; corpus 27 libros/69 campos, 0
   invariantes; baseline 204.842 B sha `c6685fc1…`, slow 0 diffs; 455 tests + 1 skipped y ruff.
-- Resultado 27 (app Flet macOS arm64): `apps/epub_chan` reutiliza `core.pipeline.run_split`;
-  `flet build macos --python-version 3.13 --arch arm64 --yes` exit 0 → `.app` (456 MB, firma
-  ad-hoc, módulos Python nativos arm64, Python 3.13, `pdf_to_epub`/`pymupdf`/`pdf2docx`
-  embebidos) y `make_dmg.sh` → `.dmg` (237 MB); arranque de humo OK; 461 tests + 1 skipped y
-  ruff limpios. Colores de la UI con tokens de tema (modo oscuro/claro legibles).
-- Resultado 46 (presentación del DMG): `make_dmg.sh` usa `uvx --from dmgbuild dmgbuild`
-  con `dmg_settings.py`; fondo `dmg/background.svg` + PNG/@2x (680×365, área de contenido real), ventana 680×420, EPUB-chan y Applications en bandejas 190×190 con etiquetas dentro y flecha, icono de volumen propio y symlink; DMG 112 MB
-  verificado al montar (`.background.tiff`, `.DS_Store`, `.VolumeIcon.icns`), app firmada
-  intacta. `491 passed + 1 skipped` y ruff limpios.
-- Resultado 45 (DMG con Aplicaciones): `make_dmg.sh` monta un staging temporal con
-  `EPUB-chan.app` + symlink `Applications -> /Applications` y genera el DMG; verificado al
-  montar (`ls -la`). `491 passed + 1 skipped` y ruff limpios.
-- Resultado 44 (icono «Del PDF al libro»): elegida la dirección C entre las propuestas de
-  `prototypes/epub-chan-icon/`; `icon.svg`/`icon.png` 1024×1024 opaco actualizados,
-  `icon_background="#e8462f"`, docs/README ajustados; `AppIcon.icns` y `.dmg` regenerados;
-  pendiente de validación visual del usuario en el Dock.
-- Resultado 43 («Sin partes» por fila): `with_single_epub` en `app_logic.py`;
-  `ConversionRow`/`JobRow` con checkbox compacto en la fila de cola, deshabilitado al
-  convertir y ausente en historial; `convert()` construye el payload con el `split_chapters`
-  efectivo por trabajo. Tests unitarios de `with_single_epub`; 491 passed + 1 skipped y
-  ruff limpios; `.app`/`.dmg` regenerados y validación visual pendiente del usuario.
-- Resultado 42 (icono de carpeta único): eliminado el botón de carpeta por salida del
-  desplegable y `reveal_in_finder`; único `folder_btn` por fila llama a `reveal_folder`
-  (`open <carpeta>`) sin seleccionar EPUB, igual para una salida o multiparte. 488 passed
-  + 1 skipped y ruff limpios; `.app`/`.dmg` regenerados y pendiente de validación visual.
-- Resultado 41 (ventana centrada): `main(page)` async, `page.update()` +
-  `await page.window.wait_until_ready_to_show()` + `await page.window.center()` tras montar
-  la UI; mantiene 980×780 y mínimos 760×600. `488 passed + 1 skipped` y ruff limpios;
-  build `.app`/`.dmg` regenerado y validación visual pendiente del usuario.
-- Resultado 40 (UI compacta en EPUB-chan): `ConversionRow` reutilizada en cola (`JobRow`) e
-  historial con fila de una línea (icono, nombre con elipsis/tooltip, píldora de estado con
-  `ProgressRing` en `Procesando`, botón carpeta y chevron) y detalle desplegable
-  (fecha/resumen/progreso/error/salidas con botón propio); errores auto-desplegados; icono
-  de carpeta colapsado abre el directorio de salida (`reveal_folder`) y cada salida usa
-  `open -R`. Cabecera sin subtítulo, `Opciones` (`FilledTonalButton`) a la derecha en la
-  fila de botones, panel de opciones desplegable debajo, carpeta de salida en barra
-  redondeada con elipsis/tooltip. Sin cambios en `history.json`/worker/pipeline; 488
-  passed + 1 skipped y ruff limpios; build `.app`/`.dmg` regenerado y pendiente de
-  validación visual del usuario.
 - Resultado 39 (headers/footers multilínea): `detect_headers_footers` extiende las semillas
   de la banda del 8 % al bloque contiguo (gap ≤ altura de línea) dentro del 25 %
   superior/inferior si repite ≥ `min_ratio` páginas, de forma transitiva (hasta 8 bloques),
@@ -174,8 +115,7 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   portadilla); se mantienen 7/8/7/7 capítulos y 12/13/12/13 imágenes. En Vol. 03 se expone
   un `empty_chapter` preexistente («Extra Especial de la Edición Digital» sin cuerpo tras
   limpiar su última línea de header). Tests nuevos de multilínea, variante partida,
-  zona/línea y footer; 488 passed + 1 skipped y ruff limpios. Validación visual en la app
-  pendiente del usuario.
+  zona/línea y footer; 488 passed + 1 skipped y ruff limpios.
 - Resultado 38 (lectura única del outline): `plan_chunks(..., chapters=None)` reutiliza la
   lista si se la pasan; `run_split` lee `read_pdf_chapters(options.input_pdf)` una vez y la
   pasa a `plan_chunks` y a `run(..., detected_chapters=...)` en una parte (modo `auto` con
@@ -183,54 +123,10 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
   `test_chunk.py`/`test_pipeline.py`; perfilado DUAL 101–200 55,96→50,5–51,5 s, Haburare
   33,5→31,3 s, Imouto 05 39,2→35,1 s, Incubus 56,1→51,2 s, `reads=1` en los 4; A/B DUAL
   601–650 paridad exacta; suite completa y ruff limpios.
-- Resultado 37 (procesos aislados en EPUB-chan): `conversion_worker.py` nuevo (sin Flet) con
-  `build_job_payload`/`options_from_payload`/`outcome_from_reports`/`run_job`; `main.py`
-  sustituye `asyncio.to_thread(run_split)` por un proceso `multiprocessing` spawn por
-  trabajo (`Pipe` + `_collect_worker_messages` en hilo, semáforo de workers y limpieza del
-  `workdir`), historial con `asyncio.Lock`, `save_history` en `asyncio.to_thread` e
-  inserción incremental de tarjeta; `tests/test_conversion_worker.py`. Medido con DUAL
-  101–200 e Incubus: cada job 58,3/58,5 s y total 58,5 s (antes con hilos 105,1/103,5 s y
-  105,1 s) con heartbeat del event loop ≤0,05 s; 480 tests + 1 skipped y ruff limpios;
-  validación manual en la app y build `.app` pendientes del usuario.
-- Resultado 36 (cancelar pendientes): botón «Cancelar» en el lote; `queued` → `Cancelado`
-  al instante y las activas terminan su conversión; `TERMINAL_OUTCOMES` incluye `cancelled`
-  para contador y limpieza; 474 tests + 1 skipped y ruff limpios; prueba manual de
-  cancelación pendiente del usuario.
-- Resultado 35 (contador de cola): cabecera con `XX/XX` (`queue_progress` cuenta `done` y
-  `error`); se actualiza al añadir, terminar/fallar cada fila y limpiar completados; 472
-  tests + 1 skipped y ruff limpios; prueba manual pendiente del usuario.
-- Resultado 34 (conversiones en paralelo): selector Automático/1/2/3 en Opciones; heurística
-  CPU/RAM en `app_logic.py` (`auto_parallel_jobs`; este Mac 10 CPU/24 GiB → 2); scheduler con
-  `asyncio.Semaphore` + `asyncio.gather` por fila; 471 tests + 1 skipped y ruff limpios;
-  prueba manual con 4 PDFs pendiente del usuario.
-- Resultado 33 (opciones colapsables): panel «Opciones» toggle con icono; se colapsa solo
-  al convertir y restaura el estado previo al terminar; 468 tests + 1 skipped y ruff limpios;
-  corrección: botón compacto (`height=32`, densidad compacta, icono 16, tarjeta padding 8);
-  prueba visual manual pendiente del usuario.
-- Resultado 32 (historial en EPUB-chan): `NavigationRail` con Inicio/Historial, historial
-  persistente en `~/Library/Application Support/EPUB-chan/history.json` (atómico, tope 200),
-  «Limpiar completados» y «Vaciar historial» con confirmación; `HistoryEntry` y helpers en
-  `app_logic.py`; Flet MCP 1.2.0 vía `uvx` en `~/Dev/opencode.jsonc` (sin tocar deps del
-  proyecto); 468 tests + 1 skipped y ruff limpios; corrección: destinos del `NavigationRail`
-  centrados verticalmente (`group_alignment=0.0`, `Row` con `CrossAxisAlignment.STRETCH`) y
-  `min_width=64` (72 − 8); prueba manual visual en `flet run` pendiente del usuario.
-- Resultado 31 (alinear estados en la cola): `JobRow` con columna de contenido a la izquierda
-  y riel derecho con estado + «Mostrar en Finder» por salida, centrado verticalmente con
-  `CrossAxisAlignment.CENTER`; 461 tests + 1 skipped y ruff limpios; revisión visual en
-  `flet run` pendiente del usuario.
-- Resultado 30 (apps/epub_chan e icono grande): app movida a `apps/epub_chan` (rutas activas
-  actualizadas); icono B/N escalado ×1,27 (arte 888×965 sobre 1024, 87 %×94 %), `icon.png`
-  regenerado; probado con `flet run`; release `.app`/`.dmg` pendiente de que el usuario lo
-  pida.
-- Resultado 29 (PyMuPDF `<2`): CLI y app con **pymupdf 1.28.2** (sin `onnxruntime`,
-  `pymupdf-layout`, `pymupdf4llm` ni `networkx`); `EPUB-chan.app` baja a **304 MB** (antes 456) y
-  el `.dmg` a **142 MB** (antes 227); 461 tests + 1 skipped y ruff limpios.
-- Resultado 28 (EPUB-chan): app renombrada a `EPUB-chan` (`epub-chan`, bundle id
-  `dev.pdf2epub.epub-chan`) con icono propio de libro mágico B/N (`icon.svg` →
-  `icon.png` 1024×1024 RGBA) y `EPUB-chan.app`/`EPUB-chan.dmg`; 461 tests + 1 skipped y ruff
-  limpios.
+- Resultado 29 (PyMuPDF `<2`): CLI con **pymupdf 1.28.2** (sin `onnxruntime`,
+  `pymupdf-layout`, `pymupdf4llm` ni `networkx`).
 - Último commit: ver `git log --oneline -5` (cada spec va en un commit).
-- Verificación: `uv run pytest` (**474 passed, 1 skipped**) y `uv run ruff check .` (limpio).
+- Verificación: `uv run pytest` (**464 passed, 1 skipped**) y `uv run ruff check .` (limpio).
 - Documentación autoritativa: `docs/arquitectura.md`, `docs/uso.md`, `docs/features.md`.
 - Portadas: desde la spec 09 la portada se elige con señales del PDF (páginas 1–3, área,
   aspecto, resolución, uniformidad, ocurrencia y texto); la 23 desempata por página más
@@ -846,86 +742,14 @@ Léelo junto con `AGENTS.md` y `docs/arquitectura.md`.
 - **Pendiente**: nada.
 - **Depende de**: 17 (troceo y `run_split`) y 03/07 (detección de capítulos).
 
-### 27 — App de escritorio Flet para macOS (Apple Silicon)
+### 29 — Fijar PyMuPDF < 2
 
-- **Objetivo**: app nativa `.app`/`.dmg` para macOS arm64 que reutiliza `core.pipeline.run_split`
-  sin servidor, para uso personal.
-- **Implementación**: `apps/epub_chan/` (proyecto Flet 1.2.0, `requires-python >=3.12,<3.14` → 3.13,
-  `[tool.flet]` con `product="PDF a EPUB"`, `org="dev.pdf2epub"`, `dev_packages` →
-  `pdf-to-epub = "../.."`, `[tool.flet.macos] target_arch="arm64"`, `[tool.uv.sources]` local
-  para desarrollo). `src/app_logic.py` (sin Flet): `UiSettings`, `build_options` (`force=True`,
-  `output_epub = out/stem.epub`), `job_outputs`, `job_summary`, `format_elapsed`, `parse_int`.
-  `src/main.py`: UI de una página (elegir PDFs múltiples con FilePicker CUSTOM `pdf`, carpeta de
-  salida `~/Documents/PDF-to-EPUB` cambiable, opciones modo/split/calidad/portada/estricto,
-  cola secuencial en `asyncio.to_thread(run_split, progress=…)` con `call_soon_threadsafe` para
-  la UI, «Mostrar en Finder» con `open -R`, errores por fila). `make_dmg.sh` con `hdiutil`;
-  `README.md`; `tests/test_app_logic.py`; `pythonpath` de pytest con `apps/epub_chan/src`; ruff
-  excluye `.venv`/`build` de la app.
-- **Aprendizaje**: `uvx flet` no trae `flet_cli`; se usa el `flet` del venv de `apps/epub_chan`
-  (`flet-cli` en dev deps). `flet build` pide Flutter 3.50.4 (el del sistema con fvm era 3.47.7)
-  y sin TTY hay que pasar `--yes` para que lo descargue. `--arch arm64` deja los módulos Python
-  nativos solo `arm64`, pero el runner Flutter queda universal (`x86_64 arm64`); la app es
-  arm64-only por sus `.so`. Flet 1.x usa `ft.run(main)`, servicios con métodos async
-  (`await FilePicker.pick_files/get_directory_path`) y `ft.Button`/`FilledButton` (no
-  `ElevatedButton`). `ft.FilePickerFileType.CUSTOM` + `allowed_extensions=["pdf"]`.
-- **Resultado**: build exit 0 en 2 min (`.app` 456 MB, `Python.framework` 3.13, 91 paquetes
-  embebidos con `pdf_to_epub`, `pymupdf`, `pdf2docx`, `python-docx`, `ebooklib`, `flet`;
-  `main.pyc`/`app_logic.pyc` en `…/Resources/app/`; firma ad-hoc). DMG 237 MB. Arranque de humo
-  del binario 8 s sin errores. `uv run pytest` 461 passed + 1 skipped; ruff limpio. Prueba
-  visual/conversión en la UI: pendiente del usuario.
-- **Pendiente**: prueba manual del usuario en su Mac; Android (spec futura), firma Developer
-  ID/notarización, cancelar conversión, persistencia de ajustes y opciones avanzadas.
-- **Corrección (2026-12-25)**: faltaba `convert_btn.on_click = convert` en `main.py` (Convertir
-  no hacía nada); añadido y `.app`/`.dmg` recompilados. `tests` no cubría el cableado de botones:
-  conviene una prueba de integración de la UI en el futuro. Corrección 2: `cv2` fallaba al
-  importar en el bundle (*missing configuration file: config.py*) porque Flet compila los
-  paquetes a `.pyc`; se añadió `[tool.flet.compile] packages = false` +
-  `--no-compile-packages` y se verificó `cv2/config.py` dentro del `.app`.
-- **Depende de**: 17/26 (troceo y `run_split`).
-
-### 30 — Carpeta apps/epub_chan e icono a mayor escala
-
-- **Objetivo**: nombre de carpeta = producto y icono que llene el tile del Dock.
-- **Implementación**: `apps/flet` → `apps/epub_chan` (`.venv`/`build` se regeneran);
-  `pyproject.toml` raíz (`extend-exclude`, `pythonpath`), docs, README, `make_dmg.sh` y TODO
-  con la ruta nueva; `icon.svg` con el arte escalado ×1,27 (bbox 888×965+68+38 sobre 1024) y
-  `icon.png` regenerado; `icon_background = "#ffffff"` explícito.
-- **Aprendizaje**: Flet añade su propio margen de tile al icono; el arte debe llenar ~90 % del
-  lienzo. El renombrado no cambia `dev_packages = { "pdf-to-epub" = "../.." }`.
-- **Resultado**: `uv run flet run` arranca; 461 tests + 1 skipped y ruff limpios. Release
-  `.app`/`.dmg` no regenerado (se hará cuando el usuario lo pida).
-- **Pendiente**: prueba visual del icono en el próximo release; funcionalidad futura de
-  arrastrar y soltar libros (drag & drop).
-
-### 29 — Fijar PyMuPDF < 2 en CLI y app
-
-- **Objetivo**: evitar PyMuPDF 2.x en la app (arrastraba `onnxruntime`, `pymupdf-layout`,
-  `pymupdf4llm`, `networkx` sin usarlos) y alinear app y CLI en 1.28.2.
-- **Implementación**: `pymupdf>=1.26.7,<2` en `pyproject.toml` raíz y `apps/epub_chan/pyproject.toml`;
-  `uv lock` en ambos; rebuild de la app con `--no-compile-packages`.
+- **Objetivo**: evitar PyMuPDF 2.x en la CLI (arrastraba `onnxruntime`, `pymupdf-layout`,
+  `pymupdf4llm`, `networkx` sin usarlos).
+- **Implementación**: `pymupdf>=1.26.7,<2` en `pyproject.toml` raíz y `uv.lock`.
 - **Aprendizaje**: `uv sync` en raíz sin `--extra web` desinstala fastapi/uvicorn (tests web
-  fallan); hay que usar `uv sync --extra web`. El límite `<2` en la app es necesario porque
-  Flet resuelve las dependencias por su cuenta al empaquetar.
-- **Resultado**: `.app` 304 MB (antes 456), `.dmg` 142 MB (antes 227); `pymupdf 1.28.2` en
-  bundle y venv; `cv2/config.py` sigue presente; 461 tests + 1 skipped, ruff limpio; app
-  relanzada para prueba del usuario.
-- **Pendiente**: confirmar conversión real desde la UI tras el cambio de versión.
-
-### 28 — Marca EPUB-chan e icono de libro mágico
-
-- **Objetivo**: renombrar la app a **EPUB-chan** e icono propio de libro mágico B/N.
-- **Implementación**: `apps/epub_chan/pyproject.toml` `name = "epub-chan"`, `product = "EPUB-chan"`;
-  `main.py` ventana/cabecera `EPUB-chan`; `src/assets/icon.svg` (libro abierto + 3 destellos,
-  sin fondo) y `icon.png` 1024×1024 RGBA con `rsvg-convert`; `make_dmg.sh` y docs con el
-  nombre nuevo.
-- **Aprendizaje**: Flet toma el icono de `src/assets/icon.png` (el `icon.svg` de la plantilla
-  solo era fuente); `rsvg-convert -w 1024 -h 1024` genera el PNG exacto. FVM tenía dos
-  versiones (3.47.7 global y 3.50.1 sin usar); se eliminó la 3.50.1 con `fvm remove` y se
-  mantiene 3.47.7 para el otro proyecto del usuario; Flet usa su propia copia 3.50.4 en
-  `~/flutter/3.50.4`.
-- **Resultado**: `build/macos/EPUB-chan.app` + `EPUB-chan.dmg` con `AppIcon.icns` propio;
-  arranque de humo OK; 461 tests + 1 skipped y ruff limpios.
-- **Pendiente**: prueba visual del usuario con el icono y nombre nuevos.
+  fallan); hay que usar `uv sync --extra web`.
+- **Resultado**: `pymupdf 1.28.2` en el venv; tests y ruff limpios.
 
 ## Problemas residuales por libro (estado tras 30)
 
