@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 
@@ -303,11 +304,38 @@ def add_history_entry(
     return [entry, *entries][:limit]
 
 
-def format_history_date(completed_at: str) -> str:
-    """Format an ISO 8601 timestamp as `YYYY-MM-DD HH:MM` for the history view."""
-    if len(completed_at) >= 16 and completed_at[10] == "T":
-        return f"{completed_at[:10]} {completed_at[11:16]}"
-    return completed_at
+_MONTHS_ES = (
+    "ene",
+    "feb",
+    "mar",
+    "abr",
+    "may",
+    "jun",
+    "jul",
+    "ago",
+    "sep",
+    "oct",
+    "nov",
+    "dic",
+)
+
+
+def format_history_date(completed_at: str, *, today: date | None = None) -> str:
+    """Format an ISO timestamp as `Hoy/Ayer/D MMM · HH:MM` for the history view."""
+    try:
+        parsed = datetime.fromisoformat(completed_at)
+    except (TypeError, ValueError):
+        return completed_at
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone()
+    current = today if today is not None else datetime.now().astimezone().date()
+    day = parsed.date()
+    clock = f"{parsed.hour:02d}:{parsed.minute:02d}"
+    if day == current:
+        return f"Hoy · {clock}"
+    if day == current - timedelta(days=1):
+        return f"Ayer · {clock}"
+    return f"{day.day} {_MONTHS_ES[day.month - 1]} · {clock}"
 
 
 def detect_memory_bytes() -> int:

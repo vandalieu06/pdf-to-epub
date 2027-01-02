@@ -148,3 +148,95 @@ def test_theme_and_components_smoke_with_flet() -> None:
     assert row.pill.bgcolor == LIGHT.success_container
     row.set_expanded(True)
     assert row.detail_container.visible is True
+
+def test_pages_and_shell_smoke_with_flet() -> None:
+    ft = pytest.importorskip("flet")
+    from types import SimpleNamespace
+
+    from app_logic import HistoryEntry
+    from ui.components import DEFAULT_DESTINATIONS, JobRow
+    from ui.pages.history import HistoryPage
+    from ui.pages.home import HomePage
+    from ui.shell import AppShell
+
+    class _Page:
+        padding = 20
+        platform_brightness = SimpleNamespace(value="light")
+
+        def update(self) -> None:
+            pass
+
+    page = _Page()
+    home = HomePage(page, LIGHT, initial_output_dir="/tmp/out")
+    history = HistoryPage(page, LIGHT, on_open_folder=lambda path: None)
+
+    assert home.options_expanded is True
+    assert home.options_slot.visible is True
+    assert home.empty_state.visible is True
+    assert home.jobs_col.visible is False
+    home.set_options_expanded(False)
+    assert home.options_expanded is False
+    assert home.options_slot.visible is False
+    assert home.options_btn.icon == ft.Icons.EXPAND_MORE
+    home.progress_text.value = "1/1"
+    home.set_output_path("/tmp/other")
+    assert home.folder_slot.content is not None
+
+    shell = AppShell(
+        page,
+        LIGHT,
+        views=[home.container, history.container],
+        destinations=DEFAULT_DESTINATIONS[:2],
+    )
+    assert page.padding == 0
+    assert shell.root.spacing == 0
+    assert shell.root.controls[0].width == 88
+    assert shell.root.controls[1].padding.left == 36
+    assert home.container.visible is True
+    assert history.container.visible is False
+    shell.select(1)
+    assert shell.selected_index == 1
+    assert home.container.visible is False
+    assert history.container.visible is True
+
+    job = JobRow(Path("libro.pdf"), page, palette=LIGHT, on_open_folder=lambda p: None)
+    home.add_job(job)
+    assert home.empty_state.visible is False
+    assert home.jobs_col.visible is True
+    assert job.single_cb is not None and job.single_cb.disabled is False
+    job.set_status("Procesando", "running")
+    assert job._view.spinner.visible is True
+    job.set_status("Procesado", "done")
+    assert job._view.spinner.visible is False
+    job.add_output(Path("/tmp/out/libro.epub"))
+    assert job._view.folder_button.visible is True
+    job.set_status("Error", "error")
+    assert job.expanded is True
+    assert job._view.detail_container.visible is True
+    job.set_status("Cancelado", "cancelled")
+    assert job.single_cb.disabled is True
+    home.remove_job(job)
+    assert home.empty_state.visible is True
+    assert home.jobs_col.visible is False
+
+    history.render([])
+    assert history.count_text.value == "0"
+    assert history.history_empty.visible is True
+    assert history.clear_history_btn.disabled is True
+    entries = [
+        HistoryEntry("a.pdf", "/tmp/a.pdf", ("/tmp/a.epub",), "2026-12-29T14:32:00", "1 capítulo"),
+        HistoryEntry(
+            "b.pdf",
+            "/tmp/b.pdf",
+            ("/tmp/b.part01.epub", "/tmp/b.part02.epub"),
+            "2026-12-28T21:08:00",
+            "2 partes",
+        ),
+    ]
+    history.render(entries)
+    assert history.count_text.value == "2"
+    assert history.history_empty.visible is False
+    assert history.history_col.visible is True
+    assert history.clear_history_btn.disabled is False
+    history.prepend(entries[0])
+    assert history.count_text.value == "3"

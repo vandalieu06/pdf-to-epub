@@ -438,7 +438,7 @@ fallo, revisa el final del log: ahí está el motivo concreto y la traza si fue 
 La web es para uso local y no tiene autenticación. Déjala en `127.0.0.1`; si la expones en
 la red, añade una capa de acceso.
 
-## App de escritorio EPUB-chan (macOS, specs 0.3.0/27, 28, 31, 32, 37, 40, 41, 42, 43, 44 y 47)
+## App de escritorio EPUB-chan (macOS, specs 0.3.0/27, 28, 31, 32, 37, 40, 41, 42, 43, 44, 47 y 48)
 
 La app Flet **EPUB-chan** empaqueta el mismo pipeline en un `.app` local para macOS (Apple
 Silicon):
@@ -451,33 +451,40 @@ uv run flet build macos --python-version 3.13 --arch arm64
 apps/epub_chan/make_dmg.sh           # crea apps/epub_chan/build/macos/EPUB-chan.dmg
 ```
 
-- La ventana tiene un `NavigationRail` con dos tabs:
-  - **Inicio**: el conversor. La cabecera es solo `EPUB-chan`; en una fila están
-    «Elegir PDFs», «Cambiar carpeta», «Convertir» y «Cancelar», con el botón **«Opciones»**
-    a la derecha. «Opciones» despliega el panel de ajustes (modo de capítulos, capítulos por
-    parte, calidad de imagen, portada automática, estricto de capítulos y conversiones en
-    paralelo), se colapsa automáticamente durante la conversión y recupera su estado al
-    terminar. La carpeta de salida se muestra en una barra redondeada bajo las opciones.
-    La cola tiene una fila compacta por PDF: icono, nombre (con elipsis), píldora de estado
-    (`En cola`, `Procesando`, `Hecho`, `Error`, `Cancelado`), icono de carpeta y chevron
-    desplegable. Cada fila de la cola tiene además el checkbox **«Sin partes»**: si lo
-    marcas, ese PDF concreto se convierte en un único EPUB aunque «Capítulos por parte» sea
-    mayor que 0; el resto del lote sigue la opción global (se deshabilita al convertir y las
-    filas nuevas nacen desmarcadas; con la opción global en 0 todos salen ya en un único
-    EPUB). El único icono de carpeta de la fila abre la **carpeta de salida** sin
-    seleccionar ningún EPUB (tanto si hay una salida como varias partes); al desplegar la
-    fila se ve el resumen (partes, capítulos, imágenes, validación y tiempo), el progreso
-    en vivo o el error, y una línea por EPUB con su nombre. Los errores se auto-despliegan y la fila
-    no desaparece del lote. La cabecera «Cola de conversión» muestra el contador `XX/XX`
-    (terminados/total; `Hecho`, `Error` y `Cancelado` cuentan como terminados).
-    **Cancelar** detiene las conversiones pendientes al instante (pasan a `Cancelado`) y
-    deja terminar las que ya están `Procesando`; «Limpiar completados» retira de la cola las
-    filas terminadas sin borrar los EPUB del disco ni el historial.
-  - **Historial**: lista de conversiones completadas (más reciente primero) con la misma
-    fila compacta desplegable: al desplegar muestra la fecha/hora, el resumen y los nombres
-    de las salidas; el icono de carpeta de la fila abre la carpeta de salida. Se guarda en
+- La ventana tiene un rail lateral M3 (icono de marca + Inicio/Historial; Ajustes llega
+  en la siguiente iteración) de alto completo, con fondo propio y separado del contenido
+  por una línea. Las pantallas usan cabeceras solo con título y tarjetas M3:
+  - **Inicio**: el conversor. La cabecera es solo «Inicio»; en una fila están
+    «Elegir PDFs» (tonal), «Cambiar carpeta» (outlined), «Convertir» (filled) y
+    «Cancelar» (outlined), con el botón **«Opciones»** (text) a la derecha. «Opciones»
+    despliega el panel de ajustes (modo de capítulos, capítulos por parte, calidad de
+    imagen, portada automática, estricto de capítulos y conversiones en paralelo), se
+    colapsa automáticamente durante la conversión y recupera su estado al terminar. La
+    carpeta de salida se muestra en una barra redondeada bajo las opciones, con la ruta en
+    monoespaciada. La tarjeta «Cola de conversión» muestra el contador `XX/XX` y
+    «Limpiar completados»; vacía muestra un estado vacío con el icono de la app. Cada PDF
+    tiene una fila compacta: icono de archivo, nombre (con elipsis), checkbox
+    **«Sin partes»**, píldora de estado (`En cola`, `Procesando`, `Procesado`, `Error`,
+    `Cancelado`), icono de carpeta y chevron desplegable. Si marcas «Sin partes», ese PDF
+    concreto se convierte en un único EPUB aunque «Capítulos por parte» sea mayor que 0;
+    el resto del lote sigue la opción global (se deshabilita al convertir y las filas
+    nuevas nacen desmarcadas; con la opción global en 0 todos salen ya en un único EPUB).
+    El único icono de carpeta de la fila abre la **carpeta de salida** sin seleccionar
+    ningún EPUB (tanto si hay una salida como varias partes); al desplegar la fila se ve el
+    resumen (partes, capítulos, imágenes, validación y tiempo), el progreso en vivo o el
+    error, y una línea por EPUB con su nombre en monoespaciada. Los errores se
+    auto-despliegan y la fila no desaparece del lote. **Cancelar** detiene las conversiones
+    pendientes al instante (pasan a `Cancelado`) y deja terminar las que ya están
+    `Procesando`; «Limpiar completados» retira de la cola las filas terminadas sin borrar
+    los EPUB del disco ni el historial. Sin barras de progreso.
+  - **Historial**: lista de conversiones completadas (más reciente primero) en la tarjeta
+    «Historial de conversiones» con contador y «Vaciar historial»; las filas muestran el
+    nombre, la fecha legible (`Hoy · HH:MM`, `Ayer · HH:MM` o `D MMM · HH:MM`), la píldora
+    `Procesado`, la carpeta y un detalle desplegable con el resumen y las salidas en
+    monoespaciada. El pie indica «El historial se guarda solo en este Mac.». Se guarda en
     `~/Library/Application Support/EPUB-chan/history.json` y sobrevive reinicios; «Vaciar
-    historial» pide confirmación y no borra los archivos del disco.
+    historial» pide confirmación y no borra los archivos del disco. Vacío muestra un estado
+    vacío.
 - **Apariencia (spec 47)**: la app carga los tokens Material 3 (paleta claro/oscuro, radios
   y tipografías Manrope/Roboto/JetBrains Mono empaquetadas en `src/assets/fonts/`) y aplica
   el tema según la preferencia guardada en

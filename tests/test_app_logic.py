@@ -294,9 +294,14 @@ def test_default_history_path_is_in_macos_application_support() -> None:
 
 
 def test_format_history_date() -> None:
-    assert format_history_date("2026-12-27T10:30:00-03:00") == "2026-12-27 10:30"
-    assert format_history_date("sin-fecha") == "sin-fecha"
-    assert format_history_date("2026-12-27") == "2026-12-27"
+    from datetime import date
+
+    today = date(2026, 12, 29)
+    assert format_history_date("2026-12-29T14:32:00", today=today) == "Hoy · 14:32"
+    assert format_history_date("2026-12-28T21:08:00", today=today) == "Ayer · 21:08"
+    assert format_history_date("2026-12-27T10:30:00", today=today) == "27 dic · 10:30"
+    assert format_history_date("sin-fecha", today=today) == "sin-fecha"
+    assert format_history_date("2026-12-27", today=today) == "27 dic · 00:00"
 
 
 def test_auto_parallel_jobs_uses_cpu_and_memory_thresholds() -> None:

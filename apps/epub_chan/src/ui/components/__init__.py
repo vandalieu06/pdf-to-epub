@@ -22,6 +22,8 @@ from ui.components.navigation import (
 )
 from ui.components.options import home_actions, options_panel
 from ui.components.queue_row import (
+    ConversionRow,
+    JobRow,
     QueueRowView,
     output_row,
     queue_row,
@@ -30,6 +32,8 @@ from ui.components.queue_row import (
 
 __all__ = [
     "DEFAULT_DESTINATIONS",
+    "ConversionRow",
+    "JobRow",
     "QueueRowView",
     "button_style",
     "checkbox_row",

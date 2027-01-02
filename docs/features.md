@@ -26,7 +26,7 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
 - **Web local `pdf-to-epub-web`** con el extra `web`: subida de varios PDFs, cola FIFO,
   estados pendiente/procesando/procesado/error y ajustes de lote, reutilizando el mismo
   pipeline que la CLI.
-- **App de escritorio EPUB-chan para macOS (specs 27/28/31/32/33/34/35/36/37/40/41/42/43/44/47)**: `.app` arm64 y
+- **App de escritorio EPUB-chan para macOS (specs 27/28/31/32/33/34/35/36/37/40/41/42/43/44/47/48)**: `.app` arm64 y
   `.dmg` que reutilizan `core.pipeline.run_split` sin servidor; `NavigationRail` con Inicio e
   Historial, cabecera sin subtítulo, botón «Opciones» a la derecha de la fila de acciones con
   panel desplegable autooculto durante la conversión, cola compacta de una línea por PDF
@@ -50,6 +50,16 @@ Estado de las funcionalidades de `pdf-to-epub` (v0.3.0).
   `SectionCard`, `EmptyState`, `OutputFolderBar`, `OptionsPanel`, `HomeActions`,
   `QueueRow` sin barras de progreso). `main.py` queda como bootstrap/cableado; la lógica
   pura (`app_logic.py`, `theme_tokens.py`, `conversion_worker.py`) no importa Flet.
+- **Inicio e Historial con diseño M3 de EPUB-chan (spec 48)**: UI repartida en
+  `ui/shell.py` (`AppShell`: rail lateral de alto completo con icono de marca, indicador
+  `primary-container` y fondo propio) y `ui/pages/` (`HomePage`, `HistoryPage`); `main.py`
+  queda como bootstrap/controlador. Inicio usa `PageHeader`, `HomeActions`, panel de
+  opciones plegable, `OutputFolderBar`, `SectionCard` con contador/«Limpiar completados»,
+  `EmptyState` y filas `JobRow`; Historial usa `SectionCard` con contador/«Vaciar
+  historial», filas con fecha legible (`Hoy`/`Ayer`/`D MMM`), salidas en mono y aviso local.
+  Estados `En cola`/`Procesando`/`Procesado`/`Error`/`Cancelado` en píldoras por tono
+  (spinner solo al procesar, sin barras de progreso); se conserva toda la lógica de cola,
+  paralelismo, cancelar, «Sin partes» e historial JSON.
 - **Ruta de salida editable por lote** en la web, con validación en servidor y nombres
   alternativos (`novela (1).epub`) cuando el EPUB existe y no se marca sobrescribir.
 - **Sin historial en la web, autenticación ni descarga combinada**: la web escucha en

@@ -574,7 +574,7 @@ web/
 - **Arquitectura**: `core/` no importa FastAPI, Starlette ni Uvicorn. El test
   `tests/test_architecture.py` lo verifica.
 
-## App de escritorio EPUB-chan (specs 0.3.0/27, 28, 31, 32, 37, 40, 41, 42, 43, 44 y 47)
+## App de escritorio EPUB-chan (specs 0.3.0/27, 28, 31, 32, 37, 40, 41, 42, 43, 44, 47 y 48)
 
 ```
 apps/epub_chan/
@@ -590,8 +590,10 @@ apps/epub_chan/
                    TYPE, fuentes; única fuente de hex de la app
   src/ui/theme.py  `register_fonts`, `build_themes`, `apply_theme`, `theme_mode_for`
                    (Theme/ColorScheme claro y oscuro + ThemeMode)
+  src/ui/shell.py  `AppShell`: rail edge-to-edge + contenedor de vista activa
   src/ui/components/  primitivos M3 reutilizables (buttons, fields, navigation, cards,
-                   options, queue_row) re-exportados por `__init__.py`
+                   options, queue_row) re-exportados por `__init__.py`; ConversionRow/JobRow
+  src/ui/pages/    `home.py` (HomePage) e `history.py` (HistoryPage)
   src/conversion_worker.py  worker sin Flet: payload/opciones, outcome y run_job
                    (run_split + mensajes por Connection al proceso padre)
   make_dmg.sh      .dmg con dmgbuild (fondo 680x420, posiciones, icono de volumen, symlink Applications)
@@ -613,8 +615,26 @@ apps/epub_chan/
   `NavigationRail` con marca e indicador `primary-container`, `SectionCard`, `EmptyState`,
   `OutputFolderBar`, `OptionsPanel`, `HomeActions` y `QueueRow` sin barras de progreso).
   Los módulos puros (`app_logic.py`, `theme_tokens.py`, `conversion_worker.py`) no
-  importan Flet; las pruebas de UI usan `pytest.importorskip("flet")`. La migración de las
-  pantallas Inicio/Historial/Ajustes a estos componentes se hace en las specs 48 y 49.
+  importan Flet; las pruebas de UI usan `pytest.importorskip("flet")`.
+- **Inicio e Historial (spec 48)**: `main.py` queda como bootstrap/controlador (cola,
+  procesos `spawn`, cancelar, historial y callbacks) y la UI vive en `ui/shell.py`
+  (`AppShell`) y `ui/pages/` (`HomePage`, `HistoryPage`). `AppShell` fija
+  `page.padding=0` y compone un `Row` con `CrossAxisAlignment.STRETCH`, `spacing=0`: rail
+  de 88 px de alto completo con fondo `surface-container-low` y borde derecho
+  `outline-variant`, y contenedor de la vista activa con `background` y padding
+  28/36/30. `HomePage` usa `PageHeader` «Inicio», `HomeActions` (Elegir PDFs tonal,
+  Cambiar carpeta outlined, Convertir filled, Cancelar outlined, Opciones text), el panel
+  de opciones plegable, `OutputFolderBar`, `SectionCard` «Cola de conversión» con contador
+  `XX/XX` y acción «Limpiar completados», `EmptyState` y filas `JobRow`. `HistoryPage`
+  usa `PageHeader` «Historial», `SectionCard` «Historial de conversiones» con contador,
+  «Vaciar historial», filas `ConversionRow` en tono `done`, salidas en mono y el pie «El
+  historial se guarda solo en este Mac.». `ConversionRow`/`JobRow` viven en
+  `ui/components/queue_row.py` sobre `QueueRowView` (píldoras por tono con spinner solo en
+  `Procesando`, sin barras de progreso). Los estados visibles son `En cola`, `Procesando`,
+  `Procesado`, `Error` y `Cancelado`; `format_history_date` muestra `Hoy · HH:MM`,
+  `Ayer · HH:MM` o `D MMM · HH:MM` (el ISO sigue en `history.json`). «Pendiente de
+  confirmar» no existe en escritorio y no se implementa. La pantalla Ajustes y el selector
+  de tema llegan en la spec 49.
 
 - `main.py` ejecuta cada conversión en un **proceso hijo** (`multiprocessing` con contexto
   `spawn`): `ctx.Pipe(duplex=False)` para progreso/resultado y `ctx.Process` con
@@ -641,7 +661,7 @@ apps/epub_chan/
   `Opciones` a la derecha; panel de opciones desplegable (`options_panel`) debajo; barra
   redondeada de carpeta de salida; y una clase `ConversionRow` reutilizada por la cola
   (`JobRow` la hereda) y el historial: fila de una línea con caja de icono, nombre con
-  elipsis, píldora de estado (`En cola`/`Procesando`/`Hecho`/`Error`/`Cancelado`, con
+  elipsis, píldora de estado (`En cola`/`Procesando`/`Procesado`/`Error`/`Cancelado`, con
   `ProgressRing` al procesar), `IconButton` de carpeta y chevron; panel de detalle
   desplegable (`detail_container`) con fecha (historial), detalle/resumen/error y una fila
   por salida (check + nombre, sin botón de carpeta repetido, spec 42). `JobRow` añade un

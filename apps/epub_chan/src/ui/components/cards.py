@@ -19,7 +19,7 @@ def section_card(
     palette: Palette,
     title: str,
     content: ft.Control,
-    count: str = "",
+    count: str | ft.Control = "",
     action: ft.Control | None = None,
     expand: bool = False,
 ) -> ft.Container:
@@ -36,7 +36,9 @@ def section_card(
             ),
         ),
     ]
-    if count:
+    if isinstance(count, ft.Control):
+        header_controls.append(count)
+    elif count:
         header_controls.append(
             ft.Text(
                 count,

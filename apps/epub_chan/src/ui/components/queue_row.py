@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Literal
 
 import flet as ft
@@ -279,3 +280,160 @@ def output_row(path_name: str, *, palette: Palette) -> ft.Row:
             ),
         ],
     )
+
+_OUTCOME_TONES: dict[str, str] = {
+    "queued": "pending",
+    "running": "running",
+    "done": "done",
+    "error": "error",
+    "cancelled": "pending",
+}
+
+
+class ConversionRow:
+    """Interactive queue/history row built on `QueueRowView`."""
+
+    def __init__(
+        self,
+        page: ft.Page,
+        title: str,
+        *,
+        palette: Palette,
+        outcome: str = "queued",
+        status_text: str = "En cola",
+        detail: str = "",
+        date_text: str | None = None,
+        outputs: Sequence[str] | Sequence[Path] = (),
+        expanded: bool = False,
+        single_epub: bool | None = None,
+        on_open_folder: Callable[[Path], None] | None = None,
+    ) -> None:
+        self.page = page
+        self.palette = palette
+        self.outcome = outcome
+        self.expanded = expanded
+        self.outputs = [Path(path) for path in outputs]
+        self.single_epub = bool(single_epub) if single_epub is not None else False
+        self.on_open_folder = on_open_folder
+
+        self.detail = ft.Text(
+            detail,
+            font_family=FONT_BODY,
+            size=TYPE.small,
+            color=palette.on_surface_variant,
+            selectable=True,
+        )
+        self.outputs_heading = ft.Text(
+            "",
+            style=ft.TextStyle(
+                font_family=FONT_BODY,
+                size=TYPE.label,
+                weight=ft.FontWeight.W_600,
+                letter_spacing=0.66,
+                color=palette.on_surface_variant,
+            ),
+            visible=False,
+        )
+        self.outputs_col = ft.Column(spacing=4, tight=True)
+        for path in self.outputs:
+            self._append_output_row(path)
+        self._refresh_outputs_heading()
+
+        detail_box = ft.Column(
+            spacing=6,
+            tight=True,
+            controls=[self.detail, self.outputs_heading, self.outputs_col],
+        )
+        self._view = queue_row(
+            palette=palette,
+            name=title,
+            tone=_OUTCOME_TONES.get(outcome, "pending"),
+            status=status_text,
+            date=date_text or "",
+            detail=detail_box,
+            single_checked=self.single_epub,
+            show_single=single_epub is not None,
+            has_output=bool(self.outputs),
+            expanded=expanded,
+            on_toggle=self.toggle_expanded,
+            on_folder=self._open_folder,
+            on_single_change=self._on_single_change,
+        )
+        self.container = self._view.container
+        self.detail_container = self._view.detail_container
+        self.single_cb = self._view.single_cb
+
+    def _append_output_row(self, path: Path) -> None:
+        self.outputs_col.controls.append(
+            output_row(path.name, palette=self.palette)
+        )
+
+    def _refresh_outputs_heading(self) -> None:
+        count = len(self.outputs)
+        self.outputs_heading.visible = count >= 2
+        self.outputs_heading.value = f"Salidas · {count}".upper() if count >= 2 else ""
+
+    def _on_single_change(self, e: ft.Event[ft.Checkbox]) -> None:
+        self.single_epub = bool(e.control.value)
+
+    def _open_folder(self, e: object = None) -> None:
+        if self.outputs and self.on_open_folder is not None:
+            self.on_open_folder(self.outputs[0].parent)
+
+    def set_expanded(self, expanded: bool) -> None:
+        self.expanded = expanded
+        self._view.set_expanded(expanded)
+
+    def toggle_expanded(self, e: object = None) -> None:
+        self.set_expanded(not self.expanded)
+        self.page.update()
+
+    def set_status(self, text: str, outcome: str) -> None:
+        self.outcome = outcome
+        tone = _OUTCOME_TONES.get(outcome, "pending")
+        self._view.set_tone(tone, text)
+        self.detail.color = (
+            self.palette.error
+            if outcome == "error"
+            else self.palette.on_surface_variant
+        )
+        if outcome == "error":
+            self.set_expanded(True)
+        if self.single_cb is not None and outcome != "queued":
+            self.single_cb.disabled = True
+        self.page.update()
+
+    def set_detail(self, text: str) -> None:
+        self.detail.value = text
+        self.page.update()
+
+    def add_output(self, path: Path) -> None:
+        self.outputs.append(path)
+        self._append_output_row(path)
+        self._refresh_outputs_heading()
+        self._view.folder_button.visible = True
+        self.page.update()
+
+
+class JobRow(ConversionRow):
+    """One queued PDF and its UI controls."""
+
+    def __init__(
+        self,
+        pdf: Path,
+        page: ft.Page,
+        *,
+        palette: Palette,
+        on_open_folder: Callable[[Path], None] | None = None,
+    ) -> None:
+        super().__init__(
+            page,
+            pdf.name,
+            palette=palette,
+            outcome="queued",
+            status_text="En cola",
+            detail="Esperando turno…",
+            single_epub=False,
+            on_open_folder=on_open_folder,
+        )
+        self.pdf = pdf
